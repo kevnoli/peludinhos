@@ -15,8 +15,14 @@ import type {
 
 const BG = ['#FFF3E6', '#F8D2A8', '#E6F0E3', '#FDE3EA', '#FFF7D6']
 
+/** Fills up to 3 placeholder photos per dog (same dog, other backgrounds) so the gallery has something to swipe. */
 function photos(id: string, styles: PortraitStyle[]) {
-  return styles.map((st, i) => ({ id: `${id}-p${i}`, url: dogPortrait(st) }))
+  const all = [...styles]
+  for (let k = 1; all.length < 3; k++) {
+    const bg = BG[(BG.indexOf(styles[0].bg) + k * 2) % BG.length]
+    all.push({ ...styles[0], bg })
+  }
+  return all.map((st, i) => ({ id: `${id}-p${i}`, url: dogPortrait(st) }))
 }
 
 type Seed = Omit<Dog, 'id' | 'slug' | 'photos'> & { look: PortraitStyle[] }

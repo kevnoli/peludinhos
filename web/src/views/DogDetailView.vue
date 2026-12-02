@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import DogTimeline from '@/components/DogTimeline.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
+import PhotoCarousel from '@/components/PhotoCarousel.vue'
 import PixCard from '@/components/PixCard.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { dateLong, money } from '@/lib/format'
@@ -21,7 +22,6 @@ const expenses = ref<FinanceEntry[]>([])
 const foster = ref<Foster | null>(null)
 const loading = ref(true)
 const adding = ref(false)
-const photoIndex = ref(0)
 const toast = ref('')
 
 async function load() {
@@ -97,20 +97,7 @@ async function share() {
     <RouterLink to="/" class="back">← Todos os animais</RouterLink>
 
     <div class="layout">
-      <div class="gallery card">
-        <img :src="dog.photos[photoIndex]?.url" :alt="`Foto de ${dog.name}`" />
-        <div v-if="dog.photos.length > 1" class="thumbs">
-          <button
-            v-for="(p, i) in dog.photos"
-            :key="p.id"
-            :class="{ on: i === photoIndex }"
-            @click="photoIndex = i"
-            :aria-label="`Foto ${i + 1}`"
-          >
-            <img :src="p.url" alt="" />
-          </button>
-        </div>
-      </div>
+      <PhotoCarousel class="gallery card" :photos="dog.photos" :alt="`Foto de ${dog.name}`" />
 
       <div class="info">
         <div class="title">
@@ -211,36 +198,6 @@ async function share() {
 }
 .gallery {
   overflow: hidden;
-}
-.gallery > img {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  display: block;
-}
-.thumbs {
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.5rem;
-  overflow-x: auto;
-}
-.thumbs button {
-  border: 3px solid transparent;
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-  width: 56px;
-  height: 56px;
-  flex: none;
-  cursor: pointer;
-}
-.thumbs button.on {
-  border-color: var(--orange);
-}
-.thumbs img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .title {
   display: flex;
