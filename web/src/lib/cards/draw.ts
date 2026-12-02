@@ -320,7 +320,7 @@ export function drawChips(
     x: number
     y: number
     maxW: number
-    align: 'center' | 'left'
+    align: 'center' | 'left' | 'right'
     font: string
     chipH: number
     gap: number
@@ -335,7 +335,8 @@ export function drawChips(
   let ci = 0
   for (const row of rows) {
     const total = row.reduce((s, c) => s + c.w, 0) + opts.gap * (row.length - 1)
-    let x = opts.align === 'center' ? opts.x + (opts.maxW - total) / 2 : opts.x
+    const free = opts.maxW - total
+    let x = opts.x + (opts.align === 'center' ? free / 2 : opts.align === 'right' ? free : 0)
     for (const chip of row) {
       const bg = opts.colors[ci++ % opts.colors.length]
       roundRect(g, x, y, chip.w, opts.chipH, opts.chipH / 2)

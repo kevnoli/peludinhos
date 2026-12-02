@@ -286,15 +286,34 @@ const photoLayout: CardLayout = {
       }
     }
 
-    // brand pill, top-left (with a soft shade behind for light photos)
-    const top = g.createLinearGradient(0, 0, 0, 260)
-    top.addColorStop(0, shade(0.35))
+    const pad = 60
+    // Brand pill top-right; kicker + name (+ a short chip row) top-left, so the bottom
+    // block only carries details and contact. sideW clears the pill and the stickers under it.
+    const sideW = W - pad * 2 - 360
+    const kickerH = 58
+    const kickerY = 40
+    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 72, sideW)
+    const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
+    const chipFont = '600 30px Fredoka, sans-serif'
+    const chipH = 50
+    const chipColors = rotate(c.theme.chipColors, v.chipOffset).map((col) =>
+      col === C.brown ? 'rgba(255,255,255,0.92)' : col,
+    )
+    const chipText = (bg: string) => (bg.startsWith('rgba(255') ? C.brown : C.white)
+    const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, chipH, 10)
+    const chipsOnTop = c.chips.length > 0 && layoutChips(g, c.chips, sideW, chipFont, chipH, 10).rows.length === 1
+    const nameBottom = kickerY + kickerH + nameH + (chipsOnTop ? chipH : 0)
+
+    // soft shade behind the brand pill and the name, for light photos
+    const top = g.createLinearGradient(0, 0, 0, nameBottom + 140)
+    top.addColorStop(0, shade(0.55))
+    top.addColorStop(nameBottom / (nameBottom + 140), shade(0.3))
     top.addColorStop(1, shade(0))
     g.fillStyle = top
-    g.fillRect(0, 0, W, 260)
+    g.fillRect(0, 0, W, nameBottom + 140)
     g.font = '700 36px Fredoka, sans-serif'
     const brandW = 96 + g.measureText('Peludinhos').width + 36
-    const bx0 = v.brandCorner === 'left' ? 40 : W - 40 - brandW
+    const bx0 = W - 40 - brandW
     roundRect(g, bx0, 40, brandW, 88, 44)
     g.fillStyle = 'rgba(255,255,255,0.94)'
     g.fill()
@@ -302,41 +321,62 @@ const photoLayout: CardLayout = {
     g.fillStyle = C.brown
     g.textAlign = 'left'
     g.fillText('Peludinhos', bx0 + 96, 97)
-    // a couple of small white stickers in the opposite top corner
-    const sx = v.brandCorner === 'left' ? W - 120 : 120
+    // a couple of small white stickers under the brand pill
     scatter(
       g,
       v,
       [
-        [sx, 90],
-        [sx + (v.brandCorner === 'left' ? -110 : 110), 150],
-        [sx, 230],
+        [W - 120, 200],
+        [W - 230, 260],
+        [W - 120, 320],
       ],
       Math.round(v.between(1, 3)),
       () => 'rgba(255,255,255,0.8)',
     )
 
+    // kicker pill
+    g.font = '700 38px Fredoka, sans-serif'
+    const kw = g.measureText(c.kicker).width + 48
+    const kx = pad
+    roundRect(g, kx, kickerY, kw, kickerH, kickerH / 2)
+    g.fillStyle = c.theme.accent
+    g.fill()
+    g.fillStyle = c.theme.onAccent
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillText(c.kicker, kx + 24, kickerY + kickerH / 2 + 2)
+    g.textBaseline = 'alphabetic'
+
+    // name
+    g.font = `400 ${nameSize}px Pacifico, cursive`
+    g.fillStyle = C.white
+    g.textAlign = 'left'
+    g.fillText(c.name, pad, kickerY + kickerH + nameSize * 0.98)
+    if (chipsOnTop)
+      drawChips(g, chips.rows, {
+        x: pad,
+        y: kickerY + kickerH + nameH,
+        maxW: sideW,
+        align: 'left',
+        font: chipFont,
+        chipH,
+        gap: 10,
+        colors: chipColors,
+        textColor: chipText,
+      })
+
     // measure the bottom stack
-    const pad = 60
     const qrSize = qr ? 200 : 0
     const textW = W - pad * 2 - (qr ? qrSize + 40 : 0)
-    const chipFont = '600 30px Fredoka, sans-serif'
-    const chipH = 50
-    const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, chipH, 10)
     g.font = '700 28px Nunito, sans-serif'
     const info = c.info ? wrapLines(g, c.info, W - pad * 2, 3) : []
-    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 72, W - pad * 2)
-    const kickerH = 58
     // with a QR, the progress bar sits in the empty space left of it, above the contact
     const progressBeside = !!(qr && c.progress)
     const progressH = 18 + 40
     const rowH = Math.max(84, qrSize, progressBeside ? progressH + 20 + 84 : 0)
-    const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
     const blocks =
-      kickerH +
-      nameH +
-      chips.height +
-      (info.length ? 16 + info.length * 37 : 0) +
+      (chipsOnTop ? 0 : chips.height) +
+      (info.length ? (chipsOnTop ? 0 : 16) + info.length * 37 : 0) +
       (c.progress && !progressBeside ? 24 + progressH : 0) +
       22 +
       rowH
@@ -349,40 +389,22 @@ const photoLayout: CardLayout = {
     g.fillStyle = bottom
     g.fillRect(0, y - 220, W, H - y + 220)
 
-    // kicker pill
-    g.font = '700 38px Fredoka, sans-serif'
-    const kw = g.measureText(c.kicker).width + 48
-    roundRect(g, pad, y, kw, kickerH, kickerH / 2)
-    g.fillStyle = c.theme.accent
-    g.fill()
-    g.fillStyle = c.theme.onAccent
-    g.textBaseline = 'middle'
-    g.fillText(c.kicker, pad + 24, y + kickerH / 2 + 2)
-    g.textBaseline = 'alphabetic'
-    y += kickerH
-
-    // name
-    g.font = `400 ${nameSize}px Pacifico, cursive`
-    g.fillStyle = C.white
-    g.fillText(c.name, pad, y + nameSize * 0.98)
-    y += nameH
-
-    drawChips(g, chips.rows, {
-      x: pad,
-      y,
-      maxW: W - pad * 2,
-      align: 'left',
-      font: chipFont,
-      chipH,
-      gap: 10,
-      colors: rotate(c.theme.chipColors, v.chipOffset).map((col) =>
-        col === C.brown ? 'rgba(255,255,255,0.92)' : col,
-      ),
-      textColor: (bg) => (bg.startsWith('rgba(255') ? C.brown : C.white),
-    })
-    y += chips.height
+    if (!chipsOnTop) {
+      drawChips(g, chips.rows, {
+        x: pad,
+        y,
+        maxW: W - pad * 2,
+        align: 'left',
+        font: chipFont,
+        chipH,
+        gap: 10,
+        colors: chipColors,
+        textColor: chipText,
+      })
+      y += chips.height
+    }
     if (info.length) {
-      y += 16
+      if (!chipsOnTop) y += 16
       g.textAlign = 'left'
       g.fillStyle = 'rgba(255,255,255,0.92)'
       g.font = '700 28px Nunito, sans-serif'
