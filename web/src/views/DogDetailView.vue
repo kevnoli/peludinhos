@@ -245,6 +245,9 @@ async function share() {
   color: var(--orange);
   font-size: 2.6rem;
   margin: 0;
+  /* Pacifico's descenders (p, g, j, q) hang ~0.45em below the baseline. */
+  line-height: 1.5;
+  padding-bottom: 0.2em;
 }
 .traits {
   list-style: none;

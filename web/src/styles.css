@@ -72,6 +72,8 @@ a {
   font-family: var(--font-script);
   font-weight: 400;
   color: var(--orange);
+  /* room for Pacifico's deep descenders (p, g, j) */
+  line-height: 1.5;
 }
 
 .container {
