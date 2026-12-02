@@ -8,7 +8,7 @@ import { dateShort, money, percent } from '@/lib/format'
 import { fundraiserTypeLabel, sexLabel, sizeLabel, traitLabels } from '@/lib/labels'
 import { pixPayload } from '@/lib/pix'
 import type { Dog, Fundraiser, Settings, TimelineEntry } from '@/types/models'
-import { C } from './draw'
+import { C, type PhotoCrop } from './draw'
 
 export type TemplateId = 'adopt' | 'missing' | 'help'
 
@@ -26,6 +26,7 @@ export interface CardContent {
   kicker: string
   name: string
   photoUrl?: string
+  photoCrop?: PhotoCrop
   chips: string[]
   /** Short paragraph (last seen, request details…). */
   info?: string

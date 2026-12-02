@@ -171,7 +171,7 @@ const poster: CardLayout = {
     else roundRect(g, px, photoTop, pw, ph, 36)
     g.save()
     g.clip()
-    if (photo) drawCover(g, photo, px, photoTop, pw, ph)
+    if (photo) drawCover(g, photo, px, photoTop, pw, ph, c.photoCrop)
     else {
       g.fillStyle = C.patch
       g.fillRect(px, photoTop, pw, ph)
@@ -273,7 +273,7 @@ const photoLayout: CardLayout = {
     const shade = (a: number) => `rgba(${v.shade},${a})`
     g.fillStyle = C.brown
     g.fillRect(0, 0, W, H)
-    if (photo) drawCover(g, photo, 0, 0, W, H)
+    if (photo) drawCover(g, photo, 0, 0, W, H, c.photoCrop)
 
     // brand pill, top-left (with a soft shade behind for light photos)
     const top = g.createLinearGradient(0, 0, 0, 260)

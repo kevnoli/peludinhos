@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  CENTERED,
   availableTemplates,
   canvasToBlob,
   layouts,
   newSeed,
   renderCard,
   type LayoutId,
+  type PhotoCrop,
   type TemplateId,
 } from '@/lib/cards'
 import { api } from '@/services/api'
@@ -70,38 +72,68 @@ onMounted(async () => {
   loaded.value = true
 })
 
-let renderToken = 0
-watch(
-  [template, layout, requestId, seed, () => settingsStore.settings],
-  async ([t, l, r, v, settings]) => {
-    if (!dog.value || !t || !settings || !canvas.value) return
-    const token = ++renderToken
-    rendering.value = true
-    // Draw off-screen, then swap in, so quick taps on the pickers never show a half-drawn card.
-    const off = document.createElement('canvas')
-    await renderCard(
-      off,
-      t,
-      l,
-      {
-        dog: dog.value,
-        settings,
-        timeline: timeline.value,
-        requests: requests.value,
-        requestId: r,
-      },
-      v,
-    )
-    const file = new File([await canvasToBlob(off)], fileName(t, l), { type: 'image/png' })
-    if (token !== renderToken || !canvas.value) return
-    canvas.value.width = off.width
-    canvas.value.height = off.height
-    canvas.value.getContext('2d')!.drawImage(off, 0, 0)
-    cardFile = file
-    canShareFiles.value = !!navigator.canShare?.({ files: [file] })
-    ready.value = true
+// Where the photo sits in its frame. Kept local (not in the URL) since sliders fire constantly.
+const crop = reactive<PhotoCrop>({ ...CENTERED })
+const cropped = computed(() => crop.x !== 0 || crop.y !== 0 || crop.zoom !== 1)
+const hasPhoto = computed(() => !!dog.value?.photos.length)
+
+// One render at a time; changes made meanwhile collapse into a single follow-up render,
+// so dragging a slider never queues up dozens of redraws.
+let running = false
+let again = false
+async function redraw() {
+  if (running) {
+    again = true
+    return
+  }
+  running = true
+  rendering.value = true
+  try {
+    do {
+      again = false
+      await renderOnce()
+    } while (again)
+  } finally {
+    running = false
     rendering.value = false
-  },
+  }
+}
+
+async function renderOnce() {
+  const t = template.value
+  const settings = settingsStore.settings
+  if (!dog.value || !t || !settings || !canvas.value) return
+  const l = layout.value
+  // Draw off-screen, then swap in, so quick taps on the pickers never show a half-drawn card.
+  const off = document.createElement('canvas')
+  await renderCard(
+    off,
+    t,
+    l,
+    {
+      dog: dog.value,
+      settings,
+      timeline: timeline.value,
+      requests: requests.value,
+      requestId: requestId.value,
+    },
+    seed.value,
+    { ...crop },
+  )
+  if (!canvas.value) return
+  canvas.value.width = off.width
+  canvas.value.height = off.height
+  canvas.value.getContext('2d')!.drawImage(off, 0, 0)
+  ready.value = true
+  if (again) return // stale already: skip encoding, the next pass will
+  const file = new File([await canvasToBlob(off)], fileName(t, l), { type: 'image/png' })
+  cardFile = file
+  canShareFiles.value = !!navigator.canShare?.({ files: [file] })
+}
+
+watch(
+  [template, layout, requestId, seed, () => settingsStore.settings, () => ({ ...crop })],
+  redraw,
   { flush: 'post' },
 )
 
@@ -212,6 +244,23 @@ function share() {
       <p v-if="!ready" class="loading">Desenhando…</p>
     </div>
 
+    <details v-if="hasPhoto" class="adjust">
+      <summary>Ajustar foto</summary>
+      <label>
+        <span>Zoom</span>
+        <input v-model.number="crop.zoom" type="range" min="1" max="2.5" step="0.01" />
+      </label>
+      <label>
+        <span>↔ Lados</span>
+        <input v-model.number="crop.x" type="range" min="-1" max="1" step="0.01" />
+      </label>
+      <label>
+        <span>↕ Altura</span>
+        <input v-model.number="crop.y" type="range" min="-1" max="1" step="0.01" />
+      </label>
+      <button v-if="cropped" class="link" @click="Object.assign(crop, CENTERED)">Centralizar</button>
+    </details>
+
     <div class="variation">
       <button class="btn small ghost" :disabled="rendering" @click="choose({ v: newSeed() })">
         🎲 Outra versão
@@ -304,6 +353,35 @@ canvas {
   align-items: center;
   gap: 0.75rem;
   margin: -0.25rem auto 0.9rem;
+}
+.adjust {
+  max-width: 480px;
+  margin: -0.25rem auto 0.9rem;
+  padding: 0.5rem 0.9rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.adjust summary {
+  cursor: pointer;
+  font: 600 0.95rem var(--font-head);
+  color: var(--brown);
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.adjust label {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.35rem 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.adjust input[type='range'] {
+  width: 100%;
+  accent-color: var(--green);
 }
 .link {
   background: none;

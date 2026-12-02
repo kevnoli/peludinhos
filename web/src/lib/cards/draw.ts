@@ -54,11 +54,37 @@ export function roundRect(g: G, x: number, y: number, w: number, h: number, r: n
   g.closePath()
 }
 
-export function drawCover(g: G, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const scale = Math.max(w / img.width, h / img.height)
+/** How the photo sits in its frame: x/y from -1 (left/top edge) to 1 (right/bottom), zoom ≥ 1. */
+export interface PhotoCrop {
+  x: number
+  y: number
+  zoom: number
+}
+
+export const CENTERED: PhotoCrop = { x: 0, y: 0, zoom: 1 }
+
+export function drawCover(
+  g: G,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  crop: PhotoCrop = CENTERED,
+) {
+  // A frame shaped like the photo leaves no room to slide, so pushing x/y also zooms in
+  // just enough to move up to ~15% of the frame each way.
+  const room = (k: number) => 1 + 0.3 * Math.abs(k)
+  const scale = Math.max(
+    Math.max(w / img.width, h / img.height) * Math.max(1, crop.zoom),
+    (w * room(crop.x)) / img.width,
+    (h * room(crop.y)) / img.height,
+  )
   const sw = w / scale
   const sh = h / scale
-  g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
+  const sx = ((img.width - sw) * (1 + crop.x)) / 2
+  const sy = ((img.height - sh) * (1 + crop.y)) / 2
+  g.drawImage(img, sx, sy, sw, sh, x, y, w, h)
 }
 
 /**

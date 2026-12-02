@@ -1,10 +1,10 @@
-import { H, W, canvasToBlob, ensureFonts } from './draw'
+import { CENTERED, H, W, canvasToBlob, ensureFonts, type PhotoCrop } from './draw'
 import { layouts, type LayoutId } from './layouts'
 import { templates, type CardContext, type TemplateId } from './templates'
 import { hashSeed, makeVariation, newSeed } from './variation'
 
-export { canvasToBlob, layouts, newSeed, templates }
-export type { CardContext, LayoutId, TemplateId }
+export { CENTERED, canvasToBlob, layouts, newSeed, templates }
+export type { CardContext, LayoutId, PhotoCrop, TemplateId }
 export const CARD_W = W
 export const CARD_H = H
 
@@ -24,11 +24,13 @@ export async function renderCard(
   layoutId: LayoutId,
   ctx: CardContext,
   seed: number = defaultSeed(ctx.dog.id, templateId),
+  photoCrop: PhotoCrop = CENTERED,
 ) {
   const template = templates.find((t) => t.id === templateId)
   const layout = layouts.find((l) => l.id === layoutId)
   if (!template || !layout) throw new Error(`Unknown card ${templateId}/${layoutId}`)
-  const [content] = await Promise.all([template.build(ctx), ensureFonts()])
+  const [built] = await Promise.all([template.build(ctx), ensureFonts()])
+  const content = { ...built, photoCrop }
   canvas.width = W
   canvas.height = H
   const g = canvas.getContext('2d')!
