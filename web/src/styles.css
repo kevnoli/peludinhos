@@ -13,7 +13,7 @@
   --card: #ffffff;
   --radius: 18px;
   --shadow: 0 2px 0 rgba(63, 42, 31, 0.08), 0 8px 24px rgba(63, 42, 31, 0.08);
-  --font-head: 'Fredoka', 'Baloo 2', system-ui, sans-serif;
+  --font-head: 'Fredoka', system-ui, sans-serif;
   --font-script: 'Pacifico', cursive;
   --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: light;
