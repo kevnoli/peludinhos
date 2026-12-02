@@ -12,7 +12,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  server: { host: true },
+  // `.ts.net`: allow access through `tailscale serve` (real HTTPS on the tailnet).
+  server: { host: true, allowedHosts: ['.ts.net'] },
   preview: { host: true },
   lint: {
     ignorePatterns: ['dist/**'],
