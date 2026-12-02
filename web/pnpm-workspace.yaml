@@ -1,0 +1,5 @@
+# Align every `vite` / `vitest` import with the toolchain bundled in vite-plus.
+# Keep these in sync with `vp toolchain` when upgrading vite-plus.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest@*: 5.1.1

@@ -1,0 +1,354 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
+import DogTimeline from '@/components/DogTimeline.vue'
+import FundraiserCard from '@/components/FundraiserCard.vue'
+import PixCard from '@/components/PixCard.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { dateLong, money } from '@/lib/format'
+import { categoryLabel, sexLabel, sizeLabel, statusLabel, traitLabels } from '@/lib/labels'
+import { api } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import type { Dog, FinanceEntry, Foster, Fundraiser, TimelineEntry } from '@/types/models'
+
+const props = defineProps<{ slug: string }>()
+const auth = useAuthStore()
+
+const dog = ref<Dog | null>(null)
+const timeline = ref<TimelineEntry[]>([])
+const fundraisers = ref<Fundraiser[]>([])
+const expenses = ref<FinanceEntry[]>([])
+const foster = ref<Foster | null>(null)
+const loading = ref(true)
+const adding = ref(false)
+const photoIndex = ref(0)
+const toast = ref('')
+
+async function load() {
+  loading.value = true
+  const d = await api.getDog(props.slug)
+  dog.value = d
+  if (d) {
+    document.title = `${d.name} · Peludinhos`
+    const [t, f, e] = await Promise.all([
+      api.listTimeline(d.id),
+      api.listFundraisers({ dogId: d.id }),
+      api.listFinances({ dogId: d.id }),
+    ])
+    timeline.value = t
+    fundraisers.value = f
+    expenses.value = e
+    foster.value = null
+    if (auth.isAdmin && d.foster_id) {
+      foster.value = (await api.listFosters()).find((x) => x.id === d.foster_id) ?? null
+    }
+  }
+  loading.value = false
+}
+watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
+
+const traits = computed(() =>
+  dog.value
+    ? (Object.keys(traitLabels) as (keyof typeof traitLabels)[]).map((k) => ({
+        label: traitLabels[k],
+        on: dog.value!.traits[k],
+      }))
+    : [],
+)
+const spent = computed(() =>
+  expenses.value.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount_cents, 0),
+)
+
+async function onSaved() {
+  adding.value = false
+  await load()
+  toast.value = 'Registro adicionado! 🐾'
+  setTimeout(() => (toast.value = ''), 2500)
+}
+
+async function share() {
+  if (!dog.value) return
+  const data = {
+    title: `${dog.value.name} · Peludinhos`,
+    text: `Conheça ${dog.value.name} (${statusLabel[dog.value.status]})`,
+    url: location.href,
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share(data)
+    } catch {
+      /* cancelled */
+    }
+  } else {
+    await navigator.clipboard?.writeText(location.href)
+    toast.value = 'Link copiado!'
+    setTimeout(() => (toast.value = ''), 2000)
+  }
+}
+</script>
+
+<template>
+  <p v-if="loading && !dog" class="empty">Carregando…</p>
+  <div v-else-if="!dog" class="empty">
+    <p>Não encontramos esse peludinho. 😢</p>
+    <RouterLink to="/" class="btn">Ver todos</RouterLink>
+  </div>
+  <article v-else class="detail">
+    <RouterLink to="/" class="back">← Todos os animais</RouterLink>
+
+    <div class="layout">
+      <div class="gallery card">
+        <img :src="dog.photos[photoIndex]?.url" :alt="`Foto de ${dog.name}`" />
+        <div v-if="dog.photos.length > 1" class="thumbs">
+          <button
+            v-for="(p, i) in dog.photos"
+            :key="p.id"
+            :class="{ on: i === photoIndex }"
+            @click="photoIndex = i"
+            :aria-label="`Foto ${i + 1}`"
+          >
+            <img :src="p.url" alt="" />
+          </button>
+        </div>
+      </div>
+
+      <div class="info">
+        <div class="title">
+          <h1>{{ dog.name }}</h1>
+          <StatusBadge :status="dog.status" />
+        </div>
+        <div class="chips">
+          <span class="chip green">{{ sexLabel[dog.sex] }}</span>
+          <span class="chip orange">{{ dog.age_estimate }}</span>
+          <span class="chip pink">{{ sizeLabel[dog.size] }}</span>
+        </div>
+        <ul class="traits">
+          <li v-for="t in traits" :key="t.label" :class="{ off: !t.on }">
+            <span aria-hidden="true">{{ t.on ? '✅' : '⬜' }}</span> {{ t.label }}
+            <span v-if="!t.on" class="visually-hidden">(não)</span>
+          </li>
+        </ul>
+        <p>{{ dog.description }}</p>
+        <dl class="facts">
+          <dt>Encontrado em</dt>
+          <dd>{{ dog.found_at }}</dd>
+          <dt>Resgate</dt>
+          <dd>{{ dateLong(dog.rescued_on) }}</dd>
+          <dt>Onde está</dt>
+          <dd>{{ dog.current_location }}</dd>
+          <template v-if="foster">
+            <dt>LT <span class="chip brown tiny">privado</span></dt>
+            <dd>{{ foster.name }} · <a :href="`tel:${foster.phone}`">{{ foster.phone }}</a></dd>
+          </template>
+        </dl>
+
+        <div class="actions">
+          <RouterLink
+            v-if="dog.status === 'available'"
+            :to="{ name: 'dog-card', params: { slug: dog.slug } }"
+            class="btn orange"
+          >
+            🖼️ Card de adoção
+          </RouterLink>
+          <button class="btn ghost" @click="share">🔗 Compartilhar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Linha do tempo</h2>
+      <button v-if="auth.isAdmin" class="btn small" @click="adding = true">+ Registro</button>
+    </div>
+    <DogTimeline :entries="timeline" />
+
+    <template v-if="fundraisers.length">
+      <div class="section-title"><h2>Pedidos de ajuda</h2></div>
+      <div class="stack">
+        <FundraiserCard v-for="f in fundraisers" :key="f.id" :fundraiser="f" />
+      </div>
+    </template>
+
+    <template v-if="expenses.length">
+      <div class="section-title">
+        <h2>Gastos com {{ dog.name }}</h2>
+        <strong>{{ money(spent) }}</strong>
+      </div>
+      <ul class="card expenses">
+        <li v-for="e in expenses" :key="e.id">
+          <span>{{ categoryLabel[e.category] }} <small class="muted">· {{ e.description }}</small></span>
+          <span :class="e.kind">{{ e.kind === 'income' ? '+' : '−' }}{{ money(e.amount_cents) }}</span>
+        </li>
+      </ul>
+    </template>
+
+    <div class="section-title"><h2>Quer ajudar?</h2></div>
+    <PixCard />
+
+    <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
+      +
+    </button>
+    <AddTimelineEntry v-if="adding" :dog="dog" @close="adding = false" @saved="onSaved" />
+    <div v-if="toast" class="toast" role="status">{{ toast }}</div>
+  </article>
+</template>
+
+<style scoped>
+.back {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.layout {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 760px) {
+  .layout {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+.gallery {
+  overflow: hidden;
+}
+.gallery > img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+}
+.thumbs {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  overflow-x: auto;
+}
+.thumbs button {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  padding: 0;
+  overflow: hidden;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  cursor: pointer;
+}
+.thumbs button.on {
+  border-color: var(--orange);
+}
+.thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.title h1 {
+  font-family: var(--font-script);
+  font-weight: 400;
+  color: var(--orange);
+  font-size: 2.6rem;
+  margin: 0;
+}
+.traits {
+  list-style: none;
+  padding: 0;
+  margin: 0.8rem 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+.traits .off {
+  color: var(--muted);
+  font-weight: 400;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.8rem;
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+}
+.facts dt {
+  font-weight: 700;
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+.tiny {
+  font-size: 0.65rem;
+  padding: 0 0.4rem;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+.expenses {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+}
+.expenses li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.expenses li:last-child {
+  border: none;
+}
+.expenses .income {
+  color: var(--green);
+  font-weight: 700;
+}
+.expenses .expense {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  background: var(--orange);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  box-shadow: 0 6px 20px rgba(242, 140, 40, 0.5);
+  cursor: pointer;
+  z-index: 30;
+}
+@media (min-width: 760px) {
+  .fab {
+    bottom: 24px;
+  }
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--brown);
+  color: #fff;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  font-weight: 700;
+  z-index: 60;
+}
+</style>
