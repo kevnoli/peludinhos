@@ -52,14 +52,14 @@ async function load() {
 }
 watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
 
-const traits = computed(() =>
-  dog.value
-    ? (Object.keys(traitLabels) as (keyof typeof traitLabels)[]).map((k) => ({
-        label: traitLabels[k],
-        on: dog.value!.traits[k],
-      }))
-    : [],
-)
+// Only the traits the dog has (same rule as the adoption card).
+const traits = computed(() => {
+  const d = dog.value
+  if (!d) return []
+  return (Object.keys(traitLabels) as (keyof typeof traitLabels)[])
+    .filter((k) => d.traits[k])
+    .map((k) => (k === 'neutered' && d.sex === 'female' ? 'Castrada' : traitLabels[k]))
+})
 const spent = computed(() =>
   expenses.value.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount_cents, 0),
 )
@@ -133,11 +133,8 @@ async function share() {
           <span class="chip orange">{{ dog.age_estimate }}</span>
           <span class="chip pink">{{ sizeLabel[dog.size] }}</span>
         </div>
-        <ul class="traits">
-          <li v-for="t in traits" :key="t.label" :class="{ off: !t.on }">
-            <span aria-hidden="true">{{ t.on ? '✅' : '⬜' }}</span> {{ t.label }}
-            <span v-if="!t.on" class="visually-hidden">(não)</span>
-          </li>
+        <ul v-if="traits.length" class="traits">
+          <li v-for="t in traits" :key="t"><span aria-hidden="true">✅</span> {{ t }}</li>
         </ul>
         <p>{{ dog.description }}</p>
         <dl class="facts">
@@ -249,10 +246,6 @@ async function share() {
   grid-template-columns: 1fr 1fr;
   gap: 0.3rem;
   font-weight: 700;
-}
-.traits .off {
-  color: var(--muted);
-  font-weight: 400;
 }
 .facts {
   display: grid;
