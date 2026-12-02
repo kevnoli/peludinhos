@@ -287,8 +287,9 @@ const photoLayout: CardLayout = {
     }
 
     const pad = 60
-    // Brand pill top-right; kicker + name (+ a short chip row) top-left, so the bottom
-    // block only carries details and contact. sideW clears the pill and the stickers under it.
+    // Kicker + name top-left; brand pill top-right with a short chip row (e.g. "Medicação")
+    // under it, so the bottom block only carries details and contact. sideW keeps the
+    // name clear of the pill and the stickers.
     const sideW = W - pad * 2 - 360
     const kickerH = 58
     const kickerY = 40
@@ -301,8 +302,13 @@ const photoLayout: CardLayout = {
     )
     const chipText = (bg: string) => (bg.startsWith('rgba(255') ? C.brown : C.white)
     const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, chipH, 10)
-    const chipsOnTop = c.chips.length > 0 && layoutChips(g, c.chips, sideW, chipFont, chipH, 10).rows.length === 1
-    const nameBottom = kickerY + kickerH + nameH + (chipsOnTop ? chipH : 0)
+    // the chip row under the pill must stop short of the name beside it
+    g.font = `400 ${nameSize}px Pacifico, cursive`
+    const topChipsW = W - pad * 2 - g.measureText(c.name).width - 40
+    const chipsOnTop =
+      c.chips.length > 0 && layoutChips(g, c.chips, topChipsW, chipFont, chipH, 10).rows.length === 1
+    const topChipsY = 148
+    const nameBottom = kickerY + kickerH + nameH
 
     // soft shade behind the brand pill and the name, for light photos
     const top = g.createLinearGradient(0, 0, 0, nameBottom + 140)
@@ -326,9 +332,9 @@ const photoLayout: CardLayout = {
       g,
       v,
       [
-        [W - 120, 200],
-        [W - 230, 260],
-        [W - 120, 320],
+        [W - 120, chipsOnTop ? 260 : 200],
+        [W - 230, chipsOnTop ? 320 : 260],
+        [W - 120, chipsOnTop ? 380 : 320],
       ],
       Math.round(v.between(1, 3)),
       () => 'rgba(255,255,255,0.8)',
@@ -354,10 +360,10 @@ const photoLayout: CardLayout = {
     g.fillText(c.name, pad, kickerY + kickerH + nameSize * 0.98)
     if (chipsOnTop)
       drawChips(g, chips.rows, {
-        x: pad,
-        y: kickerY + kickerH + nameH,
-        maxW: sideW,
-        align: 'left',
+        x: 40, // right edge flush with the brand pill's
+        y: topChipsY,
+        maxW: W - 80,
+        align: 'right',
         font: chipFont,
         chipH,
         gap: 10,
