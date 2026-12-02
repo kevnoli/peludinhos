@@ -25,6 +25,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      '@vitejs/plugin-basic-ssl':
+        specifier: ^2.3.0
+        version: 2.3.0(vite@8.4.0(@types/node@22.20.7))
       '@vitejs/plugin-vue':
         specifier: ^6.1.0
         version: 6.1.0(vite@8.4.0(@types/node@22.20.7))(vue@3.5.46(typescript@5.9.3))
@@ -519,6 +522,12 @@ packages:
 
   '@types/node@22.20.7':
     resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
+
+  '@vitejs/plugin-basic-ssl@2.3.0':
+    resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
+    engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
+    peerDependencies:
+      vite: ^6.0.0 || ^7.0.0 || ^8.0.0
 
   '@vitejs/plugin-vue@6.1.0':
     resolution: {integrity: sha512-iRZJ4RVEnrQBIxfpJFFu5cJut0VN0ukptYXY7Vyl61z6F1p/r5Sfj2NxaJ3Y8eCPy3qurm2At9g4NN7kK++2fw==}
@@ -1575,6 +1584,10 @@ snapshots:
   '@types/node@22.20.7':
     dependencies:
       undici-types: 6.21.0
+
+  '@vitejs/plugin-basic-ssl@2.3.0(vite@8.4.0(@types/node@22.20.7))':
+    dependencies:
+      vite: 8.4.0(@types/node@22.20.7)
 
   '@vitejs/plugin-vue@6.1.0(vite@8.4.0(@types/node@22.20.7))(vue@3.5.46(typescript@5.9.3))':
     dependencies:

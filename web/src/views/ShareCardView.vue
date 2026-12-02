@@ -12,6 +12,12 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const dog = ref<Dog | null>(null)
 const ready = ref(false)
 const error = ref('')
+const notice = ref('')
+// The PNG is prepared ahead of time: navigator.share() must run right after the tap
+// (iOS Safari rejects it if we await canvas.toBlob() first).
+let cardFile: File | null = null
+
+const canShareFiles = ref(false)
 
 onMounted(async () => {
   dog.value = await api.getDog(props.slug)
@@ -25,15 +31,18 @@ onMounted(async () => {
     return
   }
   await renderAdoptionCard(canvas.value, dog.value, settingsStore.settings)
+  cardFile = new File([await canvasToBlob(canvas.value)], fileName(), { type: 'image/png' })
+  canShareFiles.value = !!navigator.canShare?.({ files: [cardFile] })
   ready.value = true
 })
 
 const fileName = () => `adote-${props.slug}.png`
+const pageUrl = () => `${location.origin}/animais/${props.slug}`
+const caption = () => `Adote ${dog.value?.name}! 🐾 ${pageUrl()}`
 
-async function download() {
-  if (!canvas.value) return
-  const blob = await canvasToBlob(canvas.value)
-  const url = URL.createObjectURL(blob)
+function download() {
+  if (!cardFile) return
+  const url = URL.createObjectURL(cardFile)
   const a = document.createElement('a')
   a.href = url
   a.download = fileName()
@@ -41,23 +50,38 @@ async function download() {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-async function share() {
-  if (!canvas.value || !dog.value) return
-  const file = new File([await canvasToBlob(canvas.value)], fileName(), { type: 'image/png' })
-  const data: ShareData = {
-    files: [file],
-    title: `Adote ${dog.value.name}`,
-    text: `Adote ${dog.value.name}! ${location.origin}/animais/${dog.value.slug}`,
+function flash(msg: string) {
+  notice.value = msg
+  setTimeout(() => (notice.value = ''), 4000)
+}
+
+function onShareError(e: unknown) {
+  if ((e as DOMException)?.name === 'AbortError') return // user closed the sheet
+  flash('Não foi possível abrir o compartilhamento. Use "Baixar PNG".')
+}
+
+// Synchronous up to navigator.share() so the tap still counts as user activation.
+function share() {
+  if (!cardFile || !dog.value) return
+  const title = `Adote ${dog.value.name}`
+
+  if (canShareFiles.value) {
+    // Image only: with text attached, apps like WhatsApp/Instagram on iOS drop the image.
+    // The caption (with the link) goes to the clipboard so it can be pasted.
+    navigator.clipboard?.writeText(caption()).catch(() => undefined)
+    navigator.share({ files: [cardFile], title }).catch(onShareError)
+    return
   }
-  if (navigator.canShare?.(data)) {
-    try {
-      await navigator.share(data)
-    } catch {
-      /* cancelled */
-    }
-  } else {
-    await download()
+  if (typeof navigator.share === 'function') {
+    // Browser can share, but not files: share the dog's page link instead.
+    navigator.share({ title, text: caption(), url: pageUrl() }).catch(onShareError)
+    return
   }
+  flash(
+    window.isSecureContext
+      ? 'Este navegador não tem menu de compartilhar. Use "Baixar PNG".'
+      : 'O menu de compartilhar só funciona em HTTPS. Use "Baixar PNG" ou abra o site via https.',
+  )
 }
 </script>
 
@@ -76,6 +100,10 @@ async function share() {
     <button class="btn orange" :disabled="!ready" @click="share">📤 Compartilhar</button>
     <button class="btn ghost" :disabled="!ready" @click="download">⬇️ Baixar PNG</button>
   </div>
+  <p v-if="ready && canShareFiles" class="muted hint">
+    Ao compartilhar, a legenda com o link é copiada: é só colar.
+  </p>
+  <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 </template>
 
 <style scoped>
@@ -117,5 +145,21 @@ canvas {
   gap: 0.6rem;
   max-width: 480px;
   margin: 0 auto;
+}
+.hint {
+  text-align: center;
+  font-size: 0.85rem;
+  margin: 0.6rem auto 0;
+  max-width: 480px;
+}
+.notice {
+  max-width: 480px;
+  margin: 0.75rem auto 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: #fde3ea;
+  color: var(--brown);
+  font-weight: 700;
+  text-align: center;
 }
 </style>

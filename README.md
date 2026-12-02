@@ -20,6 +20,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173). O servidor es
 | Script | O quê |
 | --- | --- |
 | `pnpm dev` | `vp dev`, servidor de desenvolvimento |
+| `pnpm dev:https` | mesmo servidor em HTTPS (certificado autoassinado), para testar no celular: o menu de compartilhar só existe em HTTPS |
 | `pnpm build` | `vue-tsc` + `vp build` (saída em `web/dist`) |
 | `pnpm preview` | `vp preview` do build |
 | `pnpm check` | `vp check` (Oxfmt + Oxlint) + `vue-tsc` |
