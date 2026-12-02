@@ -1,0 +1,317 @@
+/**
+ * Card layouts, 1080×1350 (Instagram portrait). Each draws any CardContent.
+ */
+import logoUrl from '@/assets/logo.png'
+import {
+  C,
+  H,
+  W,
+  drawChips,
+  drawCover,
+  fitFont,
+  heart,
+  layoutChips,
+  loadImage,
+  paperBackground,
+  paw,
+  progressBar,
+  roundRect,
+  wrapLines,
+  type G,
+} from './draw'
+import type { CardContent } from './templates'
+
+export type LayoutId = 'poster' | 'photo'
+
+export interface CardLayout {
+  id: LayoutId
+  label: string
+  draw(g: G, c: CardContent, brand: string): Promise<void>
+}
+
+async function tryImage(src?: string) {
+  if (!src) return null
+  try {
+    return await loadImage(src)
+  } catch {
+    return null
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Pôster: paper background, framed photo, chips, colored footer band  */
+/* ------------------------------------------------------------------ */
+const poster: CardLayout = {
+  id: 'poster',
+  label: 'Pôster',
+  async draw(g, c, brand) {
+    const [photo, logo, qr] = await Promise.all([
+      tryImage(c.photoUrl),
+      tryImage(logoUrl),
+      tryImage(c.qr?.dataUrl),
+    ])
+    paperBackground(g)
+    paw(g, 90, 120, 90, 'rgba(242,140,40,0.25)', -0.4)
+    paw(g, 990, 300, 70, 'rgba(79,127,82,0.22)', 0.5)
+    paw(g, 70, 760, 60, 'rgba(232,87,122,0.22)', 0.2)
+
+    // kicker + name
+    g.textAlign = 'center'
+    g.fillStyle = C.brown
+    g.font = '700 84px Fredoka, sans-serif'
+    if (c.theme.accent === C.yellow) {
+      // highlighter stroke behind urgent kickers ("Procura-se")
+      const kw = g.measureText(c.kicker).width
+      g.save()
+      g.translate(W / 2, 100)
+      g.rotate(-0.02)
+      roundRect(g, -kw / 2 - 30, -38, kw + 60, 70, 14)
+      g.fillStyle = C.yellow
+      g.fill()
+      g.restore()
+      g.fillStyle = C.brown
+    }
+    g.fillText(c.kicker, W / 2, 125)
+    fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 138, 70, W - 140)
+    g.lineWidth = 14
+    g.strokeStyle = C.white
+    g.lineJoin = 'round'
+    g.strokeText(c.name, W / 2, 270)
+    g.fillStyle = c.theme.accent === C.yellow ? C.brown : c.theme.accent
+    g.fillText(c.name, W / 2, 270)
+
+    // measure everything below the photo first, then give the photo the rest
+    const fh = qr ? 240 : 150
+    const fy = H - fh - 30
+    const chipFont = '600 38px Fredoka, sans-serif'
+    const chips = layoutChips(g, c.chips, W - 100, chipFont, 64, 14)
+    g.font = '700 34px Nunito, sans-serif'
+    const info = c.info ? wrapLines(g, c.info, W - 140, 2) : []
+    const contentH =
+      chips.height + (info.length ? 24 + info.length * 44 : 0) + (c.progress ? 30 + 26 + 50 : 0)
+    const photoTop = 320
+    const ph = Math.max(360, Math.min(600, fy - 40 - contentH - 56 - photoTop))
+    const pw = Math.min(760, Math.round(ph * 1.27))
+    const px = (W - pw) / 2
+
+    g.save()
+    g.translate(W / 2, photoTop + ph / 2)
+    g.rotate(-0.025)
+    g.translate(-W / 2, -(photoTop + ph / 2))
+    g.shadowColor = 'rgba(63,42,31,0.25)'
+    g.shadowBlur = 30
+    g.shadowOffsetY = 10
+    roundRect(g, px - 16, photoTop - 16, pw + 32, ph + 32, 48)
+    g.fillStyle = c.theme.band
+    g.fill()
+    g.shadowColor = 'transparent'
+    roundRect(g, px, photoTop, pw, ph, 36)
+    g.save()
+    g.clip()
+    if (photo) drawCover(g, photo, px, photoTop, pw, ph)
+    else {
+      g.fillStyle = C.patch
+      g.fillRect(px, photoTop, pw, ph)
+    }
+    g.restore()
+    g.restore()
+    heart(g, px + pw - 10, photoTop + 10, 120, C.pink)
+    heart(g, px + pw + 40, photoTop + 90, 60, C.orange)
+
+    let y = photoTop + ph + 56
+    drawChips(g, chips.rows, {
+      x: 50,
+      y,
+      maxW: W - 100,
+      align: 'center',
+      font: chipFont,
+      chipH: 64,
+      gap: 14,
+      colors: c.theme.chipColors,
+    })
+    y += chips.height
+    if (info.length) {
+      y += 24
+      g.textAlign = 'center'
+      g.fillStyle = C.brown
+      g.font = '700 34px Nunito, sans-serif'
+      for (const line of info) {
+        g.fillText(line, W / 2, y + 34)
+        y += 44
+      }
+    }
+    if (c.progress) {
+      y += 30
+      progressBar(g, 120, y, W - 240, 26, c.progress.pct, 'rgba(63,42,31,0.12)')
+      y += 26
+      g.textAlign = 'center'
+      g.fillStyle = C.brown
+      g.font = '800 34px Nunito, sans-serif'
+      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, W / 2, y + 42)
+    }
+
+    // footer band
+    roundRect(g, 40, fy, W - 80, fh, 40)
+    g.fillStyle = c.theme.band
+    g.fill()
+    if (logo) g.drawImage(logo, 60, fy + (fh - 130) / 2, 130, 130)
+    const qrBox = qr ? 200 : 0
+    const textX = 215
+    const textW = W - 80 - textX + 40 - (qr ? qrBox + 40 : 40)
+    const midY = fy + fh / 2
+    g.textAlign = 'left'
+    g.fillStyle = C.white
+    g.font = '700 32px Nunito, sans-serif'
+    g.fillText(c.contactLabel, textX, midY - 22)
+    fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 42, 26, textW)
+    g.fillStyle = C.patch
+    g.fillText(c.contactValue, textX, midY + 26)
+    g.font = '600 24px Nunito, sans-serif'
+    g.fillStyle = 'rgba(255,255,255,0.85)'
+    g.fillText(brand, textX, midY + 66, textW)
+    if (qr) {
+      const bx = W - 40 - 20 - qrBox
+      const by = fy + (fh - qrBox) / 2
+      roundRect(g, bx, by, qrBox, qrBox, 20)
+      g.fillStyle = C.white
+      g.fill()
+      g.drawImage(qr, bx + 10, by + 10, qrBox - 20, qrBox - 20)
+    }
+  },
+}
+
+/* ------------------------------------------------------------------ */
+/* Foto inteira: full-bleed photo, text over a dark gradient           */
+/* ------------------------------------------------------------------ */
+const photoLayout: CardLayout = {
+  id: 'photo',
+  label: 'Foto inteira',
+  async draw(g, c, brand) {
+    const [photo, logo, qr] = await Promise.all([
+      tryImage(c.photoUrl),
+      tryImage(logoUrl),
+      tryImage(c.qr?.dataUrl),
+    ])
+    g.fillStyle = C.brown
+    g.fillRect(0, 0, W, H)
+    if (photo) drawCover(g, photo, 0, 0, W, H)
+
+    // brand pill, top-left (with a soft shade behind for light photos)
+    const top = g.createLinearGradient(0, 0, 0, 260)
+    top.addColorStop(0, 'rgba(25,16,11,0.35)')
+    top.addColorStop(1, 'rgba(25,16,11,0)')
+    g.fillStyle = top
+    g.fillRect(0, 0, W, 260)
+    g.font = '700 36px Fredoka, sans-serif'
+    const brandW = 96 + g.measureText('Peludinhos').width + 36
+    roundRect(g, 40, 40, brandW, 88, 44)
+    g.fillStyle = 'rgba(255,255,255,0.94)'
+    g.fill()
+    if (logo) g.drawImage(logo, 48, 48, 72, 72)
+    g.fillStyle = C.brown
+    g.textAlign = 'left'
+    g.fillText('Peludinhos', 136, 97)
+
+    // measure the bottom stack
+    const pad = 60
+    const qrSize = qr ? 230 : 0
+    const textW = W - pad * 2 - (qr ? qrSize + 40 : 0)
+    const chipFont = '600 34px Fredoka, sans-serif'
+    const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, 58, 12)
+    g.font = '700 32px Nunito, sans-serif'
+    const info = c.info ? wrapLines(g, c.info, W - pad * 2, 3) : []
+    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 150, 80, W - pad * 2)
+    const kickerH = 68
+    const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
+    const blocks =
+      kickerH +
+      nameH +
+      chips.height +
+      (info.length ? 20 + info.length * 42 : 0) +
+      (c.progress ? 28 + 22 + 46 : 0) +
+      28 +
+      Math.max(96, qrSize)
+    let y = H - pad - blocks
+
+    const shade = g.createLinearGradient(0, y - 260, 0, H)
+    shade.addColorStop(0, 'rgba(25,16,11,0)')
+    shade.addColorStop(0.35, 'rgba(25,16,11,0.70)')
+    shade.addColorStop(1, 'rgba(25,16,11,0.94)')
+    g.fillStyle = shade
+    g.fillRect(0, y - 260, W, H - y + 260)
+
+    // kicker pill
+    g.font = '700 44px Fredoka, sans-serif'
+    const kw = g.measureText(c.kicker).width + 56
+    roundRect(g, pad, y, kw, kickerH, kickerH / 2)
+    g.fillStyle = c.theme.accent
+    g.fill()
+    g.fillStyle = c.theme.onAccent
+    g.textBaseline = 'middle'
+    g.fillText(c.kicker, pad + 28, y + kickerH / 2 + 2)
+    g.textBaseline = 'alphabetic'
+    y += kickerH
+
+    // name
+    g.font = `400 ${nameSize}px Pacifico, cursive`
+    g.fillStyle = C.white
+    g.fillText(c.name, pad, y + nameSize * 0.98)
+    y += nameH
+
+    drawChips(g, chips.rows, {
+      x: pad,
+      y,
+      maxW: W - pad * 2,
+      align: 'left',
+      font: chipFont,
+      chipH: 58,
+      gap: 12,
+      colors: c.theme.chipColors.map((col) => (col === C.brown ? 'rgba(255,255,255,0.92)' : col)),
+      textColor: (bg) => (bg.startsWith('rgba(255') ? C.brown : C.white),
+    })
+    y += chips.height
+    if (info.length) {
+      y += 20
+      g.textAlign = 'left'
+      g.fillStyle = 'rgba(255,255,255,0.92)'
+      g.font = '700 32px Nunito, sans-serif'
+      for (const line of info) {
+        g.fillText(line, pad, y + 32)
+        y += 42
+      }
+    }
+    if (c.progress) {
+      y += 28
+      progressBar(g, pad, y, W - pad * 2, 22, c.progress.pct, 'rgba(255,255,255,0.25)')
+      y += 22
+      g.fillStyle = C.white
+      g.font = '800 32px Nunito, sans-serif'
+      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 40)
+      y += 46
+    }
+    y += 28
+
+    // contact (left) + QR (right), bottom-aligned
+    const rowH = Math.max(96, qrSize)
+    const cy = y + rowH - 96
+    g.textAlign = 'left'
+    g.fillStyle = C.patch
+    g.font = '700 30px Nunito, sans-serif'
+    g.fillText(c.contactLabel, pad, cy + 28)
+    fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 44, 26, textW)
+    g.fillStyle = C.white
+    g.fillText(c.contactValue, pad, cy + 76)
+    g.font = '600 24px Nunito, sans-serif'
+    g.fillStyle = 'rgba(255,255,255,0.7)'
+    g.fillText(brand, pad, cy + 112, textW)
+    if (qr) {
+      const bx = W - pad - qrSize
+      roundRect(g, bx, y, qrSize, qrSize, 22)
+      g.fillStyle = C.white
+      g.fill()
+      g.drawImage(qr, bx + 12, y + 12, qrSize - 24, qrSize - 24)
+    }
+  },
+}
+
+export const layouts: CardLayout[] = [poster, photoLayout]

@@ -1,0 +1,239 @@
+/** Canvas drawing primitives shared by all card layouts. */
+
+export const W = 1080
+export const H = 1350
+
+export const C = {
+  green: '#4F7F52',
+  orange: '#F28C28',
+  brown: '#3F2A1F',
+  cream: '#FFF3E6',
+  patch: '#F8D2A8',
+  pink: '#E8577A',
+  yellow: '#FFD23F',
+  white: '#FFFFFF',
+}
+
+export type G = CanvasRenderingContext2D
+
+const imageCache = new Map<string, Promise<HTMLImageElement>>()
+export function loadImage(src: string): Promise<HTMLImageElement> {
+  let p = imageCache.get(src)
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => resolve(img)
+      img.onerror = reject
+      img.src = src
+    })
+    imageCache.set(src, p)
+    p.catch(() => imageCache.delete(src))
+  }
+  return p
+}
+
+export async function ensureFonts() {
+  await Promise.all([
+    document.fonts.load('700 90px Fredoka'),
+    document.fonts.load('600 40px Fredoka'),
+    document.fonts.load('400 150px Pacifico'),
+    document.fonts.load('700 34px Nunito'),
+    document.fonts.load('800 34px Nunito'),
+  ]).catch(() => undefined)
+}
+
+export function roundRect(g: G, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, w / 2, h / 2)
+  g.beginPath()
+  g.moveTo(x + rr, y)
+  g.arcTo(x + w, y, x + w, y + h, rr)
+  g.arcTo(x + w, y + h, x, y + h, rr)
+  g.arcTo(x, y + h, x, y, rr)
+  g.arcTo(x, y, x + w, y, rr)
+  g.closePath()
+}
+
+export function drawCover(g: G, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const scale = Math.max(w / img.width, h / img.height)
+  const sw = w / scale
+  const sh = h / scale
+  g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
+}
+
+export function heart(g: G, x: number, y: number, size: number, color: string) {
+  g.save()
+  g.translate(x, y)
+  g.scale(size / 100, size / 100)
+  g.beginPath()
+  g.moveTo(0, 30)
+  g.bezierCurveTo(-50, -10, -30, -60, 0, -30)
+  g.bezierCurveTo(30, -60, 50, -10, 0, 30)
+  g.fillStyle = color
+  g.fill()
+  g.restore()
+}
+
+export function paw(g: G, x: number, y: number, size: number, color: string, rot = 0) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(rot)
+  g.fillStyle = color
+  const s = size / 10
+  g.beginPath()
+  g.ellipse(0, 2 * s, 3.2 * s, 2.6 * s, 0, 0, Math.PI * 2)
+  g.fill()
+  for (const [dx, dy] of [
+    [-3.4, -1.6],
+    [-1.2, -3.6],
+    [1.2, -3.6],
+    [3.4, -1.6],
+  ]) {
+    g.beginPath()
+    g.ellipse(dx * s, dy * s, 1.2 * s, 1.5 * s, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.restore()
+}
+
+export function paperBackground(g: G) {
+  g.fillStyle = C.cream
+  g.fillRect(0, 0, W, H)
+  g.strokeStyle = 'rgba(79,127,82,0.10)'
+  g.lineWidth = 2
+  for (let i = 0; i <= W; i += 54) {
+    g.beginPath()
+    g.moveTo(i, 0)
+    g.lineTo(i, H)
+    g.stroke()
+  }
+  for (let i = 0; i <= H; i += 54) {
+    g.beginPath()
+    g.moveTo(0, i)
+    g.lineTo(W, i)
+    g.stroke()
+  }
+}
+
+/** Shrinks the font size until `text` fits in `maxWidth`; returns the size used. */
+export function fitFont(
+  g: G,
+  text: string,
+  font: (px: number) => string,
+  start: number,
+  min: number,
+  maxWidth: number,
+) {
+  let px = start
+  g.font = font(px)
+  while (g.measureText(text).width > maxWidth && px > min) {
+    px -= 4
+    g.font = font(px)
+  }
+  return px
+}
+
+/** Word-wraps `text` to at most `maxLines` lines (last one ellipsized). Uses the current font. */
+export function wrapLines(g: G, text: string, maxWidth: number, maxLines: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  const lines: string[] = []
+  let line = ''
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w
+    if (g.measureText(test).width <= maxWidth || !line) {
+      line = test
+    } else {
+      lines.push(line)
+      line = w
+      if (lines.length === maxLines) break
+    }
+  }
+  if (lines.length < maxLines && line) lines.push(line)
+  else if (line && lines.length === maxLines) {
+    let last = lines[maxLines - 1]
+    while (g.measureText(`${last}…`).width > maxWidth && last.length > 1) last = last.slice(0, -1)
+    lines[maxLines - 1] = `${last.trimEnd()}…`
+  }
+  return lines.slice(0, maxLines)
+}
+
+export interface ChipRow {
+  text: string
+  w: number
+}
+
+/** Lays chips out in centered (or left-aligned) rows; returns rows and total height. */
+export function layoutChips(g: G, chips: string[], maxW: number, font: string, chipH: number, gap: number) {
+  g.font = font
+  const padX = chipH * 0.42
+  const rows: ChipRow[][] = [[]]
+  let rowW = 0
+  for (const text of chips) {
+    const w = g.measureText(text).width + padX * 2
+    if (rowW + w > maxW && rows[rows.length - 1].length) {
+      rows.push([])
+      rowW = 0
+    }
+    rows[rows.length - 1].push({ text, w })
+    rowW += w + gap
+  }
+  const filled = rows.filter((r) => r.length)
+  return { rows: filled, height: filled.length ? filled.length * chipH + (filled.length - 1) * gap : 0 }
+}
+
+export function drawChips(
+  g: G,
+  rows: ChipRow[][],
+  opts: {
+    x: number
+    y: number
+    maxW: number
+    align: 'center' | 'left'
+    font: string
+    chipH: number
+    gap: number
+    colors: string[]
+    textColor?: (bg: string) => string
+  },
+) {
+  g.font = opts.font
+  g.textBaseline = 'middle'
+  g.textAlign = 'center'
+  let y = opts.y
+  let ci = 0
+  for (const row of rows) {
+    const total = row.reduce((s, c) => s + c.w, 0) + opts.gap * (row.length - 1)
+    let x = opts.align === 'center' ? opts.x + (opts.maxW - total) / 2 : opts.x
+    for (const chip of row) {
+      const bg = opts.colors[ci++ % opts.colors.length]
+      roundRect(g, x, y, chip.w, opts.chipH, opts.chipH / 2)
+      g.fillStyle = bg
+      g.fill()
+      g.fillStyle = opts.textColor?.(bg) ?? C.white
+      g.fillText(chip.text, x + chip.w / 2, y + opts.chipH / 2 + 2)
+      x += chip.w + opts.gap
+    }
+    y += opts.chipH + opts.gap
+  }
+  g.textBaseline = 'alphabetic'
+}
+
+export function progressBar(g: G, x: number, y: number, w: number, h: number, pct: number, track: string) {
+  roundRect(g, x, y, w, h, h / 2)
+  g.fillStyle = track
+  g.fill()
+  if (pct > 0) {
+    const grad = g.createLinearGradient(x, 0, x + w, 0)
+    grad.addColorStop(0, C.green)
+    grad.addColorStop(1, C.orange)
+    roundRect(g, x, y, Math.max(h, (w * pct) / 100), h, h / 2)
+    g.fillStyle = grad
+    g.fill()
+  }
+}
+
+export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'),
+  )
+}

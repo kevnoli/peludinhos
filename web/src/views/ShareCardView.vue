@@ -1,51 +1,119 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { canvasToBlob, renderAdoptionCard } from '@/lib/shareCard'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  availableTemplates,
+  canvasToBlob,
+  layouts,
+  renderCard,
+  type LayoutId,
+  type TemplateId,
+} from '@/lib/cards'
 import { api } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
-import type { Dog } from '@/types/models'
+import type { Dog, Fundraiser, TimelineEntry } from '@/types/models'
 
 const props = defineProps<{ slug: string }>()
+const route = useRoute()
+const router = useRouter()
 const settingsStore = useSettingsStore()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const dog = ref<Dog | null>(null)
+const timeline = ref<TimelineEntry[]>([])
+const requests = ref<Fundraiser[]>([])
+const loaded = ref(false)
+const rendering = ref(false)
 const ready = ref(false)
-const error = ref('')
 const notice = ref('')
 // The PNG is prepared ahead of time: navigator.share() must run right after the tap
 // (iOS Safari rejects it if we await canvas.toBlob() first).
 let cardFile: File | null = null
-
 const canShareFiles = ref(false)
 
+const options = computed(() =>
+  dog.value ? availableTemplates({ dog: dog.value, requests: requests.value }) : [],
+)
+
+// Choices live in the URL (?t=help&l=photo&r=<request id>) so a specific card can be linked.
+const template = computed<TemplateId | undefined>(() => {
+  const t = route.query.t as string | undefined
+  return options.value.find((o) => o.id === t)?.id ?? options.value[0]?.id
+})
+const layout = computed<LayoutId>(() => (route.query.l === 'photo' ? 'photo' : 'poster'))
+const requestId = computed(() => {
+  const r = route.query.r as string | undefined
+  return requests.value.find((x) => x.id === r)?.id ?? requests.value[0]?.id
+})
+function choose(patch: { t?: TemplateId; l?: LayoutId; r?: string }) {
+  router.replace({ query: { ...route.query, ...patch } })
+}
+
 onMounted(async () => {
-  dog.value = await api.getDog(props.slug)
-  await settingsStore.ensure()
-  if (!dog.value || !canvas.value || !settingsStore.settings) {
-    error.value = 'Não foi possível gerar o card.'
-    return
+  const d = await api.getDog(props.slug)
+  if (d) {
+    const [t, f] = await Promise.all([
+      api.listTimeline(d.id),
+      api.listFundraisers({ dogId: d.id, status: 'open' }),
+      settingsStore.ensure(),
+    ])
+    timeline.value = t
+    requests.value = f
   }
-  if (dog.value.status !== 'available') {
-    error.value = `${dog.value.name} não está disponível para adoção.`
-    return
-  }
-  await renderAdoptionCard(canvas.value, dog.value, settingsStore.settings)
-  cardFile = new File([await canvasToBlob(canvas.value)], fileName(), { type: 'image/png' })
-  canShareFiles.value = !!navigator.canShare?.({ files: [cardFile] })
-  ready.value = true
+  dog.value = d
+  loaded.value = true
 })
 
-const fileName = () => `adote-${props.slug}.png`
+let renderToken = 0
+watch(
+  [template, layout, requestId, () => settingsStore.settings],
+  async ([t, l, r, settings]) => {
+    if (!dog.value || !t || !settings || !canvas.value) return
+    const token = ++renderToken
+    rendering.value = true
+    // Draw off-screen, then swap in, so quick taps on the pickers never show a half-drawn card.
+    const off = document.createElement('canvas')
+    await renderCard(off, t, l, {
+      dog: dog.value,
+      settings,
+      timeline: timeline.value,
+      requests: requests.value,
+      requestId: r,
+    })
+    const file = new File([await canvasToBlob(off)], fileName(t, l), { type: 'image/png' })
+    if (token !== renderToken || !canvas.value) return
+    canvas.value.width = off.width
+    canvas.value.height = off.height
+    canvas.value.getContext('2d')!.drawImage(off, 0, 0)
+    cardFile = file
+    canShareFiles.value = !!navigator.canShare?.({ files: [file] })
+    ready.value = true
+    rendering.value = false
+  },
+  { flush: 'post' },
+)
+
+const fileName = (t: string, l: string) => `${t}-${props.slug}-${l}.png`
 const pageUrl = () => `${location.origin}/animais/${props.slug}`
-const caption = () => `Adote ${dog.value?.name}! 🐾 ${pageUrl()}`
+function caption(): string {
+  const name = dog.value?.name ?? ''
+  const s = settingsStore.settings
+  switch (template.value) {
+    case 'missing':
+      return `🔎 Procura-se ${name}! Se viu, avise ${s?.adoption_contact_name} ${s?.adoption_contact_phone}. ${pageUrl()}`
+    case 'help':
+      return `🧡 Ajude ${name}! ${pageUrl()}`
+    default:
+      return `Adote ${name}! 🐾 ${pageUrl()}`
+  }
+}
 
 function download() {
   if (!cardFile) return
   const url = URL.createObjectURL(cardFile)
   const a = document.createElement('a')
   a.href = url
-  a.download = fileName()
+  a.download = cardFile.name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -63,8 +131,7 @@ function onShareError(e: unknown) {
 // Synchronous up to navigator.share() so the tap still counts as user activation.
 function share() {
   if (!cardFile || !dog.value) return
-  const title = `Adote ${dog.value.name}`
-
+  const title = dog.value.name
   if (canShareFiles.value) {
     // Image only: with text attached, apps like WhatsApp/Instagram on iOS drop the image.
     // The caption (with the link) goes to the clipboard so it can be pasted.
@@ -73,7 +140,6 @@ function share() {
     return
   }
   if (typeof navigator.share === 'function') {
-    // Browser can share, but not files: share the dog's page link instead.
     navigator.share({ title, text: caption(), url: pageUrl() }).catch(onShareError)
     return
   }
@@ -87,22 +153,62 @@ function share() {
 
 <template>
   <RouterLink :to="{ name: 'dog', params: { slug } }" class="back">← Voltar</RouterLink>
-  <h1>Card de <span class="script">adoção</span></h1>
+  <h1>Criar <span class="script">imagem</span></h1>
 
-  <p v-if="error" class="empty">{{ error }}</p>
-  <div v-show="!error" class="frame card" :class="{ ready }">
-    <canvas ref="canvas" aria-label="Prévia do card de adoção"></canvas>
-    <p v-if="!ready && !error" class="loading">Desenhando…</p>
-  </div>
-
-  <div v-if="!error" class="actions">
-    <button class="btn orange" :disabled="!ready" @click="share">📤 Compartilhar</button>
-    <button class="btn ghost" :disabled="!ready" @click="download">⬇️ Baixar PNG</button>
-  </div>
-  <p v-if="ready && canShareFiles" class="muted hint">
-    Ao compartilhar, a legenda com o link é copiada: é só colar.
+  <p v-if="loaded && !dog" class="empty">Não encontramos esse peludinho.</p>
+  <p v-else-if="loaded && !options.length" class="empty">
+    Nenhum modelo para {{ dog?.name }} agora. Os modelos aparecem quando o animal está para adoção,
+    desaparecido ou tem um pedido de ajuda aberto.
   </p>
-  <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+
+  <template v-if="options.length">
+    <div class="pickers">
+      <div v-if="options.length > 1" class="seg" role="radiogroup" aria-label="Modelo">
+        <button
+          v-for="o in options"
+          :key="o.id"
+          role="radio"
+          :aria-checked="template === o.id"
+          :class="{ on: template === o.id }"
+          @click="choose({ t: o.id })"
+        >
+          {{ o.label }}
+        </button>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Layout">
+        <button
+          v-for="l in layouts"
+          :key="l.id"
+          role="radio"
+          :aria-checked="layout === l.id"
+          :class="{ on: layout === l.id }"
+          @click="choose({ l: l.id })"
+        >
+          {{ l.label }}
+        </button>
+      </div>
+      <label v-if="template === 'help' && requests.length > 1" class="field request">
+        <span class="visually-hidden">Pedido</span>
+        <select :value="requestId" @change="choose({ r: ($event.target as HTMLSelectElement).value })">
+          <option v-for="r in requests" :key="r.id" :value="r.id">{{ r.title }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="frame card" :class="{ ready, busy: rendering }">
+      <canvas ref="canvas" aria-label="Prévia da imagem"></canvas>
+      <p v-if="!ready" class="loading">Desenhando…</p>
+    </div>
+
+    <div class="actions">
+      <button class="btn orange" :disabled="!ready || rendering" @click="share">📤 Compartilhar</button>
+      <button class="btn ghost" :disabled="!ready || rendering" @click="download">⬇️ Baixar PNG</button>
+    </div>
+    <p v-if="ready && canShareFiles" class="muted hint">
+      Ao compartilhar, a legenda com o link é copiada: é só colar.
+    </p>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+  </template>
 </template>
 
 <style scoped>
@@ -111,6 +217,36 @@ function share() {
   margin-bottom: 0.75rem;
   font-weight: 700;
   text-decoration: none;
+}
+.pickers {
+  max-width: 480px;
+  margin: 0 auto;
+  display: grid;
+  gap: 0.5rem;
+}
+.seg {
+  display: flex;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px;
+}
+.seg button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  min-height: 40px;
+  font: 600 0.95rem var(--font-head);
+  color: var(--muted);
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--green);
+  color: #fff;
+}
+.request {
+  margin: 0;
 }
 .frame {
   position: relative;
@@ -129,6 +265,9 @@ canvas {
 }
 .ready canvas {
   opacity: 1;
+}
+.ready.busy canvas {
+  opacity: 0.6;
 }
 .loading {
   position: absolute;

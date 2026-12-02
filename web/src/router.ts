@@ -18,7 +18,7 @@ export const router = createRouter({
       name: 'dog-card',
       component: () => import('@/views/ShareCardView.vue'),
       props: true,
-      meta: { title: 'Card de adoção' },
+      meta: { title: 'Criar imagem' },
     },
     {
       path: '/ajude',

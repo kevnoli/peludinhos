@@ -7,6 +7,7 @@ import FundraiserCard from '@/components/FundraiserCard.vue'
 import PhotoCarousel from '@/components/PhotoCarousel.vue'
 import PixCard from '@/components/PixCard.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { availableTemplates } from '@/lib/cards'
 import { dateLong, money } from '@/lib/format'
 import { categoryLabel, sexLabel, sizeLabel, statusLabel, traitLabels } from '@/lib/labels'
 import { api } from '@/services/api'
@@ -60,6 +61,13 @@ const traits = computed(() => {
     .filter((k) => d.traits[k])
     .map((k) => (k === 'neutered' && d.sex === 'female' ? 'Castrada' : traitLabels[k]))
 })
+// Same rule the image page uses to list templates (adoption, missing, open request).
+const hasCardTemplate = computed(
+  () =>
+    !!dog.value &&
+    availableTemplates({ dog: dog.value, requests: fundraisers.value.filter((f) => f.status === 'open') })
+      .length > 0,
+)
 const spent = computed(() =>
   expenses.value.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount_cents, 0),
 )
@@ -152,11 +160,11 @@ async function share() {
 
         <div class="actions">
           <RouterLink
-            v-if="dog.status === 'available'"
+            v-if="hasCardTemplate"
             :to="{ name: 'dog-card', params: { slug: dog.slug } }"
             class="btn orange"
           >
-            🖼️ Card de adoção
+            🖼️ Criar imagem
           </RouterLink>
           <button class="btn ghost" @click="share">🔗 Compartilhar</button>
         </div>
