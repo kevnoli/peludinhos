@@ -9,6 +9,7 @@ import {
   drawChips,
   drawCover,
   fitFont,
+  bone,
   heart,
   layoutChips,
   loadImage,
@@ -16,18 +17,57 @@ import {
   paw,
   progressBar,
   roundRect,
+  star,
   wrapLines,
   type G,
 } from './draw'
 import type { CardContent } from './templates'
+import type { StickerKind, Variation } from './variation'
 
 export type LayoutId = 'poster' | 'photo'
 
 export interface CardLayout {
   id: LayoutId
   label: string
-  draw(g: G, c: CardContent, brand: string): Promise<void>
+  draw(g: G, c: CardContent, brand: string, v: Variation): Promise<void>
 }
+
+function rgba(hex: string, alpha: number) {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`
+}
+
+function sticker(g: G, kind: StickerKind, x: number, y: number, size: number, color: string, rot: number) {
+  if (kind === 'paw') paw(g, x, y, size, color, rot)
+  else if (kind === 'heart') heart(g, x, y, size, color)
+  else if (kind === 'bone') bone(g, x, y, size, color, rot)
+  else star(g, x, y, size, color, rot)
+}
+
+/** Drops a few stickers on some of the given free spots (with a little jitter). */
+function scatter(
+  g: G,
+  v: Variation,
+  spots: [number, number][],
+  count: number,
+  color: (base: string) => string,
+) {
+  const free = [...spots]
+  for (let i = 0; i < count && free.length; i++) {
+    const [x, y] = free.splice(Math.floor(v.rand() * free.length), 1)[0]
+    sticker(
+      g,
+      v.pick(v.stickerKinds),
+      x + v.between(-22, 22),
+      y + v.between(-22, 22),
+      v.between(48, 96),
+      color(v.pick(v.stickerColors)),
+      v.between(-0.6, 0.6),
+    )
+  }
+}
+
+const rotate = <T>(arr: T[], by: number) => arr.map((_, i) => arr[(i + by) % arr.length])
 
 async function tryImage(src?: string) {
   if (!src) return null
@@ -44,16 +84,30 @@ async function tryImage(src?: string) {
 const poster: CardLayout = {
   id: 'poster',
   label: 'Pôster',
-  async draw(g, c, brand) {
+  async draw(g, c, brand, v) {
     const [photo, logo, qr] = await Promise.all([
       tryImage(c.photoUrl),
       tryImage(logoUrl),
       tryImage(c.qr?.dataUrl),
     ])
-    paperBackground(g)
-    paw(g, 90, 120, 90, 'rgba(242,140,40,0.25)', -0.4)
-    paw(g, 990, 300, 70, 'rgba(79,127,82,0.22)', 0.5)
-    paw(g, 70, 760, 60, 'rgba(232,87,122,0.22)', 0.2)
+    paperBackground(g, v.paper, v.pattern, v.patternSize)
+    // stickers only in the margins: corners and the gutters beside the photo
+    scatter(
+      g,
+      v,
+      [
+        [90, 110],
+        [990, 110],
+        [80, 300],
+        [1000, 290],
+        [70, 560],
+        [1010, 540],
+        [70, 820],
+        [1010, 800],
+      ],
+      Math.round(v.between(3, 6)),
+      (col) => rgba(col, v.between(0.2, 0.34)),
+    )
 
     // kicker + name
     g.textAlign = 'center'
@@ -90,22 +144,30 @@ const poster: CardLayout = {
     const contentH =
       chips.height + (info.length ? 24 + info.length * 44 : 0) + (c.progress ? 30 + 26 + 50 : 0)
     const photoTop = 320
-    const ph = Math.max(360, Math.min(600, fy - 40 - contentH - 56 - photoTop))
+    const polaroid = v.frame === 'polaroid'
+    const below = polaroid ? 60 : 0 // polaroid's thick bottom edge
+    const ph = Math.max(340, Math.min(600, fy - 40 - contentH - 56 - photoTop - below))
     const pw = Math.min(760, Math.round(ph * 1.27))
     const px = (W - pw) / 2
 
     g.save()
     g.translate(W / 2, photoTop + ph / 2)
-    g.rotate(-0.025)
+    g.rotate(v.tilt)
     g.translate(-W / 2, -(photoTop + ph / 2))
     g.shadowColor = 'rgba(63,42,31,0.25)'
     g.shadowBlur = 30
     g.shadowOffsetY = 10
-    roundRect(g, px - 16, photoTop - 16, pw + 32, ph + 32, 48)
-    g.fillStyle = c.theme.band
-    g.fill()
+    if (polaroid) {
+      g.fillStyle = C.white
+      g.fillRect(px - 22, photoTop - 22, pw + 44, ph + 44 + below)
+    } else {
+      roundRect(g, px - 16, photoTop - 16, pw + 32, ph + 32, 48)
+      g.fillStyle = c.theme.band
+      g.fill()
+    }
     g.shadowColor = 'transparent'
-    roundRect(g, px, photoTop, pw, ph, 36)
+    if (polaroid) g.rect(px, photoTop, pw, ph)
+    else roundRect(g, px, photoTop, pw, ph, 36)
     g.save()
     g.clip()
     if (photo) drawCover(g, photo, px, photoTop, pw, ph)
@@ -114,9 +176,24 @@ const poster: CardLayout = {
       g.fillRect(px, photoTop, pw, ph)
     }
     g.restore()
+    if (polaroid) {
+      // a strip of tape holding the photo
+      g.save()
+      g.translate(W / 2 + v.between(-120, 120), photoTop - 22)
+      g.rotate(v.between(-0.12, 0.12))
+      g.fillStyle = 'rgba(255,255,255,0.65)'
+      g.fillRect(-95, -24, 190, 48)
+      g.strokeStyle = 'rgba(63,42,31,0.08)'
+      g.lineWidth = 2
+      g.strokeRect(-95, -24, 190, 48)
+      g.restore()
+    }
     g.restore()
-    heart(g, px + pw - 10, photoTop + 10, 120, C.pink)
-    heart(g, px + pw + 40, photoTop + 90, 60, C.orange)
+    // the two hearts on a top corner of the photo
+    const right = v.rand() < 0.7
+    const hx = right ? px + pw - 10 : px + 10
+    heart(g, hx, photoTop + 10, 120, v.pick([C.pink, C.orange, C.pink]))
+    heart(g, hx + (right ? 50 : -50), photoTop + 90, 60, v.pick([C.orange, C.green, C.pink]))
 
     let y = photoTop + ph + 56
     drawChips(g, chips.rows, {
@@ -127,7 +204,7 @@ const poster: CardLayout = {
       font: chipFont,
       chipH: 64,
       gap: 14,
-      colors: c.theme.chipColors,
+      colors: rotate(c.theme.chipColors, v.chipOffset),
     })
     y += chips.height
     if (info.length) {
@@ -186,31 +263,46 @@ const poster: CardLayout = {
 const photoLayout: CardLayout = {
   id: 'photo',
   label: 'Foto inteira',
-  async draw(g, c, brand) {
+  async draw(g, c, brand, v) {
     const [photo, logo, qr] = await Promise.all([
       tryImage(c.photoUrl),
       tryImage(logoUrl),
       tryImage(c.qr?.dataUrl),
     ])
+    const shade = (a: number) => `rgba(${v.shade},${a})`
     g.fillStyle = C.brown
     g.fillRect(0, 0, W, H)
     if (photo) drawCover(g, photo, 0, 0, W, H)
 
     // brand pill, top-left (with a soft shade behind for light photos)
     const top = g.createLinearGradient(0, 0, 0, 260)
-    top.addColorStop(0, 'rgba(25,16,11,0.35)')
-    top.addColorStop(1, 'rgba(25,16,11,0)')
+    top.addColorStop(0, shade(0.35))
+    top.addColorStop(1, shade(0))
     g.fillStyle = top
     g.fillRect(0, 0, W, 260)
     g.font = '700 36px Fredoka, sans-serif'
     const brandW = 96 + g.measureText('Peludinhos').width + 36
-    roundRect(g, 40, 40, brandW, 88, 44)
+    const bx0 = v.brandCorner === 'left' ? 40 : W - 40 - brandW
+    roundRect(g, bx0, 40, brandW, 88, 44)
     g.fillStyle = 'rgba(255,255,255,0.94)'
     g.fill()
-    if (logo) g.drawImage(logo, 48, 48, 72, 72)
+    if (logo) g.drawImage(logo, bx0 + 8, 48, 72, 72)
     g.fillStyle = C.brown
     g.textAlign = 'left'
-    g.fillText('Peludinhos', 136, 97)
+    g.fillText('Peludinhos', bx0 + 96, 97)
+    // a couple of small white stickers in the opposite top corner
+    const sx = v.brandCorner === 'left' ? W - 120 : 120
+    scatter(
+      g,
+      v,
+      [
+        [sx, 90],
+        [sx + (v.brandCorner === 'left' ? -110 : 110), 150],
+        [sx, 230],
+      ],
+      Math.round(v.between(1, 3)),
+      () => 'rgba(255,255,255,0.8)',
+    )
 
     // measure the bottom stack
     const pad = 60
@@ -233,11 +325,11 @@ const photoLayout: CardLayout = {
       Math.max(96, qrSize)
     let y = H - pad - blocks
 
-    const shade = g.createLinearGradient(0, y - 260, 0, H)
-    shade.addColorStop(0, 'rgba(25,16,11,0)')
-    shade.addColorStop(0.35, 'rgba(25,16,11,0.70)')
-    shade.addColorStop(1, 'rgba(25,16,11,0.94)')
-    g.fillStyle = shade
+    const bottom = g.createLinearGradient(0, y - 260, 0, H)
+    bottom.addColorStop(0, shade(0))
+    bottom.addColorStop(0.35, shade(0.7))
+    bottom.addColorStop(1, shade(0.94))
+    g.fillStyle = bottom
     g.fillRect(0, y - 260, W, H - y + 260)
 
     // kicker pill
@@ -266,7 +358,9 @@ const photoLayout: CardLayout = {
       font: chipFont,
       chipH: 58,
       gap: 12,
-      colors: c.theme.chipColors.map((col) => (col === C.brown ? 'rgba(255,255,255,0.92)' : col)),
+      colors: rotate(c.theme.chipColors, v.chipOffset).map((col) =>
+        col === C.brown ? 'rgba(255,255,255,0.92)' : col,
+      ),
       textColor: (bg) => (bg.startsWith('rgba(255') ? C.brown : C.white),
     })
     y += chips.height

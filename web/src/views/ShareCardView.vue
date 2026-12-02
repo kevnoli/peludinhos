@@ -5,6 +5,7 @@ import {
   availableTemplates,
   canvasToBlob,
   layouts,
+  newSeed,
   renderCard,
   type LayoutId,
   type TemplateId,
@@ -45,7 +46,12 @@ const requestId = computed(() => {
   const r = route.query.r as string | undefined
   return requests.value.find((x) => x.id === r)?.id ?? requests.value[0]?.id
 })
-function choose(patch: { t?: TemplateId; l?: LayoutId; r?: string }) {
+// ?v=<seed>: a specific variation; absent = the dog's default look.
+const seed = computed(() => {
+  const v = Number(route.query.v)
+  return Number.isInteger(v) && v > 0 ? v : undefined
+})
+function choose(patch: { t?: TemplateId; l?: LayoutId; r?: string; v?: number }) {
   router.replace({ query: { ...route.query, ...patch } })
 }
 
@@ -66,20 +72,26 @@ onMounted(async () => {
 
 let renderToken = 0
 watch(
-  [template, layout, requestId, () => settingsStore.settings],
-  async ([t, l, r, settings]) => {
+  [template, layout, requestId, seed, () => settingsStore.settings],
+  async ([t, l, r, v, settings]) => {
     if (!dog.value || !t || !settings || !canvas.value) return
     const token = ++renderToken
     rendering.value = true
     // Draw off-screen, then swap in, so quick taps on the pickers never show a half-drawn card.
     const off = document.createElement('canvas')
-    await renderCard(off, t, l, {
-      dog: dog.value,
-      settings,
-      timeline: timeline.value,
-      requests: requests.value,
-      requestId: r,
-    })
+    await renderCard(
+      off,
+      t,
+      l,
+      {
+        dog: dog.value,
+        settings,
+        timeline: timeline.value,
+        requests: requests.value,
+        requestId: r,
+      },
+      v,
+    )
     const file = new File([await canvasToBlob(off)], fileName(t, l), { type: 'image/png' })
     if (token !== renderToken || !canvas.value) return
     canvas.value.width = off.width
@@ -200,6 +212,15 @@ function share() {
       <p v-if="!ready" class="loading">Desenhando…</p>
     </div>
 
+    <div class="variation">
+      <button class="btn small ghost" :disabled="rendering" @click="choose({ v: newSeed() })">
+        🎲 Outra versão
+      </button>
+      <button v-if="seed" class="link" :disabled="rendering" @click="choose({ v: undefined })">
+        Voltar ao padrão
+      </button>
+    </div>
+
     <div class="actions">
       <button class="btn orange" :disabled="!ready || rendering" @click="share">📤 Compartilhar</button>
       <button class="btn ghost" :disabled="!ready || rendering" @click="download">⬇️ Baixar PNG</button>
@@ -276,6 +297,21 @@ canvas {
   place-items: center;
   margin: 0;
   color: var(--muted);
+}
+.variation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  margin: -0.25rem auto 0.9rem;
+}
+.link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: 600 0.85rem var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .actions {
   display: grid;

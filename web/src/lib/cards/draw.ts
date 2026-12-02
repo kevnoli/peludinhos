@@ -96,22 +96,85 @@ export function paw(g: G, x: number, y: number, size: number, color: string, rot
   g.restore()
 }
 
-export function paperBackground(g: G) {
-  g.fillStyle = C.cream
+export function bone(g: G, x: number, y: number, size: number, color: string, rot = 0) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(rot)
+  g.fillStyle = color
+  const s = size / 10
+  roundRect(g, -3.6 * s, -1.1 * s, 7.2 * s, 2.2 * s, 1.1 * s)
+  g.fill()
+  for (const [dx, dy] of [
+    [-3.8, -1.2],
+    [-3.8, 1.2],
+    [3.8, -1.2],
+    [3.8, 1.2],
+  ]) {
+    g.beginPath()
+    g.arc(dx * s, dy * s, 1.45 * s, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.restore()
+}
+
+export function star(g: G, x: number, y: number, size: number, color: string, rot = 0) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(rot)
+  g.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? size / 2 : size / 4.4
+    const a = (Math.PI / 5) * i - Math.PI / 2
+    g.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+  }
+  g.closePath()
+  g.fillStyle = color
+  g.lineJoin = 'round'
+  g.fill()
+  g.restore()
+}
+
+/** Paper background: solid color plus an optional light pattern. */
+export function paperBackground(
+  g: G,
+  paper: string = C.cream,
+  pattern: 'grid' | 'dots' | 'stripes' | 'plain' = 'grid',
+  size = 54,
+) {
+  g.fillStyle = paper
   g.fillRect(0, 0, W, H)
   g.strokeStyle = 'rgba(79,127,82,0.10)'
+  g.fillStyle = 'rgba(79,127,82,0.13)'
   g.lineWidth = 2
-  for (let i = 0; i <= W; i += 54) {
-    g.beginPath()
-    g.moveTo(i, 0)
-    g.lineTo(i, H)
-    g.stroke()
-  }
-  for (let i = 0; i <= H; i += 54) {
-    g.beginPath()
-    g.moveTo(0, i)
-    g.lineTo(W, i)
-    g.stroke()
+  if (pattern === 'grid') {
+    for (let i = 0; i <= W; i += size) {
+      g.beginPath()
+      g.moveTo(i, 0)
+      g.lineTo(i, H)
+      g.stroke()
+    }
+    for (let i = 0; i <= H; i += size) {
+      g.beginPath()
+      g.moveTo(0, i)
+      g.lineTo(W, i)
+      g.stroke()
+    }
+  } else if (pattern === 'dots') {
+    for (let y = size / 2; y < H; y += size)
+      for (let x = (y / size) % 2 ? size : size / 2; x < W; x += size) {
+        g.beginPath()
+        g.arc(x, y, 4, 0, Math.PI * 2)
+        g.fill()
+      }
+  } else if (pattern === 'stripes') {
+    g.lineWidth = size / 3
+    g.strokeStyle = 'rgba(255,255,255,0.55)'
+    for (let i = -H; i < W + H; i += size) {
+      g.beginPath()
+      g.moveTo(i, 0)
+      g.lineTo(i + H, H)
+      g.stroke()
+    }
   }
 }
 
