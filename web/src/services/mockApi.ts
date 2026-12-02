@@ -38,9 +38,22 @@ export function createMockApi(): PeludinhosApi {
   const requireAdmin = () => {
     if (!isAdmin()) throw new ApiError('Não autorizado', 401)
   }
+  const withSummary = (d: Dog): Dog => {
+    const last = db.timeline
+      .filter((t) => t.dog_id === d.id)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))[0]
+    return {
+      ...d,
+      last_entry: last ? { date: last.date, type: last.type, text: last.text } : null,
+      open_requests: db.fundraisers
+        .filter((f) => f.dog_id === d.id && f.status === 'open')
+        .map((f) => f.title),
+    }
+  }
   const publicDog = (d: Dog): Dog => {
-    if (isAdmin()) return d
-    const { foster_id: _private, ...rest } = d
+    const dog = withSummary(d)
+    if (isAdmin()) return dog
+    const { foster_id: _private, ...rest } = dog
     return rest
   }
   const pick = (d: Dog) => ({ id: d.id, name: d.name, slug: d.slug })

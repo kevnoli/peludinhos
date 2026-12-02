@@ -39,6 +39,16 @@ export function monthYear(month: string): string {
   return `${monthName(month)} ${month.slice(0, 4)}`
 }
 
+/** "hoje", "ontem", "há 3 dias", "há 2 semanas", "há 4 meses". */
+export function relativeDays(d: ISODate): string {
+  const days = Math.round((fromISO(todayISO()).getTime() - fromISO(d).getTime()) / 86_400_000)
+  if (days <= 0) return 'hoje'
+  if (days === 1) return 'ontem'
+  if (days < 14) return `há ${days} dias`
+  if (days < 60) return `há ${Math.round(days / 7)} semanas`
+  return `há ${Math.round(days / 30)} meses`
+}
+
 export function todayISO(): ISODate {
   const d = new Date()
   const p = (n: number) => String(n).padStart(2, '0')

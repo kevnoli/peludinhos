@@ -8,7 +8,7 @@ const auth = useAuthStore()
     <RouterLink to="/" :class="{ on: $route.name === 'dogs' || $route.name === 'dog' }">
       <span aria-hidden="true">🐶</span>Animais
     </RouterLink>
-    <RouterLink to="/ajude"><span aria-hidden="true">🧡</span>Ajude</RouterLink>
+    <RouterLink to="/ajude"><span aria-hidden="true">💸</span>Doar / Pix</RouterLink>
     <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
       <span aria-hidden="true">📊</span>Contas
     </RouterLink>

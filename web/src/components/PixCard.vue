@@ -1,17 +1,49 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import QRCode from 'qrcode'
+import { computed, ref, watch } from 'vue'
+import { pixPayload } from '@/lib/pix'
 import { useSettingsStore } from '@/stores/settings'
+
+/** `open`: QR always visible (Ajude page). Otherwise behind a "Mostrar QR code" toggle. */
+const props = withDefaults(defineProps<{ open?: boolean }>(), { open: false })
 
 const store = useSettingsStore()
 store.ensure()
-const copied = ref(false)
 
-async function copy() {
+const showQr = ref(props.open)
+const qrUrl = ref('')
+const copied = ref<'' | 'code' | 'key'>('')
+
+const payload = computed(() =>
+  store.settings
+    ? pixPayload({
+        key: store.settings.pix_key,
+        name: store.settings.pix_holder,
+        city: store.settings.pix_city,
+      })
+    : '',
+)
+
+watch(
+  [payload, showQr],
+  async ([p, show]) => {
+    if (!p || !show) return
+    qrUrl.value = await QRCode.toDataURL(p, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 512,
+      color: { dark: '#3F2A1F', light: '#FFFFFF' },
+    })
+  },
+  { immediate: true },
+)
+
+async function copy(what: 'code' | 'key') {
   if (!store.settings) return
   try {
-    await navigator.clipboard.writeText(store.settings.pix_key)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 2000)
+    await navigator.clipboard.writeText(what === 'code' ? payload.value : store.settings.pix_key)
+    copied.value = what
+    setTimeout(() => (copied.value = ''), 2000)
   } catch {
     /* clipboard blocked */
   }
@@ -19,7 +51,7 @@ async function copy() {
 </script>
 
 <template>
-  <section class="pix card" v-if="store.settings">
+  <section class="pix card" v-if="store.settings" id="pix">
     <div class="head">
       <span class="emoji" aria-hidden="true">💸</span>
       <div>
@@ -27,10 +59,23 @@ async function copy() {
         <p class="muted">Qualquer valor ajuda um peludinho!</p>
       </div>
     </div>
+
+    <button class="btn orange block main" @click="copy('code')">
+      {{ copied === 'code' ? 'Copiado! Cole no app do banco ✓' : '📋 Copiar Pix copia e cola' }}
+    </button>
+
     <div class="key">
+      <span class="muted label">Chave</span>
       <code>{{ store.settings.pix_key }}</code>
-      <button class="btn small orange" @click="copy">{{ copied ? 'Copiado! ✓' : 'Copiar' }}</button>
+      <button class="btn small ghost" @click="copy('key')">{{ copied === 'key' ? '✓' : 'Copiar' }}</button>
     </div>
+
+    <div v-if="showQr" class="qr">
+      <img v-if="qrUrl" :src="qrUrl" alt="QR code Pix para doação" width="220" height="220" />
+      <p class="muted">Aponte a câmera do app do banco</p>
+    </div>
+    <button v-else class="link" @click="showQr = true">Mostrar QR code</button>
+
     <p class="muted holder">Favorecido: {{ store.settings.pix_holder }}</p>
   </section>
 </template>
@@ -40,6 +85,7 @@ async function copy() {
   padding: 1rem;
   background: linear-gradient(135deg, #fff, var(--cream));
   border: 2px dashed var(--orange);
+  scroll-margin-top: 80px;
 }
 .head {
   display: flex;
@@ -56,24 +102,62 @@ async function copy() {
 .emoji {
   font-size: 2rem;
 }
-.key {
+.main {
   margin-top: 0.75rem;
+}
+.key {
+  margin-top: 0.6rem;
   display: flex;
   gap: 0.5rem;
   align-items: center;
   background: #fff;
   border-radius: 12px;
-  padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  padding: 0.35rem 0.35rem 0.35rem 0.8rem;
   border: 1px solid var(--line);
+}
+.key .label {
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 .key code {
   flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.qr {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+.qr img {
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.qr p {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+}
+.link {
+  display: block;
+  margin: 0.6rem auto 0;
+  background: none;
+  border: none;
+  color: var(--green);
+  font: 700 0.9rem var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 36px;
 }
 .holder {
   margin: 0.4rem 0 0;
   font-size: 0.8rem;
+  text-align: center;
 }
 </style>

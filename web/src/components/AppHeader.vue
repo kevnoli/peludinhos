@@ -17,7 +17,7 @@ const auth = useAuthStore()
       </RouterLink>
       <nav class="desktop-nav">
         <RouterLink to="/">Animais</RouterLink>
-        <RouterLink to="/ajude">Ajude</RouterLink>
+        <RouterLink to="/ajude">Doar / Pix</RouterLink>
         <RouterLink to="/prestacao-de-contas">Prestação de contas</RouterLink>
       </nav>
       <RouterLink v-if="auth.isAdmin" to="/admin" class="admin-pill" title="Área admin">

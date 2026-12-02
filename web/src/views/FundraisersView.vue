@@ -22,7 +22,7 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   <h1>Como <span class="script">ajudar</span></h1>
   <p class="muted">Vaquinhas, caronas, lares temporários e ração. Toda ajuda conta!</p>
 
-  <PixCard />
+  <PixCard open />
 
   <div class="tabs" role="tablist">
     <button role="tab" :aria-selected="tab === 'open'" :class="{ on: tab === 'open' }" @click="tab = 'open'">

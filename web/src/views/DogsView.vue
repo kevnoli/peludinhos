@@ -18,24 +18,28 @@ api.listDogs().then((d) => {
   loading.value = false
 })
 
-// filter lives in the URL (?status=available) so filtered lists are shareable
-const selected = computed<DogStatus | 'all'>(() => {
+type Filter = DogStatus | 'all' | 'help'
+const needsHelp = (d: Dog) => (d.open_requests?.length ?? 0) > 0
+
+// filter lives in the URL (?status=available, ?status=help) so filtered lists are shareable
+const selected = computed<Filter>(() => {
   const s = route.query.status as string | undefined
-  return s && (statusOrder as string[]).includes(s) ? (s as DogStatus) : 'all'
+  return s && (s === 'help' || (statusOrder as string[]).includes(s)) ? (s as Filter) : 'all'
 })
-function select(s: DogStatus | 'all') {
+function select(s: Filter) {
   router.replace({ query: s === 'all' ? {} : { status: s } })
 }
 
 const counts = computed(() => {
-  const c: Record<string, number> = { all: all.value.length }
+  const c: Record<string, number> = { all: all.value.length, help: all.value.filter(needsHelp).length }
   for (const d of all.value) c[d.status] = (c[d.status] ?? 0) + 1
   return c
 })
 
 const dogs = computed(() => {
   let list = all.value
-  if (selected.value !== 'all') list = list.filter((d) => d.status === selected.value)
+  if (selected.value === 'help') list = list.filter(needsHelp)
+  else if (selected.value !== 'all') list = list.filter((d) => d.status === selected.value)
   const term = q.value.trim().toLowerCase()
   if (term) list = list.filter((d) => d.name.toLowerCase().includes(term))
   return [...list].sort(
@@ -62,6 +66,16 @@ watch(selected, () => window.scrollTo({ top: 0 }))
       @click="select('all')"
     >
       Todos <small>{{ counts.all ?? 0 }}</small>
+    </button>
+    <button
+      v-if="counts.help"
+      role="tab"
+      class="help"
+      :aria-selected="selected === 'help'"
+      :class="{ on: selected === 'help' }"
+      @click="select('help')"
+    >
+      🧡 Precisam de ajuda <small>{{ counts.help }}</small>
     </button>
     <button
       v-for="s in statusOrder"
@@ -130,24 +144,32 @@ watch(selected, () => window.scrollTo({ top: 0 }))
   background: var(--green);
   color: #fff;
 }
+.filters button.help {
+  border-color: var(--pink);
+  color: var(--pink);
+}
+.filters button.help.on {
+  background: var(--pink);
+  color: #fff;
+}
 .search {
   display: block;
   margin: 0.3rem 0 1rem;
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 @media (min-width: 640px) {
   .grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
   }
 }
 @media (min-width: 900px) {
   .grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 </style>

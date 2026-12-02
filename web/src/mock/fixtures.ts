@@ -438,6 +438,7 @@ export function buildSettings(): Settings {
   return {
     pix_key: 'pix@peludinhos.exemplo',
     pix_holder: 'Peludinhos Causa Animal',
+    pix_city: 'Sua cidade',
     adoption_contact_name: 'Ana',
     adoption_contact_phone: '(00) 90000-0000',
     instagram: '@peludinhos.causaanimal',

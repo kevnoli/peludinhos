@@ -45,6 +45,10 @@ export interface Dog {
   photos: Photo[]
   /** Private: only returned to admins. */
   foster_id?: ID | null
+  /** Read-only summary computed by the API: latest timeline entry ("o que está fazendo"). */
+  last_entry?: Pick<TimelineEntry, 'date' | 'type' | 'text'> | null
+  /** Read-only summary computed by the API: titles of open help requests for this dog. */
+  open_requests?: string[]
 }
 
 export type TimelineEventType =
@@ -108,6 +112,8 @@ export interface Foster {
 export interface Settings {
   pix_key: string
   pix_holder: string
+  /** Required by the Pix QR code (BR Code), max 15 chars. */
+  pix_city: string
   adoption_contact_name: string
   adoption_contact_phone: string
   instagram: string

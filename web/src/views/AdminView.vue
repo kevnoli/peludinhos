@@ -223,7 +223,7 @@ function logout() {
       <dt>Chave Pix</dt>
       <dd>{{ settingsStore.settings.pix_key }}</dd>
       <dt>Favorecido</dt>
-      <dd>{{ settingsStore.settings.pix_holder }}</dd>
+      <dd>{{ settingsStore.settings.pix_holder }} · {{ settingsStore.settings.pix_city }}</dd>
       <dt>Contato adoção</dt>
       <dd>
         {{ settingsStore.settings.adoption_contact_name }} ·
@@ -234,7 +234,15 @@ function logout() {
     </dl>
     <form v-else class="card form" @submit.prevent="saveSettings">
       <label class="field"><span>Chave Pix</span><input v-model="settingsForm.pix_key" required /></label>
-      <label class="field"><span>Favorecido</span><input v-model="settingsForm.pix_holder" /></label>
+      <div class="row">
+        <label class="field"
+          ><span>Favorecido (como no banco)</span><input v-model="settingsForm.pix_holder" maxlength="25"
+        /></label>
+        <label class="field"
+          ><span>Cidade</span><input v-model="settingsForm.pix_city" maxlength="15" required
+        /></label>
+      </div>
+      <p class="muted small">Nome e cidade entram no QR code do Pix (até 25 e 15 letras).</p>
       <div class="row">
         <label class="field"
           ><span>Contato adoção</span><input v-model="settingsForm.adoption_contact_name"
