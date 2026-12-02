@@ -371,22 +371,22 @@ const photoLayout: CardLayout = {
         textColor: chipText,
       })
 
-    // measure the bottom stack
+    // Bottom stack: chips (when not on top), then a text column (description, progress,
+    // contact) with the QR beside it. Both are bottom-aligned, so a QR taller than the
+    // text never leaves a gap inside the column.
     const qrSize = qr ? 200 : 0
     const textW = W - pad * 2 - (qr ? qrSize + 40 : 0)
     g.font = '700 28px Nunito, sans-serif'
-    const info = c.info ? wrapLines(g, c.info, W - pad * 2, 3) : []
-    // with a QR, the progress bar sits in the empty space left of it, above the contact
-    const progressBeside = !!(qr && c.progress)
-    const progressH = 18 + 40
-    const rowH = Math.max(84, qrSize, progressBeside ? progressH + 20 + 84 : 0)
-    const blocks =
-      (chipsOnTop ? 0 : chips.height) +
-      (info.length ? (chipsOnTop ? 0 : 16) + info.length * 37 : 0) +
-      (c.progress && !progressBeside ? 24 + progressH : 0) +
-      22 +
-      rowH
-    let y = H - pad - blocks
+    const info = c.info ? wrapLines(g, c.info, textW, 3) : []
+    const contactH = 84
+    const colH =
+      info.length * 37 +
+      (c.progress ? (info.length ? 20 : 0) + 18 + 40 : 0) +
+      (info.length || c.progress ? 22 : 0) +
+      contactH
+    const rowH = Math.max(colH, qrSize)
+    const chipsH = chipsOnTop ? 0 : chips.height + 16
+    let y = H - pad - chipsH - rowH
 
     const bottom = g.createLinearGradient(0, y - 220, 0, H)
     bottom.addColorStop(0, shade(0))
@@ -407,11 +407,14 @@ const photoLayout: CardLayout = {
         colors: chipColors,
         textColor: chipText,
       })
-      y += chips.height
+      y += chipsH
     }
+    const rowTop = y
+
+    // text column
+    y = rowTop + rowH - colH
+    g.textAlign = 'left'
     if (info.length) {
-      if (!chipsOnTop) y += 16
-      g.textAlign = 'left'
       g.fillStyle = 'rgba(255,255,255,0.92)'
       g.font = '700 28px Nunito, sans-serif'
       for (const line of info) {
@@ -419,41 +422,33 @@ const photoLayout: CardLayout = {
         y += 37
       }
     }
-    if (c.progress && !progressBeside) {
-      y += 24
-      progressBar(g, pad, y, W - pad * 2, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
+    if (c.progress) {
+      if (info.length) y += 20
+      progressBar(g, pad, y, textW, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
       y += 18
       g.fillStyle = C.white
       g.font = '800 28px Nunito, sans-serif'
-      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 35)
+      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 35, textW)
       y += 40
     }
-    y += 22
-
-    // contact (left) + QR (right), bottom-aligned
-    if (c.progress && progressBeside) {
-      progressBar(g, pad, y + 8, textW, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
-      g.fillStyle = C.white
-      g.font = '800 28px Nunito, sans-serif'
-      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 8 + 18 + 35, textW)
-    }
-    const cy = y + rowH - 84
-    g.textAlign = 'left'
+    if (info.length || c.progress) y += 22
     g.fillStyle = C.patch
     g.font = '700 26px Nunito, sans-serif'
-    g.fillText(c.contactLabel, pad, cy + 24)
+    g.fillText(c.contactLabel, pad, y + 24)
     fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 38, 24, textW)
     g.fillStyle = C.white
-    g.fillText(c.contactValue, pad, cy + 66)
+    g.fillText(c.contactValue, pad, y + 66)
     g.font = '600 22px Nunito, sans-serif'
     g.fillStyle = 'rgba(255,255,255,0.7)'
-    g.fillText(brand, pad, cy + 98, textW)
+    g.fillText(brand, pad, y + 98, textW)
+
     if (qr) {
       const bx = W - pad - qrSize
-      roundRect(g, bx, y, qrSize, qrSize, 20)
+      const by = rowTop + rowH - qrSize
+      roundRect(g, bx, by, qrSize, qrSize, 20)
       g.fillStyle = C.white
       g.fill()
-      g.drawImage(qr, bx + 10, y + 10, qrSize - 20, qrSize - 20)
+      g.drawImage(qr, bx + 10, by + 10, qrSize - 20, qrSize - 20)
     }
   },
 }
