@@ -12,6 +12,7 @@ export const statusLabel: Record<DogStatus, string> = {
   in_treatment: 'Em tratamento',
   in_foster: 'Em LT',
   available: 'Disponível para adoção',
+  missing: 'Desaparecido',
   adopted: 'Adotado',
   deceased: 'Óbito',
 }
@@ -23,6 +24,7 @@ export const statusShort: Record<DogStatus, string> = {
 
 export const statusOrder: DogStatus[] = [
   'available',
+  'missing',
   'in_treatment',
   'in_foster',
   'rescued',
@@ -52,6 +54,8 @@ export const eventLabel: Record<TimelineEventType, string> = {
   foster_change: 'Mudança de LT',
   adoption: 'Adoção',
   update: 'Atualização',
+  missing: 'Desaparecimento',
+  found: 'Reencontrado',
   death: 'Óbito',
 }
 
@@ -62,6 +66,8 @@ export const eventIcon: Record<TimelineEventType, string> = {
   foster_change: '🏠',
   adoption: '💚',
   update: '📝',
+  missing: '🔎',
+  found: '🎉',
   death: '🕊️',
 }
 

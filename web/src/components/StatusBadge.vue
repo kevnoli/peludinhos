@@ -9,6 +9,7 @@ const colors: Record<DogStatus, string> = {
   in_treatment: 'pink',
   in_foster: 'brown',
   available: 'green',
+  missing: 'missing',
   adopted: 'adopted',
   deceased: 'deceased',
 }
@@ -23,6 +24,11 @@ const colors: Record<DogStatus, string> = {
   background: #e6f0e3;
   color: var(--green);
   border: 1px solid var(--green);
+}
+.badge.missing {
+  background: #ffd23f;
+  color: var(--brown);
+  box-shadow: 0 0 0 2px var(--brown) inset;
 }
 .badge.deceased {
   background: #ece7e3;

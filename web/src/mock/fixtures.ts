@@ -167,8 +167,8 @@ const seeds: Seed[] = [
     traits: { docile: false, neutered: true, dewormed: true, deparasitized: true },
     found_at: 'Sítio abandonado',
     rescued_on: '2026-09-28',
-    status: 'in_foster',
-    current_location: 'Lar temporário – Vila Nova',
+    status: 'missing',
+    current_location: 'perto da praça da Vila Nova, 29/11 à noite',
     description: 'Desconfiado no início, mas muito leal. Precisa de adotante com paciência.',
     foster_id: 'f-carla',
     look: [{ fur: '#d4a373', ears: '#3F2A1F', bg: BG[2] }],
@@ -295,6 +295,13 @@ export function buildTimeline(): TimelineEntry[] {
 
     tl('bekir', '2026-09-28', 'rescue', 'Resgatado em sítio abandonado.', 'rescued'),
     tl('bekir', '2026-10-10', 'foster_change', 'Foi para o LT da Carla.', 'in_foster'),
+    tl(
+      'bekir',
+      '2026-11-29',
+      'missing',
+      'Fugiu do LT pelo portão. Visto perto da praça da Vila Nova. Se vir, avise!',
+      'missing',
+    ),
 
     tl('dionisio', '2026-10-15', 'rescue', 'Resgatado no posto de gasolina.', 'rescued'),
     tl('dionisio', '2026-11-05', 'vet', 'Castrado e vacinado.'),

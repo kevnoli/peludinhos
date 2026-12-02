@@ -9,7 +9,15 @@ export type ISODate = string
 /** Money in integer centavos (R$ 12,50 → 1250). */
 export type Cents = number
 
-export type DogStatus = 'rescued' | 'in_treatment' | 'in_foster' | 'available' | 'adopted' | 'deceased'
+export type DogStatus =
+  | 'rescued'
+  | 'in_treatment'
+  | 'in_foster'
+  | 'available'
+  /** Lost / ran away; `current_location` holds where it was last seen. */
+  | 'missing'
+  | 'adopted'
+  | 'deceased'
 
 export type Sex = 'male' | 'female'
 export type DogSize = 'small' | 'medium' | 'large'
@@ -58,6 +66,8 @@ export type TimelineEventType =
   | 'foster_change'
   | 'adoption'
   | 'update'
+  | 'missing'
+  | 'found'
   | 'death'
 
 export interface TimelineEntry {

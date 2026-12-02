@@ -11,10 +11,13 @@ import { dateLong, money } from '@/lib/format'
 import { categoryLabel, sexLabel, sizeLabel, statusLabel, traitLabels } from '@/lib/labels'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import type { Dog, FinanceEntry, Foster, Fundraiser, TimelineEntry } from '@/types/models'
 
 const props = defineProps<{ slug: string }>()
 const auth = useAuthStore()
+const settings = useSettingsStore()
+settings.ensure()
 
 const dog = ref<Dog | null>(null)
 const timeline = ref<TimelineEntry[]>([])
@@ -113,6 +116,18 @@ async function share() {
           <h1>{{ dog.name }}</h1>
           <StatusBadge :status="dog.status" />
         </div>
+        <div v-if="dog.status === 'missing' && settings.settings" class="missing-alert" role="alert">
+          <strong
+            >🔎 {{ dog.name }} está {{ dog.sex === 'female' ? 'desaparecida' : 'desaparecido' }}!</strong
+          >
+          <span>
+            Visto por último: {{ dog.current_location }}. Se você viu, avise
+            {{ settings.settings.adoption_contact_name }}:
+            <a :href="`tel:${settings.settings.adoption_contact_phone}`">{{
+              settings.settings.adoption_contact_phone
+            }}</a>
+          </span>
+        </div>
         <div class="chips">
           <span class="chip green">{{ sexLabel[dog.sex] }}</span>
           <span class="chip orange">{{ dog.age_estimate }}</span>
@@ -130,7 +145,7 @@ async function share() {
           <dd>{{ dog.found_at }}</dd>
           <dt>Resgate</dt>
           <dd>{{ dateLong(dog.rescued_on) }}</dd>
-          <dt>Onde está</dt>
+          <dt>{{ dog.status === 'missing' ? 'Visto por último' : 'Onde está' }}</dt>
           <dd>{{ dog.current_location }}</dd>
           <template v-if="foster">
             <dt>LT <span class="chip brown tiny">privado</span></dt>
@@ -261,6 +276,26 @@ async function share() {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+.missing-alert {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.6rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: #ffd23f;
+  color: var(--brown);
+  border: 2px solid var(--brown);
+}
+.missing-alert strong {
+  font-family: var(--font-head);
+  font-size: 1.1rem;
+}
+.missing-alert a {
+  color: var(--brown);
+  font-weight: 800;
+  white-space: nowrap;
 }
 .none {
   margin: 0;

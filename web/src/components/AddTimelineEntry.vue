@@ -10,12 +10,16 @@ import type { Dog, DogStatus, TimelineEntry, TimelineEventType } from '@/types/m
 const props = defineProps<{ dog: Dog }>()
 const emit = defineEmits<{ saved: [entry: TimelineEntry]; close: [] }>()
 
+// "Reencontrado" only makes sense for a missing dog, "Desaparecimento" for one that isn't.
+const isMissing = props.dog.status === 'missing'
 const types: TimelineEventType[] = [
+  ...(isMissing ? (['found'] as const) : []),
   'vet',
   'medication',
   'update',
   'foster_change',
   'adoption',
+  ...(isMissing ? [] : (['missing'] as const)),
   'rescue',
   'death',
 ]
@@ -24,9 +28,17 @@ const impliedStatus: Partial<Record<TimelineEventType, DogStatus>> = {
   death: 'deceased',
   foster_change: 'in_foster',
   rescue: 'rescued',
+  missing: 'missing',
+  // Found: back to its foster home if it had one; the admin can change it.
+  found: props.dog.foster_id ? 'in_foster' : 'rescued',
 }
 
-const type = ref<TimelineEventType>('update')
+const placeholders: Partial<Record<TimelineEventType, string>> = {
+  missing: 'Ex.: Fugiu do LT ontem à noite, visto perto da praça',
+  found: 'Ex.: Encontrado por uma vizinha, está bem!',
+}
+
+const type = ref<TimelineEventType>(isMissing ? 'found' : 'update')
 const date = ref(todayISO())
 const text = ref('')
 const photoUrl = ref<string | null>(null)
@@ -36,13 +48,17 @@ const busy = ref(false)
 const processingPhoto = ref(false)
 const error = ref('')
 
-watch(type, (t) => {
-  const s = impliedStatus[t]
-  if (s && s !== props.dog.status) {
-    changeStatus.value = true
-    newStatus.value = s
-  }
-})
+watch(
+  type,
+  (t) => {
+    const s = impliedStatus[t]
+    if (s && s !== props.dog.status) {
+      changeStatus.value = true
+      newStatus.value = s
+    }
+  },
+  { immediate: true },
+)
 
 const canSave = computed(() => text.value.trim().length > 0 && !busy.value && !processingPhoto.value)
 
@@ -107,7 +123,12 @@ async function save() {
 
     <label class="field">
       <span>O que aconteceu?</span>
-      <textarea v-model="text" rows="3" placeholder="Ex.: Consulta de retorno, tudo ok!" autofocus></textarea>
+      <textarea
+        v-model="text"
+        rows="3"
+        :placeholder="placeholders[type] ?? 'Ex.: Consulta de retorno, tudo ok!'"
+        autofocus
+      ></textarea>
     </label>
 
     <div class="row">
