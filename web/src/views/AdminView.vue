@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import { money, parseMoney, todayISO } from '@/lib/format'
-import { categoryLabel, expenseCategories, statusShort } from '@/lib/labels'
+import { categoryLabel, expenseCategories } from '@/lib/labels'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -17,7 +16,6 @@ const dogs = ref<Dog[]>([])
 const fundraisers = ref<Fundraiser[]>([])
 const fosters = ref<Foster[]>([])
 const toast = ref('')
-const quickDog = ref<Dog | null>(null)
 
 async function load() {
   const [d, f, fo] = await Promise.all([api.listDogs(), api.listFundraisers(), api.listFosters()])
@@ -101,17 +99,6 @@ function logout() {
     <button class="btn small ghost" @click="logout">Sair</button>
   </div>
   <p class="muted">Modo protótipo: as alterações ficam só na memória e somem ao recarregar a página.</p>
-
-  <section>
-    <div class="section-title"><h2>⚡ Registro rápido</h2></div>
-    <div class="quick">
-      <button v-for="d in dogs" :key="d.id" class="quick-dog" @click="quickDog = d">
-        <img :src="d.photos[0]?.url" alt="" />
-        <span>{{ d.name }}</span>
-        <small>{{ statusShort[d.status] }}</small>
-      </button>
-    </div>
-  </section>
 
   <section>
     <div class="section-title"><h2>💰 Novo lançamento</h2></div>
@@ -268,18 +255,6 @@ function logout() {
     </form>
   </section>
 
-  <AddTimelineEntry
-    v-if="quickDog"
-    :dog="quickDog"
-    @close="quickDog = null"
-    @saved="
-      () => {
-        flash(`Registro de ${quickDog!.name} salvo! 🐾`)
-        quickDog = null
-        load()
-      }
-    "
-  />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
@@ -295,43 +270,6 @@ function logout() {
 }
 .small {
   font-size: 0.85rem;
-}
-.quick {
-  display: flex;
-  gap: 0.6rem;
-  overflow-x: auto;
-  padding: 0.25rem 16px 0.75rem;
-  margin: 0 -16px;
-}
-.quick-dog {
-  flex: none;
-  width: 84px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  border: none;
-  background: none;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-}
-.quick-dog img {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid var(--orange);
-}
-.quick-dog span {
-  font-family: var(--font-head);
-  font-weight: 600;
-}
-.quick-dog small {
-  font-size: 0.7rem;
-  color: var(--muted);
-  text-align: center;
-  line-height: 1.1;
 }
 .form {
   padding: 1rem;
