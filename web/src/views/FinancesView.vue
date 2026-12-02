@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { dateShort, money, monthName, shiftMonth, todayISO } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
@@ -30,9 +30,35 @@ watch(
   { immediate: true },
 )
 
+// Every month from the first record up to the current month, oldest → newest
+// (left → right), so the strip and the ‹ › arrows always move the same way.
+const currentMonth = todayISO().slice(0, 7)
+const range = computed(() => {
+  const first = [...months.value, month.value].sort()[0] ?? currentMonth
+  const out: string[] = []
+  for (let m = first; m <= currentMonth; m = shiftMonth(m, 1)) out.push(m)
+  return out
+})
+const idx = computed(() => range.value.indexOf(month.value))
+
 function go(delta: number) {
-  router.replace({ name: 'finances', params: { month: shiftMonth(month.value, delta) } })
+  const target = range.value[idx.value + delta]
+  if (target) router.replace({ name: 'finances', params: { month: target } })
 }
+
+// Keep the selected month centered in the strip (without scrolling the page).
+const strip = ref<HTMLElement | null>(null)
+watch(
+  [month, range],
+  async () => {
+    await nextTick()
+    const el = strip.value
+    const pill = el?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!el || !pill) return
+    el.scrollTo({ left: pill.offsetLeft - (el.clientWidth - pill.offsetWidth) / 2, behavior: 'smooth' })
+  },
+  { flush: 'post' },
+)
 
 const balance = computed(() => (report.value ? report.value.income_cents - report.value.expense_cents : 0))
 const expenseCats = computed(() => report.value?.by_category.filter((c) => c.kind === 'expense') ?? [])
@@ -44,26 +70,28 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
   <header class="head">
     <p class="kicker">Prestação de contas</p>
     <div class="month-nav">
-      <button class="nav" @click="go(-1)" aria-label="Mês anterior">‹</button>
+      <button class="nav" @click="go(-1)" aria-label="Mês anterior" :disabled="idx <= 0">‹</button>
       <h1>
         <span class="script">{{ monthName(month) }}</span>
         <small>{{ month.slice(0, 4) }}</small>
       </h1>
-      <button class="nav" @click="go(1)" aria-label="Próximo mês" :disabled="month >= todayISO().slice(0, 7)">
+      <button class="nav" @click="go(1)" aria-label="Próximo mês" :disabled="idx >= range.length - 1">
         ›
       </button>
     </div>
-    <div v-if="months.length" class="month-pills">
+    <nav v-if="range.length > 1" ref="strip" class="month-strip" aria-label="Meses">
       <RouterLink
-        v-for="m in months.slice(0, 6)"
+        v-for="m in range"
         :key="m"
         :to="{ name: 'finances', params: { month: m } }"
+        replace
         class="chip"
-        :class="{ green: m === month }"
+        :class="{ green: m === month, empty: !months.includes(m) }"
+        :aria-current="m === month ? 'page' : undefined"
       >
-        {{ monthName(m).slice(0, 3) }}/{{ m.slice(2, 4) }}
+        {{ monthName(m).slice(0, 3) }}<small>/{{ m.slice(2, 4) }}</small>
       </RouterLink>
-    </div>
+    </nav>
   </header>
 
   <p v-if="!report" class="empty">Carregando…</p>
@@ -198,15 +226,33 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
 .nav:disabled {
   opacity: 0.3;
 }
-.month-pills {
+.month-strip {
   display: flex;
   gap: 0.35rem;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0.6rem -16px 0;
+  padding: 0.2rem 16px;
+  scroll-padding: 0 16px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
 }
-.month-pills a {
+.month-strip::-webkit-scrollbar {
+  display: none;
+}
+.month-strip a {
+  flex: none;
   text-decoration: none;
+  min-height: 34px;
+}
+.month-strip a small {
+  opacity: 0.6;
+  font-size: 0.75em;
+}
+.month-strip a.empty:not(.green) {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--muted);
 }
 .totals {
   display: grid;
