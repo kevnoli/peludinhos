@@ -231,6 +231,8 @@ function logout() {
       </dd>
       <dt>Instagram</dt>
       <dd>{{ settingsStore.settings.instagram }}</dd>
+      <dt>Grupo</dt>
+      <dd>{{ settingsStore.settings.group_link || '—' }}</dd>
     </dl>
     <form v-else class="card form" @submit.prevent="saveSettings">
       <label class="field"><span>Chave Pix</span><input v-model="settingsForm.pix_key" required /></label>
@@ -252,6 +254,14 @@ function logout() {
         /></label>
       </div>
       <label class="field"><span>Instagram</span><input v-model="settingsForm.instagram" /></label>
+      <label class="field"
+        ><span>Link do grupo (WhatsApp)</span
+        ><input
+          v-model="settingsForm.group_link"
+          type="url"
+          inputmode="url"
+          placeholder="https://chat.whatsapp.com/…"
+      /></label>
       <div class="row">
         <button type="button" class="btn ghost" @click="editingSettings = false">Cancelar</button>
         <button class="btn">Salvar</button>

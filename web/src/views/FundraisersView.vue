@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
+import GroupLink from '@/components/GroupLink.vue'
 import PixCard from '@/components/PixCard.vue'
 import { api } from '@/services/api'
 import type { Dog, Fundraiser } from '@/types/models'
@@ -23,6 +24,8 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   <p class="muted">Vaquinhas, caronas, lares temporários e ração. Toda ajuda conta!</p>
 
   <PixCard open />
+
+  <GroupLink class="group-card" />
 
   <div class="tabs" role="tablist">
     <button role="tab" :aria-selected="tab === 'open'" :class="{ on: tab === 'open' }" @click="tab = 'open'">
@@ -50,6 +53,9 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
 </template>
 
 <style scoped>
+.group-card {
+  margin-top: 1rem;
+}
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

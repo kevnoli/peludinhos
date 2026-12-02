@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DogCard from '@/components/DogCard.vue'
+import GroupLink from '@/components/GroupLink.vue'
 import { statusShort, statusOrder } from '@/lib/labels'
 import { api } from '@/services/api'
 import type { Dog, DogStatus } from '@/types/models'
@@ -63,6 +64,8 @@ watch(selected, () => window.scrollTo({ top: 0 }))
     <p class="muted">Acompanhe cada resgate: tratamento, lar temporário e adoção.</p>
   </section>
 
+  <GroupLink compact class="group-banner" />
+
   <div class="filters" role="tablist" aria-label="Filtrar por status">
     <button
       role="tab"
@@ -107,6 +110,9 @@ watch(selected, () => window.scrollTo({ top: 0 }))
 </template>
 
 <style scoped>
+.group-banner {
+  margin-bottom: 1rem;
+}
 .hero {
   margin: 0.5rem 0 1rem;
 }

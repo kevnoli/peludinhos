@@ -215,7 +215,7 @@ textarea {
 /* Only vertical padding: `.container` provides the 16px side gutter. */
 .page {
   padding-top: 1rem;
-  padding-bottom: 6rem;
+  padding-bottom: 2rem; /* footer + bottom nav spacing live in AppFooter */
 }
 
 .section-title {

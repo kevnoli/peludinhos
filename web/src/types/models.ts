@@ -117,6 +117,8 @@ export interface Settings {
   adoption_contact_name: string
   adoption_contact_phone: string
   instagram: string
+  /** WhatsApp group/community invite link (https://chat.whatsapp.com/…). Empty = hidden. */
+  group_link: string
 }
 
 export interface MonthlyReport {

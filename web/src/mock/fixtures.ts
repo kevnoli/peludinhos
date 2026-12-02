@@ -442,5 +442,6 @@ export function buildSettings(): Settings {
     adoption_contact_name: 'Ana',
     adoption_contact_phone: '(00) 90000-0000',
     instagram: '@peludinhos.causaanimal',
+    group_link: 'https://chat.whatsapp.com/SEU-CONVITE-AQUI',
   }
 }
