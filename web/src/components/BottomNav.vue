@@ -29,7 +29,7 @@ const auth = useAuthStore()
   grid-template-columns: repeat(4, 1fr);
   background: #fff;
   border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   box-shadow: 0 -4px 16px rgba(63, 42, 31, 0.08);
 }
 a {
@@ -37,7 +37,8 @@ a {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 0.5rem 0;
+  padding: 0.5rem 0 0.4rem;
+  line-height: 1.3;
   font-family: var(--font-head);
   font-weight: 600;
   font-size: 0.78rem;

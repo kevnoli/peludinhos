@@ -28,6 +28,12 @@ body {
   margin: 0;
 }
 
+/* Safety net: never let the page pan sideways on touch screens.
+   `clip` (unlike `hidden`) keeps position: sticky working. */
+html {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-body);
   color: var(--ink);
@@ -206,8 +212,10 @@ textarea {
   resize: vertical;
 }
 
+/* Only vertical padding: `.container` provides the 16px side gutter. */
 .page {
-  padding: 1rem 0 6rem;
+  padding-top: 1rem;
+  padding-bottom: 6rem;
 }
 
 .section-title {
