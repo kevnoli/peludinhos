@@ -42,12 +42,17 @@ const dogs = computed(() => {
   else if (selected.value !== 'all') list = list.filter((d) => d.status === selected.value)
   const term = q.value.trim().toLowerCase()
   if (term) list = list.filter((d) => d.name.toLowerCase().includes(term))
-  return [...list].sort(
-    (a, b) =>
-      statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status) ||
-      b.rescued_on.localeCompare(a.rescued_on),
-  )
+  return [...list].sort((a, b) => rank(a) - rank(b) || lastUpdate(b).localeCompare(lastUpdate(a)))
 })
+
+// Default order: needs help → up for adoption → the other statuses (statusOrder);
+// within a group, most recently updated first.
+function rank(d: Dog): number {
+  return needsHelp(d) ? -1 : statusOrder.indexOf(d.status)
+}
+function lastUpdate(d: Dog): string {
+  return d.last_entry?.date ?? d.rescued_on
+}
 
 watch(selected, () => window.scrollTo({ top: 0 }))
 </script>
