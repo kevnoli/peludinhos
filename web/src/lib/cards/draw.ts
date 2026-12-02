@@ -109,24 +109,36 @@ export function paw(g: G, x: number, y: number, size: number, color: string, rot
   g.restore()
 }
 
+/**
+ * Cartoon dog bone: slim, slightly pinched shaft with two round knobs per end.
+ * Built as ONE path filled once, so translucent stickers don't get darker
+ * where the knobs overlap the shaft.
+ */
 export function bone(g: G, x: number, y: number, size: number, color: string, rot = 0) {
   g.save()
   g.translate(x, y)
   g.rotate(rot)
-  g.fillStyle = color
   const s = size / 10
-  roundRect(g, -3.6 * s, -1.1 * s, 7.2 * s, 2.2 * s, 1.1 * s)
-  g.fill()
-  for (const [dx, dy] of [
-    [-3.8, -1.2],
-    [-3.8, 1.2],
-    [3.8, -1.2],
-    [3.8, 1.2],
-  ]) {
-    g.beginPath()
-    g.arc(dx * s, dy * s, 1.45 * s, 0, Math.PI * 2)
-    g.fill()
-  }
+  const L = 3.0 * s // half shaft length
+  const h = 0.8 * s // shaft half-thickness at the ends
+  const pinch = 0.6 * s // shaft half-thickness in the middle
+  const r = 1.2 * s // knob radius
+  const oy = 0.95 * s // knob offset from the axis
+  g.beginPath()
+  g.moveTo(-L, -h)
+  g.quadraticCurveTo(0, -pinch, L, -h)
+  g.lineTo(L, h)
+  g.quadraticCurveTo(0, pinch, -L, h)
+  g.closePath()
+  for (const sx of [-1, 1])
+    for (const sy of [-1, 1]) {
+      const cx = sx * (L + 0.2 * s)
+      const cy = sy * oy
+      g.moveTo(cx + r, cy)
+      g.arc(cx, cy, r, 0, Math.PI * 2)
+    }
+  g.fillStyle = color
+  g.fill('nonzero')
   g.restore()
 }
 
