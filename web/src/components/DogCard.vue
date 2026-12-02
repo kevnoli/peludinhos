@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import StatusBadge from '@/components/StatusBadge.vue'
 import { relativeDays } from '@/lib/format'
-import { eventIcon, sexLabel, sizeLabel } from '@/lib/labels'
+import { eventIcon, eventLabel, sexLabel, sizeLabel } from '@/lib/labels'
 import type { Dog } from '@/types/models'
 
 defineProps<{ dog: Dog }>()
@@ -22,10 +22,14 @@ const settled = (d: Dog) => d.status === 'adopted' || d.status === 'deceased'
       <h3>{{ dog.name }}</h3>
       <p class="muted meta">{{ sexLabel[dog.sex] }} · {{ dog.age_estimate }} · {{ sizeLabel[dog.size] }}</p>
       <p v-if="!settled(dog)" class="where" :title="dog.current_location">📍 {{ dog.current_location }}</p>
-      <div v-if="dog.last_entry" class="update" :title="dog.last_entry.text">
-        <span class="when">{{ eventIcon[dog.last_entry.type] }} {{ relativeDays(dog.last_entry.date) }}</span>
-        <span class="text">{{ dog.last_entry.text }}</span>
-      </div>
+      <p
+        v-if="dog.last_entry"
+        class="update"
+        :aria-label="`Última atualização (${eventLabel[dog.last_entry.type]}) ${relativeDays(dog.last_entry.date)}`"
+      >
+        <span aria-hidden="true">{{ eventIcon[dog.last_entry.type] }}</span>
+        {{ relativeDays(dog.last_entry.date) }}
+      </p>
     </div>
   </RouterLink>
 </template>
@@ -87,24 +91,9 @@ const settled = (d: Dog) => d.status === 'adopted' || d.status === 'deceased'
   text-overflow: ellipsis;
 }
 .update {
-  margin-top: 0.35rem;
+  margin: 0.2rem 0 0;
   font-size: 0.8rem;
-  line-height: 1.35;
-  background: var(--cream);
-  border-radius: 8px;
-  padding: 0.3rem 0.45rem;
-}
-.when {
-  display: block;
-  color: var(--muted);
   font-weight: 700;
-  font-size: 0.75rem;
-}
-.text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  color: var(--muted);
 }
 </style>
