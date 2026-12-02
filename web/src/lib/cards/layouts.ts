@@ -327,15 +327,19 @@ const photoLayout: CardLayout = {
     const info = c.info ? wrapLines(g, c.info, W - pad * 2, 3) : []
     const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 72, W - pad * 2)
     const kickerH = 58
+    // with a QR, the progress bar sits in the empty space left of it, above the contact
+    const progressBeside = !!(qr && c.progress)
+    const progressH = 18 + 40
+    const rowH = Math.max(84, qrSize, progressBeside ? progressH + 20 + 84 : 0)
     const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
     const blocks =
       kickerH +
       nameH +
       chips.height +
       (info.length ? 16 + info.length * 37 : 0) +
-      (c.progress ? 24 + 18 + 40 : 0) +
+      (c.progress && !progressBeside ? 24 + progressH : 0) +
       22 +
-      Math.max(84, qrSize)
+      rowH
     let y = H - pad - blocks
 
     const bottom = g.createLinearGradient(0, y - 220, 0, H)
@@ -387,7 +391,7 @@ const photoLayout: CardLayout = {
         y += 37
       }
     }
-    if (c.progress) {
+    if (c.progress && !progressBeside) {
       y += 24
       progressBar(g, pad, y, W - pad * 2, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
       y += 18
@@ -399,7 +403,12 @@ const photoLayout: CardLayout = {
     y += 22
 
     // contact (left) + QR (right), bottom-aligned
-    const rowH = Math.max(84, qrSize)
+    if (c.progress && progressBeside) {
+      progressBar(g, pad, y + 8, textW, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
+      g.fillStyle = C.white
+      g.font = '800 28px Nunito, sans-serif'
+      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 8 + 18 + 35, textW)
+    }
     const cy = y + rowH - 84
     g.textAlign = 'left'
     g.fillStyle = C.patch
