@@ -105,9 +105,16 @@ const auth = useAuthStore()
   background: var(--orange);
   border-color: var(--orange);
 }
+/* On phones the bottom nav already has "Entrar"; the header link is only for wide screens. */
+.login-link {
+  display: none;
+}
 @media (min-width: 760px) {
   .desktop-nav {
     display: flex;
+  }
+  .login-link {
+    display: inline-block;
   }
 }
 </style>
