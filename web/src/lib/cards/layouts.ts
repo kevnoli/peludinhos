@@ -271,9 +271,20 @@ const photoLayout: CardLayout = {
       tryImage(c.qr?.dataUrl),
     ])
     const shade = (a: number) => `rgba(${v.shade},${a})`
-    g.fillStyle = C.brown
+    g.fillStyle = photo ? `rgb(${v.shade})` : C.brown
     g.fillRect(0, 0, W, H)
-    if (photo) drawCover(g, photo, 0, 0, W, H, c.photoCrop)
+    if (photo) {
+      // ↕ can lift the photo up to half the card, clearing the text block for dogs
+      // that sit low in the frame; the photo then fades into the shade below it.
+      const edge = drawCover(g, photo, 0, 0, W, H, c.photoCrop, H * 0.5)
+      if (edge < H) {
+        const fade = g.createLinearGradient(0, edge - 160, 0, edge)
+        fade.addColorStop(0, shade(0))
+        fade.addColorStop(1, shade(1))
+        g.fillStyle = fade
+        g.fillRect(0, edge - 160, W, 161)
+      }
+    }
 
     // brand pill, top-left (with a soft shade behind for light photos)
     const top = g.createLinearGradient(0, 0, 0, 260)

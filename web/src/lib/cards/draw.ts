@@ -63,6 +63,12 @@ export interface PhotoCrop {
 
 export const CENTERED: PhotoCrop = { x: 0, y: 0, zoom: 1 }
 
+/**
+ * Fills the frame with the photo (like CSS object-fit: cover), positioned by `crop`.
+ * `liftPastEdge` (px): pushing y towards 1 may slide the photo up past the frame's top
+ * by up to this much instead of zooming in, leaving a gap at the bottom for the caller
+ * to fill. Returns where the photo's bottom edge landed.
+ */
 export function drawCover(
   g: G,
   img: HTMLImageElement,
@@ -71,20 +77,32 @@ export function drawCover(
   w: number,
   h: number,
   crop: PhotoCrop = CENTERED,
-) {
+  liftPastEdge = 0,
+): number {
+  const lifting = liftPastEdge > 0 && crop.y > 0
   // A frame shaped like the photo leaves no room to slide, so pushing x/y also zooms in
   // just enough to move up to ~15% of the frame each way.
   const room = (k: number) => 1 + 0.3 * Math.abs(k)
   const scale = Math.max(
     Math.max(w / img.width, h / img.height) * Math.max(1, crop.zoom),
     (w * room(crop.x)) / img.width,
-    (h * room(crop.y)) / img.height,
+    lifting ? 0 : (h * room(crop.y)) / img.height,
   )
-  const sw = w / scale
-  const sh = h / scale
-  const sx = ((img.width - sw) * (1 + crop.x)) / 2
-  const sy = ((img.height - sh) * (1 + crop.y)) / 2
-  g.drawImage(img, sx, sy, sw, sh, x, y, w, h)
+  const dw = img.width * scale
+  const dh = img.height * scale
+  const slackX = dw - w
+  const slackY = dh - h
+  const dx = x - (slackX * (1 + crop.x)) / 2
+  const dy = lifting
+    ? y - slackY / 2 - crop.y * (slackY / 2 + liftPastEdge)
+    : y - (slackY * (1 + crop.y)) / 2
+  g.save()
+  g.beginPath()
+  g.rect(x, y, w, h)
+  g.clip()
+  g.drawImage(img, dx, dy, dw, dh)
+  g.restore()
+  return dy + dh
 }
 
 /**
