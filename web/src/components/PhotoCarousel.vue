@@ -116,9 +116,14 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   scroll-snap-align: start;
   scroll-snap-stop: always;
   aspect-ratio: 1;
+  position: relative;
+  overflow: hidden;
   background: var(--patch);
 }
+/* absolute so a non-square photo can't stretch the square slide */
 .slide img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;

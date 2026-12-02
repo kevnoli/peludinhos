@@ -48,9 +48,13 @@ const settled = (d: Dog) => d.status === 'adopted' || d.status === 'deceased'
 .photo {
   position: relative;
   aspect-ratio: 1;
+  overflow: hidden;
   background: var(--patch);
 }
+/* absolute so a non-square photo can't stretch the square box (aspect-ratio grows to fit content) */
 .photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
