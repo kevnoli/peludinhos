@@ -25,12 +25,19 @@ Abra o endereço que aparecer (normalmente http://localhost:5173). O servidor es
 | `pnpm preview` | `vp preview` do build |
 | `pnpm check` | `vp check` (Oxfmt + Oxlint) + `vue-tsc` |
 | `pnpm typecheck` | só `vue-tsc` |
+| `pnpm deploy:site` | build + publica em https://peludinhos-teste.example.com (ver abaixo) |
 
 Notas sobre o toolchain:
 
 - `web/pnpm-workspace.yaml` faz `vite` e `vitest` apontarem para as versões que vêm no `vite-plus` (Vite 8.3.8 / Vitest 5.1.1). Ao atualizar o `vite-plus`, ajuste essas versões conforme `pnpm exec vp toolchain`.
 - O type checker embutido no `vp check` (tsrs) ainda não entende SFCs `.vue`, então está desligado no `vite.config.ts` e o `vue-tsc` faz a checagem de tipos.
 - O TypeScript está fixado em 5.9 porque o `vue-tsc` ainda não suporta o TypeScript 7.
+
+### Publicação
+
+O mockup fica em **https://peludinhos-teste.example.com**: build estático servido por nginx no container Proxmox (`IP_DO_SERVIDOR`, `/var/www/peludinhos`), atrás do OpenResty (proxy, `/etc/nginx/sites-available/peludinhos.conf`, certificado Let's Encrypt via webroot com renovação automática).
+
+`pnpm deploy:site` faz o build e envia por SSH (`root@IP_DO_PROXMOX`, via `pct exec`), trocando a pasta de uma vez. O build anterior fica em `/var/www/peludinhos.prev` para voltar rápido. `PVE_HOST`, `CT_ID` e `SKIP_BUILD=1` mudam o padrão.
 
 ### Login admin (falso)
 

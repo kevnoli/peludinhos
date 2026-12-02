@@ -9,7 +9,8 @@
     "build": "vue-tsc -b && vp build",
     "preview": "vp preview",
     "check": "vp check && vue-tsc -b",
-    "typecheck": "vue-tsc -b"
+    "typecheck": "vue-tsc -b",
+    "deploy:site": "bash scripts/deploy.sh"
   },
   "dependencies": {
     "pinia": "^3.0.4",
