@@ -9,6 +9,19 @@ import BottomNav from '@/components/BottomNav.vue'
   <main class="container page">
     <RouterView />
   </main>
-  <AppFooter />
+  <!-- Admin pages skip the public footer but keep room for the fixed bottom nav. -->
+  <div v-if="$route.meta.hideFooter" class="nav-spacer" aria-hidden="true"></div>
+  <AppFooter v-else />
   <BottomNav />
 </template>
+
+<style scoped>
+.nav-spacer {
+  height: calc(4.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 760px) {
+  .nav-spacer {
+    display: none;
+  }
+}
+</style>
