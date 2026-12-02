@@ -351,7 +351,7 @@ export function buildFundraisers(): Fundraiser[] {
       dog_id: null,
       type: 'foster',
       title: 'Procuramos lar temporário',
-      description: 'Precisamos de 2 LTs para filhotes. A ONG cobre ração e veterinário.',
+      description: 'Precisamos de 2 LTs para filhotes. O grupo cobre ração e veterinário.',
       goal_cents: 0,
       raised_cents: 0,
       status: 'open',
