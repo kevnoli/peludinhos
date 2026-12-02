@@ -226,6 +226,31 @@ textarea {
   margin: 1.5rem 0 0.75rem;
 }
 
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+.choice {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  border: 2px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font: 600 0.9rem var(--font-head);
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 40px;
+}
+.choice.on {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
 .progress {
   height: 12px;
   border-radius: 999px;
@@ -251,4 +276,24 @@ textarea {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  background: var(--brown);
+  color: #fff;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  font-weight: 700;
+  text-align: center;
+  z-index: 60;
+}
+@media (min-width: 760px) {
+  .toast {
+    bottom: 24px;
+  }
 }

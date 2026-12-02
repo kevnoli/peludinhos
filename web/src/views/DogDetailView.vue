@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import DogTimeline from '@/components/DogTimeline.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
@@ -22,6 +23,7 @@ const expenses = ref<FinanceEntry[]>([])
 const foster = ref<Foster | null>(null)
 const loading = ref(true)
 const adding = ref(false)
+const addingRequest = ref(false)
 const toast = ref('')
 
 async function load() {
@@ -58,6 +60,13 @@ const traits = computed(() =>
 const spent = computed(() =>
   expenses.value.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount_cents, 0),
 )
+
+async function onRequestSaved() {
+  addingRequest.value = false
+  await load()
+  toast.value = 'Pedido publicado! 🧡'
+  setTimeout(() => (toast.value = ''), 2500)
+}
 
 async function onSaved() {
   adding.value = false
@@ -148,8 +157,12 @@ async function share() {
     </div>
     <DogTimeline :entries="timeline" />
 
-    <template v-if="fundraisers.length">
-      <div class="section-title"><h2>Pedidos de ajuda</h2></div>
+    <template v-if="fundraisers.length || auth.isAdmin">
+      <div class="section-title">
+        <h2>Pedidos de ajuda</h2>
+        <button v-if="auth.isAdmin" class="btn small" @click="addingRequest = true">+ Pedido</button>
+      </div>
+      <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ dog.name }}.</p>
       <div class="stack">
         <FundraiserCard v-for="f in fundraisers" :key="f.id" :fundraiser="f" />
       </div>
@@ -175,6 +188,7 @@ async function share() {
       +
     </button>
     <AddTimelineEntry v-if="adding" :dog="dog" @close="adding = false" @saved="onSaved" />
+    <AddFundraiser v-if="addingRequest" :dog="dog" @close="addingRequest = false" @saved="onRequestSaved" />
     <div v-if="toast" class="toast" role="status">{{ toast }}</div>
   </article>
 </template>
@@ -248,6 +262,9 @@ async function share() {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+.none {
+  margin: 0;
+}
 .stack {
   display: grid;
   gap: 0.75rem;
@@ -295,17 +312,5 @@ async function share() {
   .fab {
     bottom: 24px;
   }
-}
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(90px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  background: var(--brown);
-  color: #fff;
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  font-weight: 700;
-  z-index: 60;
 }
 </style>

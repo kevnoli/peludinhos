@@ -12,6 +12,7 @@ import type {
   ID,
   MonthlyReport,
   NewFinanceEntry,
+  NewFundraiser,
   NewTimelineEntry,
   Settings,
   TimelineEntry,
@@ -41,6 +42,7 @@ export interface PeludinhosApi {
   // admin writes / private reads
   addTimelineEntry(entry: NewTimelineEntry): Promise<TimelineEntry>
   addFinanceEntry(entry: NewFinanceEntry): Promise<FinanceEntry>
+  createFundraiser(input: NewFundraiser): Promise<Fundraiser>
   updateFundraiser(id: ID, patch: Partial<Fundraiser>): Promise<Fundraiser>
   updateSettings(patch: Partial<Settings>): Promise<Settings>
   listFosters(): Promise<Foster[]>

@@ -73,6 +73,14 @@ export const fundraiserTypeLabel: Record<FundraiserType, string> = {
   medication: 'Medicação',
 }
 
+export const fundraiserTypeIcon: Record<FundraiserType, string> = {
+  vaquinha: '💰',
+  transport: '🚗',
+  foster: '🏠',
+  food: '🥣',
+  medication: '💊',
+}
+
 export const categoryLabel: Record<FinanceCategory, string> = {
   donation: 'Doações',
   transport: 'Transporte',

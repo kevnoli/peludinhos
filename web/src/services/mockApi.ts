@@ -12,6 +12,7 @@ import {
   buildTimeline,
 } from '@/mock/fixtures'
 import type { Dog, FinanceCategory, EntryKind, MonthlyReport } from '@/types/models'
+import { todayISO } from '@/lib/format'
 import type { PeludinhosApi } from './api'
 import { ApiError } from './errors'
 
@@ -174,6 +175,19 @@ export function createMockApi(): PeludinhosApi {
         const fr = db.fundraisers.find((f) => f.id === entry.fundraiser_id)
         if (fr) fr.raised_cents += entry.amount_cents
       }
+      return delay(created)
+    },
+
+    async createFundraiser(input) {
+      requireAdmin()
+      const created = {
+        ...input,
+        id: uid('fr'),
+        raised_cents: 0,
+        status: 'open' as const,
+        created_on: todayISO(),
+      }
+      db.fundraisers.push(created)
       return delay(created)
     },
 

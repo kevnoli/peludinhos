@@ -133,3 +133,4 @@ export interface MonthlyReport {
 
 export type NewTimelineEntry = Omit<TimelineEntry, 'id' | 'created_at'>
 export type NewFinanceEntry = Omit<FinanceEntry, 'id'>
+export type NewFundraiser = Pick<Fundraiser, 'dog_id' | 'type' | 'title' | 'description' | 'goal_cents'>

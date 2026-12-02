@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AddFundraiser from '@/components/AddFundraiser.vue'
 import { money, parseMoney, todayISO } from '@/lib/format'
 import { categoryLabel, expenseCategories } from '@/lib/labels'
 import { api } from '@/services/api'
@@ -16,6 +17,7 @@ const dogs = ref<Dog[]>([])
 const fundraisers = ref<Fundraiser[]>([])
 const fosters = ref<Foster[]>([])
 const toast = ref('')
+const addingRequest = ref(false)
 
 async function load() {
   const [d, f, fo] = await Promise.all([api.listDogs(), api.listFundraisers(), api.listFosters()])
@@ -162,7 +164,10 @@ function logout() {
   </section>
 
   <section>
-    <div class="section-title"><h2>🧡 Pedidos de ajuda</h2></div>
+    <div class="section-title">
+      <h2>🧡 Pedidos de ajuda</h2>
+      <button class="btn small" @click="addingRequest = true">+ Novo pedido</button>
+    </div>
     <ul class="card list">
       <li v-for="f in fundraisers" :key="f.id">
         <div>
@@ -255,6 +260,17 @@ function logout() {
     </form>
   </section>
 
+  <AddFundraiser
+    v-if="addingRequest"
+    @close="addingRequest = false"
+    @saved="
+      () => {
+        addingRequest = false
+        flash('Pedido publicado! 🧡')
+        load()
+      }
+    "
+  />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
@@ -339,18 +355,5 @@ function logout() {
 .settings dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(90px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  background: var(--brown);
-  color: #fff;
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  font-weight: 700;
-  z-index: 60;
-  white-space: nowrap;
 }
 </style>
