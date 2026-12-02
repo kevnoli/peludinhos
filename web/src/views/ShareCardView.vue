@@ -20,6 +20,10 @@ onMounted(async () => {
     error.value = 'Não foi possível gerar o card.'
     return
   }
+  if (dog.value.status !== 'available') {
+    error.value = `${dog.value.name} não está disponível para adoção.`
+    return
+  }
   await renderAdoptionCard(canvas.value, dog.value, settingsStore.settings)
   ready.value = true
 })
@@ -63,12 +67,12 @@ async function share() {
   <p class="muted">Pronto para postar no Instagram (1080×1350) ou mandar no WhatsApp.</p>
 
   <p v-if="error" class="empty">{{ error }}</p>
-  <div class="frame card" :class="{ ready }">
+  <div v-show="!error" class="frame card" :class="{ ready }">
     <canvas ref="canvas" aria-label="Prévia do card de adoção"></canvas>
     <p v-if="!ready && !error" class="loading">Desenhando…</p>
   </div>
 
-  <div class="actions">
+  <div v-if="!error" class="actions">
     <button class="btn orange" :disabled="!ready" @click="share">📤 Compartilhar</button>
     <button class="btn ghost" :disabled="!ready" @click="download">⬇️ Baixar PNG</button>
   </div>

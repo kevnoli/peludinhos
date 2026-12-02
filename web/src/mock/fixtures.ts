@@ -90,10 +90,11 @@ const seeds: Seed[] = [
     traits: { docile: true, neutered: true, dewormed: true, deparasitized: true },
     found_at: 'Ninhada abandonada na estrada rural',
     rescued_on: '2026-08-30',
-    status: 'available',
-    current_location: 'Lar temporário – Jardim',
-    description: 'Flora é curiosa e cheia de energia. Ideal para casa com quintal.',
-    foster_id: 'f-bia',
+    status: 'deceased',
+    current_location: '—',
+    description:
+      'Flora era curiosa e cheia de energia. Infelizmente nos deixou. Obrigada a todos que cuidaram dela. 🕊️',
+    foster_id: null,
     look: [{ fur: '#fff7ee', ears: '#F28C28', bg: BG[2], patch: '#F28C28' }],
   },
   {
@@ -265,6 +266,7 @@ export function buildTimeline(): TimelineEntry[] {
     tl('flora', '2026-08-30', 'rescue', 'Resgatada com mais 3 irmãos na estrada rural.', 'rescued'),
     tl('flora', '2026-09-25', 'vet', 'Vacinas e castração.'),
     tl('flora', '2026-10-01', 'update', 'Pronta para adoção!', 'available'),
+    tl('flora', '2026-11-30', 'death', 'Flora descansou. Obrigada por tanto amor. 🕊️', 'deceased'),
 
     tl(
       'matilda',
