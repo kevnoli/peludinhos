@@ -8,6 +8,7 @@ import {
   W,
   drawChips,
   drawCover,
+  drawLogo,
   fitFont,
   bone,
   heart,
@@ -231,7 +232,7 @@ const poster: CardLayout = {
     roundRect(g, 40, fy, W - 80, fh, 40)
     g.fillStyle = c.theme.band
     g.fill()
-    if (logo) g.drawImage(logo, 60, fy + (fh - 130) / 2, 130, 130)
+    if (logo) drawLogo(g, logo, 60, fy + (fh - 130) / 2, 130)
     const qrBox = qr ? 200 : 0
     const textX = 215
     const textW = W - 80 - textX + 40 - (qr ? qrBox + 40 : 40)
@@ -286,7 +287,7 @@ const photoLayout: CardLayout = {
     roundRect(g, bx0, 40, brandW, 88, 44)
     g.fillStyle = 'rgba(255,255,255,0.94)'
     g.fill()
-    if (logo) g.drawImage(logo, bx0 + 8, 48, 72, 72)
+    if (logo) drawLogo(g, logo, bx0 + 8, 48, 72)
     g.fillStyle = C.brown
     g.textAlign = 'left'
     g.fillText('Peludinhos', bx0 + 96, 97)

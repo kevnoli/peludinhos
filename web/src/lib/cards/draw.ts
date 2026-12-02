@@ -61,6 +61,19 @@ export function drawCover(g: G, img: HTMLImageElement, x: number, y: number, w: 
   g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
 }
 
+/**
+ * The logo PNG is a green circle on an opaque white square: clip to the circle
+ * (a hair inside, so no anti-aliased white rim) so no white corners show.
+ */
+export function drawLogo(g: G, img: HTMLImageElement, x: number, y: number, size: number) {
+  g.save()
+  g.beginPath()
+  g.arc(x + size / 2, y + size / 2, (size / 2) * 0.985, 0, Math.PI * 2)
+  g.clip()
+  g.drawImage(img, x, y, size, size)
+  g.restore()
+}
+
 export function heart(g: G, x: number, y: number, size: number, color: string) {
   g.save()
   g.translate(x, y)
