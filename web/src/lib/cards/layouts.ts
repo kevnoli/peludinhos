@@ -378,7 +378,7 @@ const photoLayout: CardLayout = {
     const textW = W - pad * 2 - (qr ? qrSize + 40 : 0)
     g.font = '700 28px Nunito, sans-serif'
     const info = c.info ? wrapLines(g, c.info, textW, 3) : []
-    const contactH = 84
+    const contactH = 98 // label, value and the brand line; the QR's bottom meets the brand line's baseline
     const colH =
       info.length * 37 +
       (c.progress ? (info.length ? 20 : 0) + 18 + 40 : 0) +
