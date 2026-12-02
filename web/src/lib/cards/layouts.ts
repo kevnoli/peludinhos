@@ -318,41 +318,42 @@ const photoLayout: CardLayout = {
 
     // measure the bottom stack
     const pad = 60
-    const qrSize = qr ? 230 : 0
+    const qrSize = qr ? 200 : 0
     const textW = W - pad * 2 - (qr ? qrSize + 40 : 0)
-    const chipFont = '600 34px Fredoka, sans-serif'
-    const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, 58, 12)
-    g.font = '700 32px Nunito, sans-serif'
+    const chipFont = '600 30px Fredoka, sans-serif'
+    const chipH = 50
+    const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, chipH, 10)
+    g.font = '700 28px Nunito, sans-serif'
     const info = c.info ? wrapLines(g, c.info, W - pad * 2, 3) : []
-    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 150, 80, W - pad * 2)
-    const kickerH = 68
+    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 72, W - pad * 2)
+    const kickerH = 58
     const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
     const blocks =
       kickerH +
       nameH +
       chips.height +
-      (info.length ? 20 + info.length * 42 : 0) +
-      (c.progress ? 28 + 22 + 46 : 0) +
-      28 +
-      Math.max(96, qrSize)
+      (info.length ? 16 + info.length * 37 : 0) +
+      (c.progress ? 24 + 18 + 40 : 0) +
+      22 +
+      Math.max(84, qrSize)
     let y = H - pad - blocks
 
-    const bottom = g.createLinearGradient(0, y - 260, 0, H)
+    const bottom = g.createLinearGradient(0, y - 220, 0, H)
     bottom.addColorStop(0, shade(0))
     bottom.addColorStop(0.35, shade(0.7))
     bottom.addColorStop(1, shade(0.94))
     g.fillStyle = bottom
-    g.fillRect(0, y - 260, W, H - y + 260)
+    g.fillRect(0, y - 220, W, H - y + 220)
 
     // kicker pill
-    g.font = '700 44px Fredoka, sans-serif'
-    const kw = g.measureText(c.kicker).width + 56
+    g.font = '700 38px Fredoka, sans-serif'
+    const kw = g.measureText(c.kicker).width + 48
     roundRect(g, pad, y, kw, kickerH, kickerH / 2)
     g.fillStyle = c.theme.accent
     g.fill()
     g.fillStyle = c.theme.onAccent
     g.textBaseline = 'middle'
-    g.fillText(c.kicker, pad + 28, y + kickerH / 2 + 2)
+    g.fillText(c.kicker, pad + 24, y + kickerH / 2 + 2)
     g.textBaseline = 'alphabetic'
     y += kickerH
 
@@ -368,8 +369,8 @@ const photoLayout: CardLayout = {
       maxW: W - pad * 2,
       align: 'left',
       font: chipFont,
-      chipH: 58,
-      gap: 12,
+      chipH,
+      gap: 10,
       colors: rotate(c.theme.chipColors, v.chipOffset).map((col) =>
         col === C.brown ? 'rgba(255,255,255,0.92)' : col,
       ),
@@ -377,45 +378,45 @@ const photoLayout: CardLayout = {
     })
     y += chips.height
     if (info.length) {
-      y += 20
+      y += 16
       g.textAlign = 'left'
       g.fillStyle = 'rgba(255,255,255,0.92)'
-      g.font = '700 32px Nunito, sans-serif'
+      g.font = '700 28px Nunito, sans-serif'
       for (const line of info) {
-        g.fillText(line, pad, y + 32)
-        y += 42
+        g.fillText(line, pad, y + 28)
+        y += 37
       }
     }
     if (c.progress) {
-      y += 28
-      progressBar(g, pad, y, W - pad * 2, 22, c.progress.pct, 'rgba(255,255,255,0.25)')
-      y += 22
+      y += 24
+      progressBar(g, pad, y, W - pad * 2, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
+      y += 18
       g.fillStyle = C.white
-      g.font = '800 32px Nunito, sans-serif'
-      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 40)
-      y += 46
+      g.font = '800 28px Nunito, sans-serif'
+      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 35)
+      y += 40
     }
-    y += 28
+    y += 22
 
     // contact (left) + QR (right), bottom-aligned
-    const rowH = Math.max(96, qrSize)
-    const cy = y + rowH - 96
+    const rowH = Math.max(84, qrSize)
+    const cy = y + rowH - 84
     g.textAlign = 'left'
     g.fillStyle = C.patch
-    g.font = '700 30px Nunito, sans-serif'
-    g.fillText(c.contactLabel, pad, cy + 28)
-    fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 44, 26, textW)
+    g.font = '700 26px Nunito, sans-serif'
+    g.fillText(c.contactLabel, pad, cy + 24)
+    fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 38, 24, textW)
     g.fillStyle = C.white
-    g.fillText(c.contactValue, pad, cy + 76)
-    g.font = '600 24px Nunito, sans-serif'
+    g.fillText(c.contactValue, pad, cy + 66)
+    g.font = '600 22px Nunito, sans-serif'
     g.fillStyle = 'rgba(255,255,255,0.7)'
-    g.fillText(brand, pad, cy + 112, textW)
+    g.fillText(brand, pad, cy + 98, textW)
     if (qr) {
       const bx = W - pad - qrSize
-      roundRect(g, bx, y, qrSize, qrSize, 22)
+      roundRect(g, bx, y, qrSize, qrSize, 20)
       g.fillStyle = C.white
       g.fill()
-      g.drawImage(qr, bx + 12, y + 12, qrSize - 24, qrSize - 24)
+      g.drawImage(qr, bx + 10, y + 10, qrSize - 20, qrSize - 20)
     }
   },
 }
