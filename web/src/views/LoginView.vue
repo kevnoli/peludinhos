@@ -31,7 +31,6 @@ async function submit() {
   <form class="login card" @submit.prevent="submit">
     <img :src="logo" alt="" width="96" height="96" />
     <h1>Área dos <span class="script">admins</span></h1>
-    <p class="muted">Só quem organiza a causa precisa entrar. Todo o resto é público.</p>
     <label class="field">
       <span>Senha</span>
       <input v-model="password" type="password" autocomplete="current-password" required />

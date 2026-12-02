@@ -54,10 +54,7 @@ async function copy(what: 'code' | 'key') {
   <section class="pix card" v-if="store.settings" id="pix">
     <div class="head">
       <span class="emoji" aria-hidden="true">💸</span>
-      <div>
-        <h3>Doe via <span class="script">Pix</span></h3>
-        <p class="muted">Qualquer valor ajuda um peludinho!</p>
-      </div>
+      <h3>Doe via <span class="script">Pix</span></h3>
     </div>
 
     <button class="btn orange block main" @click="copy('code')">
@@ -94,10 +91,6 @@ async function copy(what: 'code' | 'key') {
 }
 .head h3 {
   margin: 0;
-}
-.head p {
-  margin: 0;
-  font-size: 0.9rem;
 }
 .emoji {
   font-size: 2rem;

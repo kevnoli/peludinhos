@@ -88,7 +88,6 @@ function share() {
 <template>
   <RouterLink :to="{ name: 'dog', params: { slug } }" class="back">← Voltar</RouterLink>
   <h1>Card de <span class="script">adoção</span></h1>
-  <p class="muted">Pronto para postar no Instagram (1080×1350) ou mandar no WhatsApp.</p>
 
   <p v-if="error" class="empty">{{ error }}</p>
   <div v-show="!error" class="frame card" :class="{ ready }">

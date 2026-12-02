@@ -61,7 +61,6 @@ watch(selected, () => window.scrollTo({ top: 0 }))
 <template>
   <section class="hero">
     <h1>Nossos <span class="script">peludinhos</span></h1>
-    <p class="muted">Acompanhe cada resgate: tratamento, lar temporário e adoção.</p>
   </section>
 
   <GroupLink compact class="group-banner" />
@@ -121,9 +120,6 @@ watch(selected, () => window.scrollTo({ top: 0 }))
 }
 .hero .script {
   font-size: 2.1rem;
-}
-.hero p {
-  margin: 0;
 }
 .filters {
   display: flex;

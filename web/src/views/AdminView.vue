@@ -104,7 +104,6 @@ function logout() {
 
   <section>
     <div class="section-title"><h2>⚡ Registro rápido</h2></div>
-    <p class="muted small">Toque num peludinho para adicionar à linha do tempo.</p>
     <div class="quick">
       <button v-for="d in dogs" :key="d.id" class="quick-dog" @click="quickDog = d">
         <img :src="d.photos[0]?.url" alt="" />

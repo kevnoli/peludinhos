@@ -17,7 +17,6 @@ const instagramUrl = computed(() => {
     <div class="container inner">
       <img :src="logo" alt="" width="40" height="40" />
       <p class="name">Peludinhos <span class="script">Causa Animal</span></p>
-      <p class="muted">Grupo de voluntários resgatando e cuidando de peludinhos.</p>
       <nav class="links" aria-label="Redes">
         <a v-if="store.settings?.group_link" :href="store.settings.group_link" target="_blank" rel="noopener">
           💬 Grupo no WhatsApp
@@ -47,17 +46,13 @@ const instagramUrl = computed(() => {
   border-radius: 50%;
 }
 .name {
-  margin: 0.25rem 0 0;
+  margin: 0.25rem 0 0.75rem;
   font-family: var(--font-head);
   font-weight: 700;
   font-size: 1.1rem;
 }
 .name .script {
   font-size: 0.95rem;
-}
-.muted {
-  margin: 0.2rem 0 0.75rem;
-  font-size: 0.85rem;
 }
 .links {
   display: flex;

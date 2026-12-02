@@ -21,7 +21,6 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
 
 <template>
   <h1>Como <span class="script">ajudar</span></h1>
-  <p class="muted">Vaquinhas, caronas, lares temporários e ração. Toda ajuda conta!</p>
 
   <PixCard open />
 
