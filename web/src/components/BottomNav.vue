@@ -1,6 +1,16 @@
 <script setup lang="ts">
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+
+function logout() {
+  auth.logout()
+  // Leave admin-only pages; elsewhere just stay where you are.
+  if (route.meta.admin) router.push('/')
+}
 </script>
 
 <template>
@@ -12,9 +22,11 @@ const auth = useAuthStore()
     <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
       <span aria-hidden="true">📊</span>Contas
     </RouterLink>
-    <RouterLink :to="auth.isAdmin ? '/admin' : '/entrar'">
-      <span aria-hidden="true">{{ auth.isAdmin ? '🔑' : '👤' }}</span>{{ auth.isAdmin ? 'Admin' : 'Entrar' }}
-    </RouterLink>
+    <template v-if="auth.isAdmin">
+      <RouterLink to="/admin"><span aria-hidden="true">🔑</span>Admin</RouterLink>
+      <button type="button" @click="logout"><span aria-hidden="true">🚪</span>Sair</button>
+    </template>
+    <RouterLink v-else to="/entrar"><span aria-hidden="true">👤</span>Entrar</RouterLink>
   </nav>
 </template>
 
@@ -26,13 +38,15 @@ const auth = useAuthStore()
   right: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr; /* 4 items, or 5 when logged in (Admin + Sair) */
   background: #fff;
   border-top: 1px solid var(--line);
   padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   box-shadow: 0 -4px 16px rgba(63, 42, 31, 0.08);
 }
-a {
+a,
+button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -44,8 +58,12 @@ a {
   font-size: 0.78rem;
   color: var(--muted);
   text-decoration: none;
+  border: none;
+  background: none;
+  cursor: pointer;
 }
-a span {
+a span,
+button span {
   font-size: 1.3rem;
   line-height: 1;
 }

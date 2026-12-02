@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import logo from '@/assets/logo.png'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+
+function logout() {
+  auth.logout()
+  if (route.meta.admin) router.push('/')
+}
 </script>
 
 <template>
@@ -20,9 +28,10 @@ const auth = useAuthStore()
         <RouterLink to="/ajude">Doar / Pix</RouterLink>
         <RouterLink to="/prestacao-de-contas">Prestação de contas</RouterLink>
       </nav>
-      <RouterLink v-if="auth.isAdmin" to="/admin" class="admin-pill" title="Área admin">
-        🔑 {{ auth.name }}
-      </RouterLink>
+      <template v-if="auth.isAdmin">
+        <RouterLink to="/admin" class="login-link">Admin</RouterLink>
+        <button type="button" class="login-link" @click="logout">Sair</button>
+      </template>
       <RouterLink v-else to="/entrar" class="login-link">Entrar</RouterLink>
     </div>
   </header>
@@ -90,8 +99,9 @@ const auth = useAuthStore()
   text-decoration-thickness: 3px;
   text-underline-offset: 6px;
 }
-.login-link,
-.admin-pill {
+.login-link {
+  background: none;
+  cursor: pointer;
   color: #fff;
   font-family: var(--font-head);
   font-weight: 600;
@@ -101,11 +111,7 @@ const auth = useAuthStore()
   border: 2px solid rgba(255, 255, 255, 0.6);
   font-size: 0.9rem;
 }
-.admin-pill {
-  background: var(--orange);
-  border-color: var(--orange);
-}
-/* On phones the bottom nav already has "Entrar"; the header link is only for wide screens. */
+/* On phones the bottom nav already has Entrar / Admin / Sair; these are only for wide screens. */
 .login-link {
   display: none;
 }

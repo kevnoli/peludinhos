@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import { money, parseMoney, todayISO } from '@/lib/format'
 import { categoryLabel, expenseCategories } from '@/lib/labels'
@@ -10,7 +9,6 @@ import { useSettingsStore } from '@/stores/settings'
 import type { Dog, EntryKind, FinanceCategory, Foster, Fundraiser, Settings } from '@/types/models'
 
 const auth = useAuthStore()
-const router = useRouter()
 const settingsStore = useSettingsStore()
 
 const dogs = ref<Dog[]>([])
@@ -88,18 +86,10 @@ async function saveSettings() {
   editingSettings.value = false
   flash('Configurações salvas!')
 }
-
-function logout() {
-  auth.logout()
-  router.push('/')
-}
 </script>
 
 <template>
-  <div class="head">
-    <h1>Olá, <span class="script">{{ auth.name }}</span>!</h1>
-    <button class="btn small ghost" @click="logout">Sair</button>
-  </div>
+  <h1>Olá, <span class="script">{{ auth.name }}</span>!</h1>
   <p class="muted">Modo protótipo: as alterações ficam só na memória e somem ao recarregar a página.</p>
 
   <section>
@@ -275,15 +265,6 @@ function logout() {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.head h1 {
-  margin: 0;
-}
 .small {
   font-size: 0.85rem;
 }
