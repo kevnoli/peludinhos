@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 from sqlmodel import col, select
 
+from app.crud import TRASH_DAYS
 from app.db import INCLUDE_DELETED, SessionDep
 from app.models.animal import Animal
 from app.models.expense import Expense
@@ -16,9 +17,6 @@ from app.routers.admin import admin_router
 from app.timeutil import utcnow
 
 router = admin_router("/trash")
-
-
-TRASH_DAYS = 30
 
 
 class TrashItem(BaseModel):

@@ -25,6 +25,10 @@ engine = create_engine(config.database_url, echo=config.sql_echo, pool_pre_ping=
 def get_session() -> Iterator[Session]:
     with Session(engine) as session:
         yield session
+    if session.info.get("purge_committed"):
+        from app.cloudflare import drain
+
+        drain()
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -48,7 +52,7 @@ def _hide_soft_deleted(state: ORMExecuteState) -> None:
 
 
 # Tables whose changes are not audited (noise or the log itself).
-_NOT_AUDITED = {"audit_log", "sessions"}
+_NOT_AUDITED = {"audit_log", "sessions", "pending_purges"}
 # Columns that change as bookkeeping, not as an edit.
 _BOOKKEEPING = {"created_at", "updated_at", "created_by", "updated_by", "last_login_at", "last_used_at"}
 

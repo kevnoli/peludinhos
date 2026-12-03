@@ -4,8 +4,9 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
-from sqlmodel import select
+from sqlmodel import Session, select
 
 from app.crud import unprocessable
 from app.db import INCLUDE_DELETED, SessionDep, audit
@@ -34,6 +35,10 @@ async def upload_file(
     """A signed adoption term (PDF or photo). It's linked when the adoption is
     saved; one never linked is removed by the nightly job after 24 hours."""
     data = await read_limited(file)
+    return await run_in_threadpool(_save_file, session, data, kind)
+
+
+def _save_file(session: Session, data: bytes, kind: PrivateFileKind) -> PrivateFileRead:
     try:
         name, content_type = store_term(data)
     except BadImage as e:

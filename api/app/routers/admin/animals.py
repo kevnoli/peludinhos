@@ -132,6 +132,8 @@ def delete_animal(animal_id: uuid.UUID, session: SessionDep):
 @router.post("/{animal_id}/restore", response_model=AnimalAdminRead)
 def restore_animal(animal_id: uuid.UUID, session: SessionDep):
     animal = get_or_404(session, Animal, animal_id, deleted=True, lock=True)
+    if animal.purged_at is not None:
+        raise conflict("O prazo da Lixeira terminou para este animal.")
     restore(session, animal, _animal_children(session, animal))
     session.commit()
     session.refresh(animal)

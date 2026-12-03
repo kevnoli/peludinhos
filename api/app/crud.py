@@ -15,6 +15,7 @@ from app.models.mixins import SoftDeleteMixin
 from app.timeutil import day_at_noon, utcnow
 
 RESTORE_PARENT_FIRST = "Restaure o animal primeiro."
+TRASH_DAYS = 30
 
 
 class HasId(Protocol):

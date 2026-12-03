@@ -1,0 +1,74 @@
+geo $realip_remote_addr $trusted_edge {
+    default 0;
+    ${PELUDINHOS_EDGE_IP} 1;
+}
+
+map "$trusted_edge:$http_x_forwarded_proto" $peludinhos_scheme {
+    default $scheme;
+    "1:https" https;
+}
+
+log_format peludinhos '$remote_addr "$request_method $uri" $status';
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    client_max_body_size 21m;
+    absolute_redirect off;
+    access_log /var/log/nginx/access.log peludinhos;
+
+    set_real_ip_from ${PELUDINHOS_EDGE_IP};
+    real_ip_header X-Real-IP;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api http://api:8000;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $peludinhos_scheme;
+
+    location = /api { return 404; }
+    location ^~ /api/ {
+        proxy_pass $api;
+    }
+
+    location ~ ^/animais/[^/]+$ {
+        proxy_pass $api;
+    }
+
+    location /photos/ {
+        add_header Cache-Control "no-store" always;
+        return 404;
+    }
+    location ~ "^/photos/([a-f0-9]{32}(?:_480)?\.webp|[a-f0-9]{32}\.jpg)$" {
+        alias /srv/photos/$1;
+        error_page 404 = @photo_missing;
+        add_header Cache-Control "public, max-age=3600";
+    }
+
+    location @photo_missing {
+        add_header Cache-Control "no-store" always;
+        return 404;
+    }
+
+    location ^~ /assets/ {
+        try_files $uri @previous_assets;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location @previous_assets {
+        root /srv/previous-assets;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location ~ ^/(?:index\.html|sw\.js|registerSW\.js|manifest\.webmanifest|workbox-[a-zA-Z0-9_-]+\.js)$ {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache";
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

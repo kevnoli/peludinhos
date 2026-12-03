@@ -85,6 +85,7 @@ class Animal(AnimalBase, TimestampMixin, SoftDeleteMixin, table=True):
     status: AnimalStatus = Field(default=AnimalStatus.rescued, sa_type=String(20), index=True)
     rescued_at: datetime = ts_field(nullable=False)
     private_notes: str = Field(default="", max_length=5000)
+    purged_at: datetime | None = ts_field(default=None)
 
 
 class AnimalCreate(AnimalBase):

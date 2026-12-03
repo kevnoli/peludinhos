@@ -8,18 +8,22 @@ public *after* it. `reconcile()` fixes anything left in the wrong place.
 """
 
 import io
+import re
 import shutil
 import uuid
 import warnings
+from contextlib import ExitStack
 from pathlib import Path
 
 import pillow_heif
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import event
+from sqlalchemy import event, inspect
 from sqlmodel import Session, select
 
+from app import cloudflare
 from app.config import config
 from app.db import INCLUDE_DELETED
+from app.media_lock import media_lock
 from app.models.photo import Photo, PhotoAdminRead, PhotoRead
 
 pillow_heif.register_heif_opener()
@@ -32,6 +36,7 @@ VARIANTS = {
     "480": ("_480.webp", 480, "WEBP"),
     "og": (".jpg", 1200, "JPEG"),
 }
+_PHOTO_FILENAME = re.compile(r"([0-9a-f]{32})(?:\.webp|_480\.webp|\.jpg)")
 
 
 def public_dir() -> Path:
@@ -90,17 +95,18 @@ def process_upload(data: bytes) -> tuple[str, int, int]:
     ensure_dirs()
     path = uuid.uuid4().hex
     width = height = 0
-    for variant, (suffix, edge, out_fmt) in VARIANTS.items():
-        img = clean.copy()
-        img.thumbnail((edge, edge), Image.Resampling.LANCZOS)
-        options = (
-            {"quality": 82, "method": 4}
-            if out_fmt == "WEBP"
-            else {"quality": 85, "optimize": True, "progressive": True}
-        )
-        img.save(private_dir() / (path + suffix), out_fmt, **options)
-        if variant == "1600":
-            width, height = img.size
+    with media_lock():
+        for variant, (suffix, edge, out_fmt) in VARIANTS.items():
+            img = clean.copy()
+            img.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+            options = (
+                {"quality": 82, "method": 4}
+                if out_fmt == "WEBP"
+                else {"quality": 85, "optimize": True, "progressive": True}
+            )
+            img.save(private_dir() / (path + suffix), out_fmt, **options)
+            if variant == "1600":
+                width, height = img.size
     return path, width, height
 
 
@@ -110,7 +116,7 @@ def should_be_public(photo: Photo) -> bool:
     return photo.deleted_at is None and photo.is_public
 
 
-def move_files(path: str, *, to_public: bool) -> None:
+def _move_files(path: str, *, to_public: bool) -> None:
     src, dst = (private_dir(), public_dir()) if to_public else (public_dir(), private_dir())
     dst.mkdir(parents=True, exist_ok=True)
     for name in file_names(path):
@@ -127,19 +133,34 @@ def locate(path: str, suffix: str) -> Path | None:
 
 
 def delete_files(path: str) -> None:
-    for folder in (private_dir(), public_dir()):
-        for name in file_names(path):
-            (folder / name).unlink(missing_ok=True)
+    with media_lock():
+        for folder in (private_dir(), public_dir()):
+            for name in file_names(path):
+                (folder / name).unlink(missing_ok=True)
 
 
 def reconcile(session: Session) -> int:
     """Move every photo's files to the folder its state says. Returns how many moved."""
     moved = 0
-    for photo in session.exec(select(Photo).execution_options(**INCLUDE_DELETED)):
-        want_public = should_be_public(photo)
-        wrong = public_dir() if not want_public else private_dir()
-        if any((wrong / n).exists() for n in file_names(photo.path)):
-            move_files(photo.path, to_public=want_public)
+    with media_lock():
+        known_paths = set()
+        for photo in session.exec(select(Photo).execution_options(**INCLUDE_DELETED)):
+            known_paths.add(photo.path)
+            want_public = should_be_public(photo)
+            wrong = public_dir() if not want_public else private_dir()
+            if any((wrong / n).exists() for n in file_names(photo.path)):
+                _move_files(photo.path, to_public=want_public)
+                cloudflare.queue(session, photo.path)
+                moved += 1
+        # The file snapshot can contain a photo uploaded after the database dump.
+        orphan_paths = {
+            match[1]
+            for file in public_dir().glob("*")
+            if (match := _PHOTO_FILENAME.fullmatch(file.name)) and match[1] not in known_paths
+        }
+        for path in orphan_paths:
+            _move_files(path, to_public=False)
+            cloudflare.queue(session, path)
             moved += 1
     return moved
 
@@ -148,38 +169,71 @@ def reconcile(session: Session) -> int:
 
 _TOUCHED = "touched_photos"
 _PUBLISH = "publish_after_commit"
+_LOCK = "media_commit_lock"
+_PURGE = "purge_after_commit"
 
 
 @event.listens_for(Session, "before_flush")
 def _track(session: Session, _ctx, _instances) -> None:
     touched = session.info.setdefault(_TOUCHED, {})
-    for obj in (*session.new, *session.dirty):
-        if isinstance(obj, Photo):
-            touched[obj.id] = obj
+    for photo in session.new:
+        if isinstance(photo, Photo) and should_be_public(photo):
+            touched[photo.id] = photo
+    for photo in session.dirty:
+        if isinstance(photo, Photo):
+            attrs = inspect(photo).attrs
+            if attrs.is_public.history.has_changes() or attrs.deleted_at.history.has_changes():
+                touched[photo.id] = photo
 
 
 @event.listens_for(Session, "before_commit")
 def _withdraw_before_commit(session: Session) -> None:
     session.flush()
+    touched = session.info.pop(_TOUCHED, {})
+    if not touched:
+        return
+    stack = ExitStack()
+    stack.enter_context(media_lock())
+    session.info[_LOCK] = stack
     publish: list[str] = []
-    for photo in session.info.pop(_TOUCHED, {}).values():
+    for photo in touched.values():
         if should_be_public(photo):
             publish.append(photo.path)
         else:
-            move_files(photo.path, to_public=False)
+            _move_files(photo.path, to_public=False)
+        cloudflare.queue(session, photo.path)
     session.info[_PUBLISH] = publish
+    session.info[_PURGE] = cloudflare.enabled()
 
 
 @event.listens_for(Session, "after_commit")
 def _publish_after_commit(session: Session) -> None:
-    for path in session.info.pop(_PUBLISH, []):
-        move_files(path, to_public=True)
+    try:
+        for path in session.info.pop(_PUBLISH, []):
+            _move_files(path, to_public=True)
+        if session.info.pop(_PURGE, False):
+            session.info["purge_committed"] = True
+    finally:
+        _release_lock(session)
+
+
+def _release_lock(session: Session) -> None:
+    if stack := session.info.pop(_LOCK, None):
+        stack.close()
 
 
 @event.listens_for(Session, "after_rollback")
 def _forget(session: Session) -> None:
     session.info.pop(_TOUCHED, None)
     session.info.pop(_PUBLISH, None)
+    session.info.pop(_PURGE, None)
+    _release_lock(session)
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _release_on_close(session: Session, transaction) -> None:
+    if transaction.parent is None:
+        _release_lock(session)
 
 
 # --- response models --------------------------------------------------------

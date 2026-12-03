@@ -17,6 +17,7 @@ from sqlmodel import Session, col, select
 
 from app.config import config
 from app.db import INCLUDE_DELETED
+from app.media_lock import media_lock
 from app.models.adoption import Adoption
 from app.models.person import ANONYMIZED_NAME, Person
 from app.models.private_file import PrivateFile
@@ -32,20 +33,35 @@ class ErasureError(RuntimeError):
 def record(person_id: uuid.UUID) -> None:
     """Append the id durably and copy the list off-site. Raises ErasureError."""
     path = config.erasure_list
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            f.write(f"{person_id}\n")
-            f.flush()
-            os.fsync(f.fileno())
-    except OSError as e:
-        raise ErasureError(f"Não foi possível gravar a lista de exclusões: {e}") from e
-    if config.erasure_upload_cmd:
-        cmd = [*shlex.split(config.erasure_upload_cmd), str(path)]
+    with media_lock("erasures"):
         try:
-            subprocess.run(cmd, check=True, capture_output=True, timeout=120)
-        except (OSError, subprocess.SubprocessError) as e:
-            raise ErasureError("Não foi possível copiar a lista de exclusões para o backup externo.") from e
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as f:
+                f.write(f"{person_id}\n")
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError as e:
+            raise ErasureError(f"Não foi possível gravar a lista de exclusões: {e}") from e
+        if config.erasure_upload_cmd:
+            _upload_list()
+
+
+def _upload_list() -> None:
+    cmd = [*shlex.split(config.erasure_upload_cmd), str(config.erasure_list)]
+    try:
+        config.erasure_list.touch(exist_ok=True)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise ErasureError("Não foi possível copiar a lista de exclusões para o backup externo.") from e
+
+
+def uploaded_ids() -> list[uuid.UUID]:
+    """Read only the IDs covered by the snapshot just uploaded."""
+    if not config.erasure_upload_cmd:
+        return []
+    with media_lock("erasures"):
+        _upload_list()
+        return listed_ids()
 
 
 def listed_ids(path: Path | None = None) -> list[uuid.UUID]:

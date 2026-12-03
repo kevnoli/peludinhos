@@ -1,0 +1,60 @@
+# Deploy da Peludinhos
+
+O Compose executa Postgres, FastAPI e nginx. API e banco ficam na rede interna. O nginx publica a porta usada pelo OpenResty. Os dois contêineres da aplicação usam o mesmo build do frontend.
+
+## Preparar o servidor
+
+Reserve cerca de 1 GB de RAM e 10 GB de disco mais espaço para as fotos. Habilite `nesting=1,keyctl=1` para Docker no CT. Use Docker Compose v2, Bash, `flock`, `rsync` e `restic` no host. Os comandos abaixo rodam como root no CT, na raiz do checkout.
+
+Monte o diretório de segredos a partir do Proxmox com `backup=0` e deixe o UID 10001 gravar nele. Monte a cópia local em `backup-local` e restrinja o seu acesso ao operador. No arquivo `.env` da raiz (modo `0600`), use atribuições de shell adequadas também ao Compose:
+
+```sh
+PELUDINHOS_DATA_DIR=/srv/peludinhos
+PELUDINHOS_SECRET_DIR=/run/peludinhos-secrets
+PELUDINHOS_DB_PASSWORD=SUBSTITUIR_POR_HEX_ALEATORIO
+PELUDINHOS_PUBLIC_BASE_URL=https://peludinhos-teste.example.com
+PELUDINHOS_LISTEN_IP=IP_DO_SERVIDOR
+PELUDINHOS_HTTP_PORT=8080
+PELUDINHOS_EDGE_IP=IP_DO_OPENRESTY
+PELUDINHOS_BACKUP_DIR=/mnt/backup-local/peludinhos
+PELUDINHOS_RESTIC_ENV_FILE=/run/peludinhos-secrets/restic-admin.env
+PELUDINHOS_ERASURE_ENV_FILE=/run/peludinhos-secrets/restic-erasures.env
+```
+
+Gere uma senha do banco com `openssl rand -hex 32`, pois ela também faz parte da URL de conexão. Use `PELUDINHOS_ENV_FILE` para escolher outro arquivo. Obtenha a chave mestre antes de abrir o serviço. Em uma instalação nova, gere-a uma vez e guarde uma cópia separada, junto com a senha do repositório restic, no gerenciador de senhas.
+
+```sh
+docker compose build api web
+docker compose run --rm --no-deps api python -m app.cli generate-secret
+bash deploy/ops.sh deploy
+docker compose exec api python -m app.cli create-admin --email EMAIL --name Ana
+```
+
+O deploy aplica as migrações antes de trocar os serviços e mantém os arquivos com hash do build anterior. A cópia do `index.html` para o preview de links é feita no mesmo build. A partir do checkout de deploy, `pnpm deploy:site` em `web/` executa o mesmo comando.
+
+Configure o vhost de teste do OpenResty com [openresty-location.conf](openresty-location.conf). A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx no servidor confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
+
+## Backups e restauração
+
+Configure repositórios B2 do restic separados para o backup noturno e a lista de exclusões. O arquivo de operação do host indica `RESTIC_REPOSITORY`, `RESTIC_ERASURE_REPOSITORY`, `RESTIC_PASSWORD_FILE` e as credenciais B2 que permitem retenção e exclusão. No ambiente da API, aponte `RESTIC_REPOSITORY` para o repositório de exclusões via S3 e use a mesma senha de repositório. Restrinja a chave da API ao prefixo das exclusões e omita `deleteFiles`. A API S3 permite remover os locks por nome sem permissão para excluir as versões dos objetos. Configure a expiração de versões ocultas no bucket e verifique a retenção no primeiro ensaio B2. [Permissões B2 e S3](https://www.backblaze.com/docs/cloud-storage-map-iam-policies-and-s3-acls-to-backblaze-b2-access-controls)
+
+No arquivo de ambiente da API, acrescente:
+
+```sh
+PELUDINHOS_ERASURE_UPLOAD_CMD="restic backup --host peludinhos --tag erasures"
+```
+
+Agende `bash deploy/ops.sh nightly` no cron do CT. O comando faz o dump, captura as duas pastas de mídia, envia a cópia criptografada ao B2 e roda a manutenção. A cópia local e os snapshots expiram após 30 dias, com o último snapshot `erasures` preservado. Configure também 30 dias de retenção para o vzdump. Confira que o primeiro ciclo cria os snapshots `nightly` e `erasures`.
+
+Para ensaiar a restauração, use outro CT ou um projeto Compose separado, com volume de banco novo e pastas de mídia vazias. Monte a chave mestre guardada à parte, construa as imagens e rode `bash deploy/ops.sh restore [snapshot]`. O comando carrega a base e a mídia, reaplica o snapshot de exclusões mais recente, invalida as sessões e reconcilia os arquivos. Revise com a administradora as fotos retiradas desde o snapshot e suba o serviço para o ensaio. Verifique CPF mascarado e revelação autorizada, um termo assinado, fotos públicas e privadas, e a ausência de pessoas apagadas.
+
+## Publicar no próprio domínio
+
+Configure `PELUDINHOS_PUBLIC_BASE_URL` para o domínio do grupo e forneça `PELUDINHOS_CLOUDFLARE_ZONE_ID` e `PELUDINHOS_CLOUDFLARE_API_TOKEN` com permissão Cache Purge. Na Cloudflare, habilite cache longo para fotos públicas, sem distinguir a query string, e ignore o cache para `/api/*`, `/animais/*` e os arquivos de controle do PWA. Mantenha o cache de navegador das fotos em uma hora. O app retira o arquivo do nginx e solicita [purge por prefixo](https://developers.cloudflare.com/cache/how-to/purge-cache/purge_by_prefix/) para todas as variantes da foto.
+
+Antes de trocar o DNS público, confira:
+
+- Suíte de privacidade da API e restauração do B2 em um CT novo.
+- Login por senha e sessões persistentes. Confira dois IPs de clientes reais e o descarte de um cabeçalho de IP informado por um cliente direto.
+- Instalação e atualização em Chrome para Android e Safari no iPhone, com o nome e ícone certos. A administradora precisa conseguir reabrir o app ainda logada, acessar termo privado e foto privada e sair nos dois aparelhos.
+- Retire uma foto pública e confira que WebP, miniatura e JPEG deixam de ser servidos na origem e em uma sessão nova via Cloudflare.

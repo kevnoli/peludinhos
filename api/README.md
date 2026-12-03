@@ -38,6 +38,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSR
 | `uv run python -m app.cli restore <tabela> <id> [--status …]` | restaura um excluído com as mesmas checagens da API (`--status` para adoção/LT) |
 | `uv run python -m app.cli replay-erasures [--list arquivo]` | reaplica as exclusões LGPD; rodar depois de qualquer restore, com a lista do snapshot `erasures` mais novo |
 | `uv run python -m app.cli reconcile-files` | põe os arquivos de cada foto na pasta certa |
+| `uv run python -m app.cli maintenance` | reaplica exclusões, limpa a Lixeira e os anexos órfãos, reconcilia fotos e reenvia purges pendentes |
 
 ## Configuração (`PELUDINHOS_*`, ou `.env`)
 
@@ -51,6 +52,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSR
 | `SECRET_FILE` | `var/secret/master.key` (segredo mestre dos CPFs; fora dos backups, com cópia própria no gerenciador de senhas) |
 | `ERASURE_LIST` | `var/secret/erasures.txt` (ids de pessoas apagadas, ao lado do segredo) |
 | `ERASURE_UPLOAD_CMD` | vazio; em produção, o comando que copia a lista para o B2 (ex.: `restic backup --tag erasures`; o caminho da lista vai no fim) |
+| `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN` | vazios; a fila de purge é ativada quando ambos estão configurados |
 
 ## Estrutura
 
@@ -71,9 +73,6 @@ app/cli.py      create-admin, reset-password, restore, replay-erasures, reconcil
 
 ## O que falta
 
-- Deploy (Compose de produção, nginx, backups).
-- Purge do Cloudflare por prefixo (`/photos/{uuid}`, uma chamada por foto; `pending_purges` guarda o prefixo), ao retirar e ao publicar uma foto: só faz sentido no lançamento.
-- Job noturno (reconcile-files já existe no CLI) e purge da Lixeira após 30 dias.
+- O [runbook de deploy](../deploy/README.md) cobre servidor, Cloudflare, backups e ensaio de restauração.
 - Integrar a prestação de contas, os gastos e a atualização do progresso das vaquinhas no frontend.
 - Notas de acompanhamento pós-adoção (`adoption_notes`): dependem da pergunta 3 para a administradora.
-- Job noturno também apaga `private_files` não usados há mais de 24 h.

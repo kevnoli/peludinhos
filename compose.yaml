@@ -1,0 +1,83 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: peludinhos
+      POSTGRES_DB: peludinhos
+      POSTGRES_PASSWORD: ${PELUDINHOS_DB_PASSWORD:?Set PELUDINHOS_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "peludinhos", "-d", "peludinhos"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      target: api
+    env_file:
+      - path: ${PELUDINHOS_ERASURE_ENV_FILE:-./deploy/erasures.env}
+        required: false
+    environment:
+      PELUDINHOS_DATABASE_URL: postgresql+psycopg://peludinhos:${PELUDINHOS_DB_PASSWORD}@db/peludinhos
+      PELUDINHOS_PUBLIC_BASE_URL: ${PELUDINHOS_PUBLIC_BASE_URL:?Set PELUDINHOS_PUBLIC_BASE_URL}
+      PELUDINHOS_MEDIA_DIR: /media
+      PELUDINHOS_INDEX_HTML: /app/index.html
+      PELUDINHOS_SECRET_FILE: /secrets/master.key
+      PELUDINHOS_ERASURE_LIST: /secrets/erasures.txt
+      PELUDINHOS_CLOUDFLARE_ZONE_ID: ${PELUDINHOS_CLOUDFLARE_ZONE_ID:-}
+      PELUDINHOS_CLOUDFLARE_API_TOKEN: ${PELUDINHOS_CLOUDFLARE_API_TOKEN:-}
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --proxy-headers
+      - --no-access-log
+      - --forwarded-allow-ips=${PELUDINHOS_WEB_IP:-172.29.97.2}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${PELUDINHOS_DATA_DIR:?Set PELUDINHOS_DATA_DIR}/media:/media
+      - ${PELUDINHOS_SECRET_DIR:?Set PELUDINHOS_SECRET_DIR}:/secrets
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/settings/public', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build:
+      target: web
+    environment:
+      PELUDINHOS_EDGE_IP: ${PELUDINHOS_EDGE_IP:-127.0.0.1}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${PELUDINHOS_LISTEN_IP:-127.0.0.1}:${PELUDINHOS_HTTP_PORT:-8080}:80"
+    volumes:
+      - ${PELUDINHOS_DATA_DIR}/media/public:/srv/photos:ro
+      - ${PELUDINHOS_DATA_DIR}/previous-assets:/srv/previous-assets:ro
+    networks:
+      default:
+        ipv4_address: ${PELUDINHOS_WEB_IP:-172.29.97.2}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${PELUDINHOS_PROXY_SUBNET:-172.29.97.0/24}
+          ip_range: ${PELUDINHOS_DYNAMIC_RANGE:-172.29.97.128/25}
+
+volumes:
+  pgdata:

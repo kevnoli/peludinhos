@@ -27,7 +27,11 @@ async def csrf_and_cache_headers(request: Request, call_next):
     and the API allows no CORS. `/api` responses are never cached (spec §9)."""
     is_api = request.url.path.startswith("/api/")
     if is_api and request.method not in SAFE_METHODS and "x-requested-with" not in request.headers:
-        return JSONResponse({"detail": "Cabeçalho X-Requested-With ausente."}, status_code=403)
+        return JSONResponse(
+            {"detail": "Cabeçalho X-Requested-With ausente."},
+            status_code=403,
+            headers={"Cache-Control": "no-store"},
+        )
     response = await call_next(request)
     if is_api:
         response.headers["Cache-Control"] = "no-store"

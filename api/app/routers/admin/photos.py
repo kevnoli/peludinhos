@@ -4,6 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import File, Form, HTTPException, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlmodel import Session, col, select
 
 from app.config import config
@@ -67,13 +68,19 @@ async def upload_photo(
 ):
     """Gallery photos are public at once; timeline and receipt photos stay
     private until their entry or expense makes them public."""
+    data = await read_limited(file)
+    return await run_in_threadpool(_save_photo, session, data, owner_kind, animal_id, caption)
+
+
+def _save_photo(
+    session: Session, data: bytes, owner_kind: PhotoOwnerKind, animal_id: uuid.UUID | None, caption: str
+) -> PhotoAdminRead:
     if owner_kind in (PhotoOwnerKind.animal, PhotoOwnerKind.timeline):
         if animal_id is None:
             raise unprocessable("Informe o animal.")
         get_or_404(session, Animal, animal_id, lock=True, msg="Animal não encontrado.")
     elif animal_id is not None:
         raise unprocessable("Recibo não pertence a um animal.")
-    data = await read_limited(file)
     try:
         path, width, height = process_upload(data)
     except BadImage as e:

@@ -6,6 +6,7 @@ from app.models.audit import AuditLog
 from app.models.expense import Expense
 from app.models.foster_stay import FosterStay
 from app.models.fundraiser import Fundraiser
+from app.models.pending_purge import PendingPurge
 from app.models.person import Person
 from app.models.photo import Photo
 from app.models.private_file import PrivateFile
@@ -21,6 +22,7 @@ __all__ = [
     "Expense",
     "FosterStay",
     "Fundraiser",
+    "PendingPurge",
     "Person",
     "Photo",
     "PrivateFile",

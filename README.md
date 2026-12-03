@@ -4,7 +4,7 @@
 
 Webapp para a **Peludinhos | Causa Animal** (@peludinhos.causaanimal): o **animal** vira o registro central — status, linha do tempo, vaquinhas e prestação de contas — em vez de ficar perdido no canal do WhatsApp.
 
-> **Status: mockup só de frontend.** Não há API ainda; os dados vêm de fixtures locais em memória.
+O frontend Vue usa a [API FastAPI com Postgres](api/README.md). A instalação no servidor e o ensaio de restauração estão no [runbook de deploy](deploy/README.md).
 
 ## Rodando
 
@@ -16,6 +16,7 @@ pnpm install && pnpm dev
 ```
 
 Abra o endereço que aparecer (normalmente http://localhost:5173). O servidor escuta na rede local, então dá para abrir no celular.
+A configuração do banco, das migrações e do servidor de desenvolvimento está no [README da API](api/README.md).
 
 | Script | O quê |
 | --- | --- |
@@ -25,7 +26,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173). O servidor es
 | `pnpm preview` | `vp preview` do build |
 | `pnpm check` | `vp check` (Oxfmt + Oxlint) + `vue-tsc` |
 | `pnpm typecheck` | só `vue-tsc` |
-| `pnpm deploy:site` | build + publica em https://peludinhos-teste.example.com (ver abaixo) |
+| `pnpm deploy:site` | executa o deploy Compose no host configurado |
 
 Notas sobre o toolchain:
 
@@ -35,18 +36,14 @@ Notas sobre o toolchain:
 
 ### Publicação
 
-O mockup fica em **https://peludinhos-teste.example.com**: build estático servido por nginx no container Proxmox (`IP_DO_SERVIDOR`, `/var/www/peludinhos`), atrás do OpenResty (proxy, `/etc/nginx/sites-available/peludinhos.conf`, certificado Let's Encrypt via webroot com renovação automática).
+O endereço de testes é **https://peludinhos-teste.example.com**. O [runbook](deploy/README.md) descreve a configuração do Compose no servidor atrás do OpenResty, os backups e os critérios de publicação no próprio domínio.
 
-`pnpm deploy:site` faz o build e envia por SSH (`root@IP_DO_PROXMOX`, via `pct exec`), trocando a pasta de uma vez. O build anterior fica em `/var/www/peludinhos.prev` para voltar rápido. `PVE_HOST`, `CT_ID` e `SKIP_BUILD=1` mudam o padrão.
+### Login admin
 
-### Login admin (falso)
-
-Toque em **Entrar** e use a senha `peludinhos`. Como admin você pode:
+Crie a conta no CLI da API com `python -m app.cli create-admin`. Entre com o e-mail e a senha cadastrados. Como admin você pode:
 
 - adicionar registros na linha do tempo (botão laranja `+` na página do animal, ou "Registro rápido" no Admin), com foto opcional redimensionada no navegador (~1600px) e mudança de status;
-- lançar entradas/saídas, concluir/reabrir vaquinhas, ver os LTs (dados privados) e editar a chave Pix e o contato de adoção.
-
-Tudo fica **só na memória**: recarregar a página volta aos dados iniciais.
+- registrar despesas, concluir ou reabrir vaquinhas, ver os LTs (dados privados) e editar a chave Pix e o contato de adoção.
 
 ## Telas
 
@@ -57,21 +54,17 @@ Tudo fica **só na memória**: recarregar a página volta aos dados iniciais.
 | `/animais/:slug/card` | Card "Adote o/a …" 1080×1350 gerado em canvas, com baixar/compartilhar |
 | `/ajude` | Vaquinhas e pedidos (transporte, LT, ração, medicação), abertos/concluídos |
 | `/prestacao-de-contas/:mes?` | Prestação de contas mensal: totais, gastos por categoria, resumo pet, lançamentos |
-| `/entrar`, `/admin` | Login falso e painel admin |
+| `/entrar`, `/admin` | Login e painel admin |
 
 ## Estrutura (`web/src`)
 
 ```
-types/models.ts      modelos no formato da futura API (snake_case, datas ISO, dinheiro em centavos)
-services/api.ts      interface PeludinhosApi + export `api` (único ponto que as telas usam)
-services/mockApi.ts  implementação em memória (regras de admin/privacidade simuladas)
-mock/fixtures.ts     dados iniciais (Billi, Dalila, Lili, Nina, Flora, Matilda, Hermes, Pippo, …)
-stores/              Pinia: auth (login falso) e settings (Pix/contato)
+types/models.ts      modelos da API (snake_case, datas ISO, dinheiro em centavos)
+services/api.ts      cliente HTTP usado pelas telas
+stores/              Pinia: auth e settings (Pix/contato)
 lib/                 formatação pt-BR, rótulos, resize de imagem, card de adoção, retratos placeholder
 components/, views/  UI (mobile-first)
 ```
-
-**Trocar para a API real:** escreva um `httpApi` que implemente `PeludinhosApi` (fetch para o FastAPI) e troque a última linha de `services/api.ts`. Os tipos já seguem o formato que o SQLModel deve devolver.
 
 ## Marca
 

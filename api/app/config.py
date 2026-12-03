@@ -29,6 +29,8 @@ class Config(BaseSettings):
     # "restic backup --tag erasures". The list's path is appended. Empty: skipped
     # (development only; production must set it).
     erasure_upload_cmd: str = ""
+    cloudflare_zone_id: str = ""
+    cloudflare_api_token: str = ""
     max_upload_bytes: int = 20 * 1024 * 1024
     login_attempts_per_minute: int = 5
 

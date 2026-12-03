@@ -7,6 +7,7 @@ import warnings
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from app.media_lock import media_lock
 from app.photos import ACCEPTED_FORMATS, BadImage, private_dir
 
 MAX_TERM_EDGE = 2400
@@ -19,7 +20,8 @@ def store_term(data: bytes) -> tuple[str, str]:
     stem = uuid.uuid4().hex
     if data.startswith(b"%PDF-"):
         name = f"{stem}.pdf"
-        (private_dir() / name).write_bytes(data)
+        with media_lock():
+            (private_dir() / name).write_bytes(data)
         return name, "application/pdf"
     try:
         with warnings.catch_warnings():
@@ -41,9 +43,11 @@ def store_term(data: bytes) -> tuple[str, str]:
     clean.paste(image)
     clean.thumbnail((MAX_TERM_EDGE, MAX_TERM_EDGE), Image.Resampling.LANCZOS)
     name = f"{stem}.jpg"
-    clean.save(private_dir() / name, "JPEG", quality=88)
+    with media_lock():
+        clean.save(private_dir() / name, "JPEG", quality=88)
     return name, "image/jpeg"
 
 
 def delete_file(name: str) -> None:
-    (private_dir() / name).unlink(missing_ok=True)
+    with media_lock():
+        (private_dir() / name).unlink(missing_ok=True)

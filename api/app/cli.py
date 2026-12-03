@@ -57,11 +57,14 @@ def reset_password(args) -> int:
 
 
 def reconcile_files(_args) -> int:
+    from app import cloudflare
     from app.photos import ensure_dirs, reconcile
 
     ensure_dirs()
     with Session(engine) as session:
         moved = reconcile(session)
+        session.commit()
+    cloudflare.drain()
     print(f"Fotos movidas para a pasta certa: {moved}")
     return 0
 
@@ -76,6 +79,7 @@ def restore(args) -> int:
 
     from fastapi import HTTPException
 
+    from app import cloudflare
     from app.models.animal import AnimalStatus, StatusChange
     from app.routers.admin import adoptions, animals, expenses, foster_stays, fundraisers, photos, timeline
 
@@ -96,6 +100,7 @@ def restore(args) -> int:
         except HTTPException as e:
             print(f"Não restaurado: {e.detail}", file=sys.stderr)
             return 1
+    cloudflare.drain()
     print(f"Restaurado: {args.table} {row_id}")
     return 0
 
@@ -132,6 +137,23 @@ def generate_secret(_args) -> int:
     return 0
 
 
+def maintenance(_args) -> int:
+    from app.erasure import ErasureError
+    from app.maintenance import nightly
+    from app.photos import ensure_dirs
+
+    ensure_dirs()
+    try:
+        erased, purged, moved, removed = nightly()
+    except ErasureError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    print(
+        f"Exclusões reaplicadas: {erased}; registros limpos: {purged}; fotos movidas: {moved}; arquivos removidos: {removed}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -164,6 +186,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("generate-secret", help="cria o segredo mestre dos CPFs, se ainda não existir")
     p.set_defaults(func=generate_secret)
+
+    p = sub.add_parser("maintenance", help="executa a manutenção noturna")
+    p.set_defaults(func=maintenance)
 
     args = parser.parse_args(argv)
     return args.func(args)

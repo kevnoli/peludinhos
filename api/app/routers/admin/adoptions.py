@@ -45,7 +45,7 @@ def adoption_read(session: Session, adoption: Adoption) -> AdoptionRead:
 def check_term(session: Session, term_file_id: uuid.UUID | None) -> None:
     if term_file_id is None:
         return
-    pf = session.get(PrivateFile, term_file_id)
+    pf = session.get(PrivateFile, term_file_id, with_for_update=True)
     if pf is None or pf.kind != PrivateFileKind.adoption_term:
         raise unprocessable("Termo de adoção não encontrado.")
 

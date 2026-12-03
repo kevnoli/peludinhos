@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+cd "$(dirname "$0")/.."
+env_file=${PELUDINHOS_ENV_FILE:-.env}
+if [[ -f "$env_file" ]]; then
+  set -a
+  source "$env_file"
+  set +a
+fi
+
+: "${PELUDINHOS_DATA_DIR:?Set PELUDINHOS_DATA_DIR}"
+: "${PELUDINHOS_SECRET_DIR:?Set PELUDINHOS_SECRET_DIR}"
+media="$PELUDINHOS_DATA_DIR/media"
+previous="$PELUDINHOS_DATA_DIR/previous-assets"
+project=${COMPOSE_PROJECT_NAME:-peludinhos}
+
+compose() {
+  local env_args=()
+  if [[ -f "$env_file" ]]; then env_args=(--env-file "$env_file"); fi
+  docker compose "${env_args[@]}" --project-name "$project" "$@"
+}
+
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+prepare() {
+  install -d -m 0755 "$PELUDINHOS_DATA_DIR" "$previous"
+  install -d -o 10001 -g 10001 -m 0755 "$media" "$media/public"
+  install -d -o 10001 -g 10001 -m 0700 "$media/private"
+  [[ -d "$PELUDINHOS_SECRET_DIR" ]] || die "Mount the separate secrets directory first."
+  for lock in files maintenance; do
+    touch "$media/.$lock.lock"
+    chown 10001:10001 "$media/.$lock.lock"
+  done
+}
+
+deploy() {
+  prepare
+  compose build api web
+  if [[ -n "$(compose ps -q web)" ]]; then
+    assets=$(mktemp -d "$PELUDINHOS_DATA_DIR/.assets.XXXXXXXX")
+    trap 'rm -rf -- "$assets"' EXIT
+    mkdir "$assets/assets"
+    compose cp web:/usr/share/nginx/html/assets/. "$assets/assets"
+    chmod -R a+rX "$assets/assets"
+    rsync -a --delete "$assets/" "$previous/"
+    chmod 0755 "$previous"
+  fi
+  compose up -d --wait db
+  compose run --rm --no-deps -T api test -s /secrets/master.key
+  compose run --rm --no-deps -T api alembic upgrade head
+  compose up -d --wait api web
+}
+
+load_restic() {
+  : "${PELUDINHOS_RESTIC_ENV_FILE:?Set PELUDINHOS_RESTIC_ENV_FILE}"
+  set -a
+  source "$PELUDINHOS_RESTIC_ENV_FILE"
+  set +a
+  : "${RESTIC_REPOSITORY:?Set RESTIC_REPOSITORY}"
+}
+
+nightly() {
+  : "${PELUDINHOS_BACKUP_DIR:?Set PELUDINHOS_BACKUP_DIR}"
+  [[ -d "$PELUDINHOS_BACKUP_DIR" ]] || die "Mount the local backup directory first."
+  load_restic
+  exec 9>"$PELUDINHOS_BACKUP_DIR/.nightly.lock"
+  flock -n 9 || die "A nightly run is already in progress."
+  stamp=$(date -u +%Y-%m-%dT%H%M%SZ)
+  staging=$(mktemp -d "$PELUDINHOS_BACKUP_DIR/.staging.XXXXXXXX")
+  trap 'rm -rf -- "$staging"' EXIT
+  mkdir "$staging/media"
+  (
+    flock 8
+    compose exec -T db pg_dump -U peludinhos -d peludinhos --format=custom >"$staging/database.dump"
+    prior=()
+    if [[ -d "$PELUDINHOS_BACKUP_DIR/latest/media" ]]; then
+      prior=(--link-dest="$PELUDINHOS_BACKUP_DIR/latest/media")
+    fi
+    flock "$media/.files.lock" rsync -a "${prior[@]}" "$media/public" "$media/private" "$staging/media/"
+  ) 8<>"$media/.maintenance.lock"
+  snapshot="$PELUDINHOS_BACKUP_DIR/$stamp"
+  mv -T "$staging" "$snapshot"
+  ln -sfn "$stamp" "$PELUDINHOS_BACKUP_DIR/latest"
+  restic backup --host peludinhos --tag nightly "$snapshot/database.dump" "$snapshot/media"
+  maintenance_status=0
+  compose exec -T api python -m app.cli maintenance || maintenance_status=$?
+  restic forget --host peludinhos --tag nightly --group-by host,tags --keep-within 30d --prune
+  restic --repo "${RESTIC_ERASURE_REPOSITORY:-$RESTIC_REPOSITORY}" forget \
+    --host peludinhos --tag erasures --group-by host,tags --keep-within 30d --keep-last 1 --prune
+  find "$PELUDINHOS_BACKUP_DIR" -maxdepth 1 -mindepth 1 -type d \
+    -name '????-??-??T??????Z' -mtime +29 -exec rm -rf -- {} +
+  return "$maintenance_status"
+}
+
+restore_backup() {
+  prepare
+  load_restic
+  [[ -z "$(compose ps -q api web)" ]] || die "Restore requires a fresh stack with API and web stopped."
+  [[ -z "$(find "$media/public" "$media/private" -type f -print -quit)" ]] \
+    || die "Restore requires empty media folders."
+  [[ -s "$PELUDINHOS_SECRET_DIR/master.key" ]] || die "Restore the separately stored master key first."
+  compose up -d --wait db
+  [[ "$(compose exec -T db psql -XAt -v ON_ERROR_STOP=1 -U peludinhos -d peludinhos \
+    -c "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')")" == f ]] \
+    || die "Restore requires a fresh database."
+
+  staging=$(mktemp -d)
+  trap 'rm -rf -- "$staging"' EXIT
+  restic restore "${1:-latest}" --tag nightly --host peludinhos --target "$staging/nightly"
+  restic --repo "${RESTIC_ERASURE_REPOSITORY:-$RESTIC_REPOSITORY}" restore latest \
+    --tag erasures --host peludinhos --target "$staging/erasures"
+  mapfile -t dumps < <(find "$staging/nightly" -type f -name database.dump)
+  mapfile -t erasures < <(find "$staging/erasures" -type f -name erasures.txt)
+  [[ ${#dumps[@]} -eq 1 && ${#erasures[@]} -eq 1 ]] || die "Backup contents are incomplete."
+  snapshot=$(dirname "${dumps[0]}")
+  [[ -d "$snapshot/media/public" && -d "$snapshot/media/private" ]] || die "Backup media is missing."
+  compose run --rm --no-deps -T api test -r /secrets/master.key
+  compose exec -T db pg_restore -U peludinhos -d peludinhos --no-owner --single-transaction <"${dumps[0]}"
+  rsync -a --chown=10001:10001 "$snapshot/media/" "$media/"
+  install -o 10001 -g 10001 -m 0600 "${erasures[0]}" "$PELUDINHOS_SECRET_DIR/erasures.txt"
+  compose run --rm --no-deps -T api alembic upgrade head
+  compose run --rm --no-deps -T api python -m app.cli replay-erasures
+  compose exec -T db psql -X -v ON_ERROR_STOP=1 -U peludinhos -d peludinhos -c 'TRUNCATE sessions'
+  compose run --rm --no-deps -T api python -m app.cli reconcile-files
+  echo "Restored and reconciled. Check visibility changes since the nightly snapshot before bringing up the web service."
+}
+
+case "${1:-}" in
+  deploy) deploy ;;
+  nightly) nightly ;;
+  restore) restore_backup "${2:-latest}" ;;
+  *) die "Usage: $0 deploy | nightly | restore [snapshot]" ;;
+esac
