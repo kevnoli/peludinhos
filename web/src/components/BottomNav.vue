@@ -10,7 +10,7 @@ const auth = useAuthStore()
     <RouterLink to="/" :class="{ on: $route.name === 'animals' || $route.name === 'animal' }">
       <PhPawPrint aria-hidden="true" />Animais
     </RouterLink>
-    <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Doar / Pix</RouterLink>
+    <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Ajude</RouterLink>
     <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
       <PhChartBar aria-hidden="true" />Contas
     </RouterLink>

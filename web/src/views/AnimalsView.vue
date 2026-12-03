@@ -77,9 +77,7 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
 </script>
 
 <template>
-  <section class="hero">
-    <h1>Nossos <span class="script">peludinhos</span></h1>
-  </section>
+  <h1>Nossos <span class="script">peludinhos</span></h1>
 
   <GroupLink compact class="group-banner" />
 
@@ -147,16 +145,6 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
 <style scoped>
 .group-banner {
   margin-bottom: 1rem;
-}
-.hero {
-  margin: 0 0 0.75rem;
-}
-.hero h1 {
-  margin: 0;
-  font-size: 2rem;
-}
-.hero .script {
-  font-size: 2.1rem;
 }
 .species {
   display: inline-flex;

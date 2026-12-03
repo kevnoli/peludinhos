@@ -31,7 +31,7 @@ async function logout() {
       </RouterLink>
       <nav class="desktop-nav">
         <RouterLink to="/">Animais</RouterLink>
-        <RouterLink to="/ajude">Doar / Pix</RouterLink>
+        <RouterLink to="/ajude">Ajude</RouterLink>
         <RouterLink to="/prestacao-de-contas">Prestação de contas</RouterLink>
       </nav>
       <template v-if="auth.isAdmin">
