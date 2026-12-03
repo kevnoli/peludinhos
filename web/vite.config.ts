@@ -45,7 +45,6 @@ export default defineConfig({
     devPhotos(),
     // PWA (spec §9): installable, app-shell-only precache. Never /api or /photos.
     VitePWA({
-      registerType: 'prompt', // we apply updates ourselves, on a route change (src/lib/pwa.ts)
       injectRegister: false,
       includeAssets: [],
       manifest: {
@@ -65,6 +64,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Let the worker activate independently. Each tab reloads on a safe route change.
+        clientsClaim: true,
+        skipWaiting: true,
         // woff2 isn't in the plugin's defaults; the fonts must open offline too.
         globPatterns: ['**/*.{js,css,html,woff2,svg}', 'brand/*.{png,webp}'],
         navigateFallback: '/index.html',
