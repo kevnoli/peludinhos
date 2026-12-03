@@ -19,6 +19,7 @@ from app.crud import (
 )
 from app.db import INCLUDE_DELETED, SessionDep
 from app.models.animal import Animal
+from app.models.expense import Expense
 from app.models.photo import Photo, PhotoAdminRead, PhotoOwnerKind, PhotoUpdate
 from app.models.timeline import TimelineEntry
 from app.photos import BadImage, photo_admin_read, process_upload
@@ -44,6 +45,16 @@ def _gallery(session: Session, animal_id: uuid.UUID | None) -> list[Photo]:
             .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
         )
     )
+
+
+def _photo_for_write(session: Session, photo_id: uuid.UUID, *, deleted: bool = False) -> Photo:
+    photo = get_or_404(session, Photo, photo_id, deleted=deleted, msg="Foto não encontrada.")
+    if photo.owner_kind == PhotoOwnerKind.receipt:
+        # Coordinate with expense writes without changing how galleries are locked.
+        session.refresh(photo, with_for_update=True)
+        if not deleted and photo.deleted_at is not None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada.")
+    return photo
 
 
 @router.post("", response_model=PhotoAdminRead, status_code=status.HTTP_201_CREATED)
@@ -88,7 +99,7 @@ async def upload_photo(
 
 @router.patch("/{photo_id}", response_model=PhotoAdminRead)
 def update_photo(photo_id: uuid.UUID, body: PhotoUpdate, session: SessionDep):
-    photo = get_or_404(session, Photo, photo_id, msg="Foto não encontrada.")
+    photo = _photo_for_write(session, photo_id)
     values = body.model_dump(exclude_unset=True)
     if (values.keys() & {"position", "is_cover"}) and photo.owner_kind != PhotoOwnerKind.animal:
         raise unprocessable("Ordem e capa são só para a galeria do animal.")
@@ -108,7 +119,7 @@ def update_photo(photo_id: uuid.UUID, body: PhotoUpdate, session: SessionDep):
 
 @router.delete("/{photo_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 def delete_photo(photo_id: uuid.UUID, session: SessionDep):
-    photo = get_or_404(session, Photo, photo_id, msg="Foto não encontrada.")
+    photo = _photo_for_write(session, photo_id)
     soft_delete(session, photo)
     if photo.is_cover:
         photo.is_cover = False
@@ -121,7 +132,7 @@ def delete_photo(photo_id: uuid.UUID, session: SessionDep):
 
 @router.post("/{photo_id}/restore", response_model=PhotoAdminRead)
 def restore_photo(photo_id: uuid.UUID, session: SessionDep):
-    photo = get_or_404(session, Photo, photo_id, deleted=True, msg="Foto não encontrada.")
+    photo = _photo_for_write(session, photo_id, deleted=True)
     if photo.animal_id and not alive(session, Animal, photo.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
     if photo.owner_kind == PhotoOwnerKind.timeline:
@@ -132,6 +143,13 @@ def restore_photo(photo_id: uuid.UUID, session: SessionDep):
         ).first()
         if entry is not None and entry.deleted_at is not None:
             raise conflict("Restaure a atualização primeiro.")
+    if photo.owner_kind == PhotoOwnerKind.receipt:
+        expense = session.exec(
+            select(Expense).where(Expense.receipt_photo_id == photo.id).execution_options(**INCLUDE_DELETED)
+        ).first()
+        if expense is not None and expense.deleted_at is not None:
+            raise conflict("Restaure o gasto primeiro.")
+        photo.is_public = expense.receipt_public if expense is not None else False
     restore(session, photo)
     if photo.owner_kind == PhotoOwnerKind.animal and not any(
         p.is_cover for p in _gallery(session, photo.animal_id)

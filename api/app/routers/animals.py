@@ -5,8 +5,9 @@ from sqlmodel import col, select
 
 from app.db import SessionDep
 from app.models.animal import Animal, AnimalListItem, Species
+from app.models.expense import AnimalExpenses
 from app.models.timeline import TimelineEntry, TimelineRead
-from app.queries import animal_by_slug, animal_items, timeline_reads
+from app.queries import animal_by_slug, animal_expenses, animal_items, timeline_reads
 
 router = APIRouter(prefix="/api/animals", tags=["public"])
 
@@ -23,6 +24,11 @@ def list_animals(session: SessionDep, species: Species | None = None):
 @router.get("/{slug}", response_model=AnimalListItem)
 def get_animal(slug: str, session: SessionDep):
     return animal_items(session, [animal_by_slug(session, slug)])[0]
+
+
+@router.get("/{slug}/expenses", response_model=AnimalExpenses)
+def list_animal_expenses(slug: str, session: SessionDep):
+    return animal_expenses(session, animal_by_slug(session, slug))
 
 
 @router.get("/{slug}/timeline", response_model=list[TimelineRead])

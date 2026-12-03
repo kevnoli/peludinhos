@@ -5,6 +5,7 @@ from enum import StrEnum
 from sqlalchemy import String
 from sqlmodel import Field, SQLModel
 
+from app.models.expense import ExpenseRead
 from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
 
 
@@ -76,6 +77,8 @@ class FundraiserRead(FundraiserBase):
     raised_updated_at: datetime | None
     closed_at: datetime | None
     created_at: datetime
+    # Concluded vaquinhas list what was done with the help (spec §4).
+    expenses: list[ExpenseRead] = Field(default_factory=list)
 
 
 class FundraiserAdminRead(FundraiserRead):

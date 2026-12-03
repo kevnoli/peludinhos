@@ -3,9 +3,10 @@ built from public, non-deleted rows only, even for the admin (spec §2)."""
 
 import uuid
 from collections import defaultdict
+from datetime import UTC, date, datetime
 
 from fastapi import HTTPException, status
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from app import cpf
 from app.models.adoption import Adoption, AdoptionRead, AdoptionStatus, PersonDetail
@@ -17,6 +18,18 @@ from app.models.animal import (
     LastEntry,
     OpenRequest,
     RelationBrief,
+)
+from app.models.expense import (
+    AnimalExpenses,
+    CategoryTotal,
+    Expense,
+    ExpenseAdminRead,
+    ExpenseAnimal,
+    ExpenseCategory,
+    ExpenseDetails,
+    ExpenseRead,
+    MonthAnimal,
+    MonthlyReport,
 )
 from app.models.foster_stay import FosterStay, FosterStayRead
 from app.models.fundraiser import (
@@ -31,6 +44,7 @@ from app.models.photo import Photo, PhotoOwnerKind
 from app.models.settings import AppSettings
 from app.models.timeline import TimelineEntry, TimelineRead
 from app.photos import photo_admin_read, photo_read, should_be_public
+from app.timeutil import TZ
 
 
 def gallery(session: Session, animal_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Photo]]:
@@ -158,6 +172,18 @@ def _fundraiser_reads[M: FundraiserRead](session: Session, rows: list[Fundraiser
         if animal_ids
         else {}
     )
+    # Concluded vaquinhas carry "o que foi feito com a ajuda" (spec §4).
+    closed_ids = [f.id for f in rows if f.status == FundraiserStatus.closed]
+    spent: dict[uuid.UUID, list[ExpenseRead]] = defaultdict(list)
+    if closed_ids:
+        linked = list(
+            session.exec(
+                select(Expense).where(col(Expense.fundraiser_id).in_(closed_ids)).order_by(*EXPENSE_ORDER)
+            )
+        )
+        for e, read in zip(linked, expense_reads(session, linked), strict=True):
+            if e.fundraiser_id is not None:
+                spent[e.fundraiser_id].append(read)
     out = []
     for f in rows:
         a = animals.get(f.animal_id) if f.animal_id else None
@@ -167,6 +193,7 @@ def _fundraiser_reads[M: FundraiserRead](session: Session, rows: list[Fundraiser
                 update={
                     "animal": FundraiserAnimal(id=a.id, slug=a.slug, name=a.name) if a else None,
                     "missing_cents": f.missing_cents,
+                    "expenses": spent.get(f.id, []),
                 },
             )
         )
@@ -302,4 +329,136 @@ def person_detail(session: Session, person: Person) -> PersonDetail:
             "adoptions": adoption_reads(session, list(adoptions)),
             "foster_stays": stay_reads(session, list(stays)),
         },
+    )
+
+
+# --- expenses and reports -------------------------------------------------------
+
+
+def _expense_reads[M: ExpenseDetails](
+    session: Session, rows: list[Expense], model: type[M], admin: bool
+) -> list[M]:
+    animal_ids = {e.animal_id for e in rows if e.animal_id}
+    animals = (
+        {
+            a.id: ExpenseAnimal(id=a.id, slug=a.slug, name=a.name)
+            for a in session.exec(select(Animal).where(col(Animal.id).in_(animal_ids)))
+        }
+        if animal_ids
+        else {}
+    )
+    fundraiser_ids = {e.fundraiser_id for e in rows if e.fundraiser_id}
+    live_fundraisers = (
+        set(session.exec(select(Fundraiser.id).where(col(Fundraiser.id).in_(fundraiser_ids))))
+        if fundraiser_ids
+        else set()
+    )
+    photo_ids = [e.receipt_photo_id for e in rows if e.receipt_photo_id]
+    photos = (
+        {p.id: p for p in session.exec(select(Photo).where(col(Photo.id).in_(photo_ids)))}
+        if photo_ids
+        else {}
+    )
+    out = []
+    for e in rows:
+        animal = animals.get(e.animal_id) if e.animal_id else None
+        photo = photos.get(e.receipt_photo_id) if e.receipt_photo_id else None
+        receipt = None
+        if photo is not None and photo.owner_kind == PhotoOwnerKind.receipt:
+            if admin:
+                receipt = photo_admin_read(photo)
+            elif e.receipt_public and should_be_public(photo):
+                receipt = photo_read(photo)
+        out.append(
+            model.model_validate(
+                e,
+                update={
+                    "animal": animal,
+                    "animal_id": animal.id if animal else None,
+                    "fundraiser_id": e.fundraiser_id if e.fundraiser_id in live_fundraisers else None,
+                    "receipt": receipt,
+                },
+            )
+        )
+    return out
+
+
+def expense_reads(session: Session, rows: list[Expense]) -> list[ExpenseRead]:
+    return _expense_reads(session, rows, ExpenseRead, admin=False)
+
+
+def admin_expense_reads(session: Session, rows: list[Expense]) -> list[ExpenseAdminRead]:
+    return _expense_reads(session, rows, ExpenseAdminRead, admin=True)
+
+
+EXPENSE_ORDER = (col(Expense.spent_at).desc(), col(Expense.created_at).desc())
+
+
+def _local_month(column):
+    return func.to_char(func.timezone(TZ.key, column), "YYYY-MM")
+
+
+def report_months(session: Session) -> list[str]:
+    """Months with any expense, rescue or adoption, newest first."""
+    months: set[str] = set()
+    months.update(session.exec(select(_local_month(Expense.spent_at)).select_from(Expense).distinct()))
+    months.update(session.exec(select(_local_month(Animal.rescued_at)).select_from(Animal).distinct()))
+    months.update(
+        session.exec(
+            select(_local_month(Adoption.adopted_at))
+            .select_from(Adoption)
+            .join(Animal, col(Animal.id) == Adoption.animal_id)
+            .distinct()
+        )
+    )
+    return sorted(months, reverse=True)
+
+
+def monthly_report(session: Session, month: date) -> MonthlyReport:
+    year, mon = month.year, month.month
+    start = datetime(year, mon, 1, tzinfo=TZ)
+    end = (
+        datetime.max.replace(tzinfo=UTC)
+        if year == date.max.year and mon == 12
+        else datetime(year + (mon == 12), mon % 12 + 1, 1, tzinfo=TZ)
+    )
+    expenses = list(
+        session.exec(
+            select(Expense)
+            .where(col(Expense.spent_at) >= start, col(Expense.spent_at) < end)
+            .order_by(*EXPENSE_ORDER)
+        )
+    )
+    totals: dict[ExpenseCategory, int] = defaultdict(int)
+    for e in expenses:
+        totals[ExpenseCategory(e.category)] += e.amount_cents
+    rescued = session.exec(
+        select(Animal)
+        .where(col(Animal.rescued_at) >= start, col(Animal.rescued_at) < end)
+        .order_by(col(Animal.rescued_at).desc(), col(Animal.created_at).desc())
+    )
+    # An adoption counts in its month even if the animal was returned later.
+    adopted = session.exec(
+        select(Animal, Adoption)
+        .join(Adoption, col(Adoption.animal_id) == Animal.id)
+        .where(col(Adoption.adopted_at) >= start, col(Adoption.adopted_at) < end)
+        .order_by(col(Adoption.adopted_at).desc(), col(Adoption.created_at).desc())
+    )
+    return MonthlyReport(
+        month=month.isoformat()[:7],
+        total_cents=sum(totals.values()),
+        by_category=[
+            CategoryTotal(category=c, total_cents=t)
+            for c, t in sorted(totals.items(), key=lambda kv: kv[1], reverse=True)
+        ],
+        expenses=expense_reads(session, expenses),
+        rescues=[MonthAnimal(id=a.id, slug=a.slug, name=a.name) for a in rescued],
+        adoptions=[MonthAnimal(id=a.id, slug=a.slug, name=a.name) for a, _ in adopted],
+    )
+
+
+def animal_expenses(session: Session, animal: Animal) -> AnimalExpenses:
+    rows = list(session.exec(select(Expense).where(Expense.animal_id == animal.id).order_by(*EXPENSE_ORDER)))
+    return AnimalExpenses(
+        total_cents=sum(e.amount_cents for e in rows), expenses=expense_reads(session, rows)
     )

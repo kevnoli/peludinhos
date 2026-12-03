@@ -18,6 +18,16 @@ Docs interativas em http://localhost:8000/api/docs. Em HTTP puro (dev) o cookie 
 
 Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSRF).
 
+## Prestação de contas
+
+- `GET /api/reports` lista os meses com dados em ordem decrescente. `GET /api/reports/{AAAA-MM}` retorna os totais, gastos, resgates e adoções do mês em `America/Bahia`.
+- `GET /api/animals/{slug}/expenses` retorna `{ total_cents, expenses }`. Os pedidos concluídos de `GET /api/fundraisers` também incluem os gastos vinculados.
+- `/api/admin/expenses` permite listar e criar gastos. Use `GET`, `PATCH` e `DELETE` em `/api/admin/expenses/{id}` e `POST` em `/api/admin/expenses/{id}/restore`.
+- Envie `spent_at` como `AAAA-MM-DD` e `amount_cents` em centavos. Para anexar um recibo, envie a foto a `POST /api/admin/photos` com `owner_kind=receipt` e informe o ID em `receipt_photo_id` no gasto. O recibo fica privado até o admin salvar `receipt_public: true` para aquela foto.
+- Para registrar o progresso de uma vaquinha, envie `raised_cents` a `PATCH /api/admin/fundraisers/{id}`. A resposta pública mostra `missing_cents`.
+
+## Comandos
+
 | Comando | O quê |
 | --- | --- |
 | `uv run pytest` | testes (usam o banco `peludinhos_test` no mesmo Postgres, recriado a cada execução, montado pelas migrações) |
@@ -49,9 +59,9 @@ app/models/     um módulo por entidade: XBase, X (tabela), XCreate, XRead, XUpd
 app/db.py       engine, filtro de soft delete, carimbo de autoria e audit_log
 app/auth.py     argon2id, sessões no servidor, rate limit, require_role
 app/photos.py   processamento (Pillow) e pastas pública/privada que seguem o estado da foto
-app/queries.py  respostas montadas de várias tabelas (lista de animais, timeline, vaquinhas)
-app/routers/    um arquivo por prefixo: animals, fundraisers, settings, auth e preview (/animais/{slug} com og:)
-app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, photos, files, settings, trash),
+app/queries.py  respostas montadas de várias tabelas (animais, timeline, vaquinhas e prestação de contas)
+app/routers/    um arquivo por prefixo: animals, fundraisers, reports, settings, auth e preview (/animais/{slug} com og:)
+app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, expenses, photos, files, settings, trash),
                 todos criados com admin_router(), que exige sessão de admin
 app/relations.py  regras de status entre animal, adoções e LTs (spec §5)
 app/cpf.py      CPF: dígitos, AES-GCM e índice cego (HMAC), chaves via HKDF
@@ -59,11 +69,11 @@ app/erasure.py  exclusão LGPD e lista de exclusões
 app/cli.py      create-admin, reset-password, restore, replay-erasures, reconcile-files, generate-secret
 ```
 
-## O que falta (fases 1 e 2)
+## O que falta
 
 - Deploy (Compose de produção, nginx, backups).
 - Purge do Cloudflare por prefixo (`/photos/{uuid}`, uma chamada por foto; `pending_purges` guarda o prefixo), ao retirar e ao publicar uma foto: só faz sentido no lançamento.
-- Job noturno (reconcile-files já existe no CLI), purge da Lixeira após 30 dias e `restore <tabela> <id>` no CLI.
-- Trocar o `mockApi` do frontend pelo HTTP (e renomear Dog → Animal no `web/`).
+- Job noturno (reconcile-files já existe no CLI) e purge da Lixeira após 30 dias.
+- Integrar a prestação de contas, os gastos e a atualização do progresso das vaquinhas no frontend.
 - Notas de acompanhamento pós-adoção (`adoption_notes`): dependem da pergunta 3 para a administradora.
 - Job noturno também apaga `private_files` não usados há mais de 24 h.

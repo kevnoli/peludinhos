@@ -66,7 +66,7 @@ def reconcile_files(_args) -> int:
     return 0
 
 
-RESTORABLE = ("animals", "photos", "timeline", "fundraisers", "adoptions", "foster_stays")
+RESTORABLE = ("animals", "photos", "timeline", "fundraisers", "expenses", "adoptions", "foster_stays")
 
 
 def restore(args) -> int:
@@ -77,7 +77,7 @@ def restore(args) -> int:
     from fastapi import HTTPException
 
     from app.models.animal import AnimalStatus, StatusChange
-    from app.routers.admin import adoptions, animals, foster_stays, fundraisers, photos, timeline
+    from app.routers.admin import adoptions, animals, expenses, foster_stays, fundraisers, photos, timeline
 
     row_id = uuid.UUID(args.id)
     change = StatusChange(status=AnimalStatus(args.status) if args.status else None)
@@ -86,6 +86,7 @@ def restore(args) -> int:
         "photos": lambda s: photos.restore_photo(row_id, s),
         "timeline": lambda s: timeline.restore_entry(row_id, s),
         "fundraisers": lambda s: fundraisers.restore_fundraiser(row_id, s),
+        "expenses": lambda s: expenses.restore_expense(row_id, s),
         "adoptions": lambda s: adoptions.restore_adoption(row_id, s, change),
         "foster_stays": lambda s: foster_stays.restore_stay(row_id, s, change),
     }

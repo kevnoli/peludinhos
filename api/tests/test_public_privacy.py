@@ -2,7 +2,7 @@
 an allowlist of keys and fails on any private field, private entry or
 private file URL, including inside list summaries."""
 
-from tests.helpers import new_animal, upload
+from tests.helpers import image_bytes, new_animal, upload
 
 PHOTO = {"id", "caption", "url", "thumb_url", "width", "height", "is_cover", "position"}
 ANIMAL = {
@@ -53,8 +53,23 @@ FUNDRAISER = {
     "raised_updated_at",
     "closed_at",
     "created_at",
+    "expenses",
 }
 FUNDRAISER_ANIMAL = {"id", "slug", "name"}
+EXPENSE = {
+    "id",
+    "category",
+    "amount_cents",
+    "description",
+    "spent_at",
+    "animal_id",
+    "animal",
+    "fundraiser_id",
+    "receipt",
+    "created_at",
+    "updated_at",
+}
+REPORT = {"month", "total_cents", "by_category", "expenses", "rescues", "adoptions"}
 SETTINGS = {
     "pix_key",
     "pix_holder",
@@ -93,6 +108,13 @@ def check_animal(a):
         check(a["last_entry"], LAST_ENTRY, "last_entry")
 
 
+def check_expense(e):
+    check(e, EXPENSE, "expense")
+    if e["animal"]:
+        check(e["animal"], FUNDRAISER_ANIMAL, "expense.animal")
+    check_photo(e["receipt"], "expense.receipt")
+
+
 def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
     a = new_animal(admin_client, private_notes=SECRET)
     upload(admin_client, a["id"])
@@ -124,8 +146,25 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
         json={"type": "vaquinha", "title": "Cirurgia", "goal_cents": 1000, "animal_id": a["id"]},
     ).json()
     admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 400})
+    receipt = admin_client.post(
+        "/api/admin/photos",
+        data={"owner_kind": "receipt", "caption": SECRET},
+        files={"file": ("receipt.jpg", image_bytes(size=(100, 100)), "image/jpeg")},
+    ).json()
+    expense = admin_client.post(
+        "/api/admin/expenses",
+        json={
+            "category": "vet",
+            "amount_cents": 1000,
+            "spent_at": "2026-11-30",
+            "animal_id": a["id"],
+            "fundraiser_id": f["id"],
+            "receipt_photo_id": receipt["id"],
+        },
+    )
+    assert expense.status_code == 201, expense.text
+    admin_client.post(f"/api/admin/fundraisers/{f['id']}/close")
 
-    responses = []
     animals = client.get("/api/animals").json()
     for item in animals:
         check_animal(item)
@@ -141,9 +180,24 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
         for item in client.get(f"/api/fundraisers{status}").json():
             check(item, FUNDRAISER, "fundraiser")
             check(item["animal"], FUNDRAISER_ANIMAL, "fundraiser.animal")
+            for e in item["expenses"]:
+                check_expense(e)
+    months = client.get("/api/reports").json()
+    assert months == ["2026-11"]
+    report = client.get("/api/reports/2026-11").json()
+    check(report, REPORT, "report")
+    for entry in report["rescues"] + report["adoptions"]:
+        check(entry, FUNDRAISER_ANIMAL, "report.animal")
+    for category in report["by_category"]:
+        check(category, {"category", "total_cents"}, "report.by_category")
+    spending = client.get(f"/api/animals/{a['slug']}/expenses").json()
+    check(spending, {"total_cents", "expenses"}, "animal expenses")
+    assert len(report["expenses"]) == len(spending["expenses"]) == 1
+    for e in report["expenses"] + spending["expenses"]:
+        check_expense(e)
     check(client.get("/api/settings/public").json(), SETTINGS, "settings")
 
-    responses = [animals, detail, timeline, client.get("/api/fundraisers").json()]
+    responses = [animals, detail, timeline, client.get("/api/fundraisers").json(), report, spending]
     assert SECRET not in str(responses)
     assert "/api/admin/files" not in str(responses)
     assert "raised_cents" not in str(responses)
@@ -162,7 +216,10 @@ def test_every_public_route_is_covered():
     assert public == [
         "/api/animals",
         "/api/animals/{slug}",
+        "/api/animals/{slug}/expenses",
         "/api/animals/{slug}/timeline",
         "/api/fundraisers",
+        "/api/reports",
+        "/api/reports/{month}",
         "/api/settings/public",
     ]

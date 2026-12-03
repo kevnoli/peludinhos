@@ -2,9 +2,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.photos import ensure_dirs
-from app.routers import animals, auth, fundraisers, preview, settings
+from app.routers import animals, auth, fundraisers, preview, reports, settings
 from app.routers.admin import adoptions as admin_adoptions
 from app.routers.admin import animals as admin_animals
+from app.routers.admin import expenses as admin_expenses
 from app.routers.admin import files as admin_files
 from app.routers.admin import foster_stays as admin_foster_stays
 from app.routers.admin import fundraisers as admin_fundraisers
@@ -39,10 +40,12 @@ for module in (
     auth,
     animals,
     fundraisers,
+    reports,
     settings,
     admin_animals,
     admin_timeline,
     admin_fundraisers,
+    admin_expenses,
     admin_photos,
     admin_files,
     admin_settings,
