@@ -15,13 +15,6 @@ const instagramUrl = computed(() => {
 <template>
   <footer class="footer">
     <div class="container inner">
-      <img
-        src="/brand/logo-horizontal.webp"
-        alt="Peludinhos Causa Animal"
-        width="220"
-        height="76"
-        class="lockup"
-      />
       <nav class="links" aria-label="Redes">
         <a v-if="store.settings?.group_link" :href="store.settings.group_link" target="_blank" rel="noopener">
           <PhWhatsappLogo aria-hidden="true" />Grupo no WhatsApp
@@ -46,12 +39,6 @@ const instagramUrl = computed(() => {
   .footer {
     padding-bottom: 1.5rem;
   }
-}
-.lockup {
-  display: block;
-  margin: 0 auto 0.75rem;
-  width: 220px;
-  height: auto;
 }
 .links {
   display: flex;

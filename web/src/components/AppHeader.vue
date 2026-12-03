@@ -80,11 +80,13 @@ async function logout() {
   font-weight: 600;
   font-size: 1.45rem;
 }
+/* As in the official logo: orange Fredoka, about as wide as "Peludinhos". */
 .sub {
-  font-family: var(--font-script);
-  font-size: 0.85rem;
-  color: var(--peach);
-  margin-top: 2px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.12rem;
+  color: var(--orange);
+  margin-top: 1px;
 }
 .desktop-nav {
   display: none;
