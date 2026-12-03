@@ -20,13 +20,13 @@ from app.db import SessionDep
 from app.models.adoption import Adoption, AdoptionRead, AdoptionReturn, AdoptionStatus, AdoptionUpdate
 from app.models.animal import Animal, AnimalStatus, StatusChange
 from app.models.private_file import PrivateFile, PrivateFileKind
-from app.models.timeline import TimelineEntry, TimelineType
+from app.models.timeline import TimelineType
 from app.queries import adoption_reads
 from app.relations import (
     add_entry,
     apply_status_change,
     check_relations,
-    flow_entry,
+    flow_entries,
     lock_animal,
     start_stay,
     usable_person,
@@ -49,19 +49,6 @@ def check_term(session: Session, term_file_id: uuid.UUID | None) -> None:
     pf = session.get(PrivateFile, term_file_id, with_for_update=True)
     if pf is None or pf.kind != PrivateFileKind.adoption_term:
         raise unprocessable("Termo de adoção não encontrado.")
-
-
-def adopted_entry(session: Session, adoption: Adoption, *, deleted: bool) -> list[TimelineEntry]:
-    """The "Adotado(a)!" entry Registrar adoção wrote for this adoption."""
-    return flow_entry(
-        session,
-        adoption,
-        type_=TimelineType.adoption,
-        occurred_at=adoption.adopted_at,
-        texts=None,
-        written_at=adoption.created_at,
-        deleted=deleted,
-    )
 
 
 @router.get("/{adoption_id}", response_model=AdoptionRead)
@@ -100,7 +87,7 @@ def return_adoption(adoption_id: uuid.UUID, body: AdoptionReturn, session: Sessi
     adoption.return_reason = body.return_reason or None
     session.add(adoption)
     session.flush()  # the adoption is no longer active before the stay opens
-    start_stay(session, animal, person, returned_at)
+    stay = start_stay(session, animal, person, returned_at)
     add_entry(
         session,
         animal,
@@ -108,6 +95,7 @@ def return_adoption(adoption_id: uuid.UUID, body: AdoptionReturn, session: Sessi
         type_=TimelineType.foster_change,
         text="Voltou para um LT",
         new_status=AnimalStatus.in_foster,
+        source=stay,
     )
     check_relations(session, animal)
     session.commit()
@@ -122,7 +110,7 @@ def delete_adoption(adoption_id: uuid.UUID, session: SessionDep, body: StatusCha
     adoption = get_or_404(session, Adoption, adoption_id, msg="Adoção não encontrada.")
     animal = lock_animal(session, adoption.animal_id)
     # A mistaken adoption takes its public "Adotado(a)!" entry with it.
-    soft_delete(session, adoption, adopted_entry(session, adoption, deleted=False))
+    soft_delete(session, adoption, flow_entries(session, adoption, deleted=False))
     apply_status_change(session, animal, body.status)
     session.commit()
 
@@ -133,7 +121,7 @@ def restore_adoption(adoption_id: uuid.UUID, session: SessionDep, body: StatusCh
     if not alive(session, Animal, adoption.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
     animal = lock_animal(session, adoption.animal_id)
-    restore(session, adoption, adopted_entry(session, adoption, deleted=True))
+    restore(session, adoption, flow_entries(session, adoption, deleted=True))
     apply_status_change(session, animal, body.status)
     session.commit()
     session.refresh(adoption)

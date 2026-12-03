@@ -36,6 +36,13 @@ class TimelineEntry(TimelineBase, TimestampMixin, SoftDeleteMixin, table=True):
     occurred_at: datetime = ts_field(nullable=False)
     photo_id: uuid.UUID | None = Field(default=None, foreign_key="photos.id", ondelete="SET NULL")
     new_status: AnimalStatus | None = Field(default=None, sa_type=String(20))
+    # Written by a flow: the adoption or stay it belongs to (internal, never read out).
+    adoption_id: uuid.UUID | None = Field(
+        default=None, foreign_key="adoptions.id", ondelete="SET NULL", index=True
+    )
+    foster_stay_id: uuid.UUID | None = Field(
+        default=None, foreign_key="foster_stays.id", ondelete="SET NULL", index=True
+    )
 
 
 class TimelineCreate(TimelineBase):

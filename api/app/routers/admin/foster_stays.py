@@ -10,43 +10,15 @@ from app.crud import RESTORE_PARENT_FIRST, alive, conflict, get_or_404, restore,
 from app.db import SessionDep
 from app.models.animal import FLOW_STATUSES, Animal, StatusChange
 from app.models.foster_stay import FosterEnd, FosterStay, FosterStayRead
-from app.models.timeline import TimelineEntry, TimelineType
+from app.models.timeline import TimelineType
 from app.queries import stay_reads
-from app.relations import add_entry, apply_status_change, check_relations, flow_entry, lock_animal
+from app.relations import add_entry, apply_status_change, check_relations, flow_entries, lock_animal
 from app.routers.admin import admin_router
 from app.timeutil import day_at_noon
 
 router = admin_router("/foster-stays")
 
 NO_BODY = Body(default_factory=StatusChange)
-ENDED_TEXT = "Saiu do LT"
-OPENED_TEXTS = ("Foi para um LT", "Mudou de LT", "Voltou para um LT")
-
-
-def stay_entries(session: Session, stay: FosterStay, *, deleted: bool) -> list[TimelineEntry]:
-    """The entries this stay wrote: "Foi para um LT" (or "Mudou de LT",
-    "Voltou para um LT") when it opened, and "Saiu do LT" if it was ended
-    (its last update; a stay closed by "Mudou de LT" wrote no exit)."""
-    entries = flow_entry(
-        session,
-        stay,
-        type_=TimelineType.foster_change,
-        occurred_at=stay.started_at,
-        texts=OPENED_TEXTS,
-        written_at=stay.created_at,
-        deleted=deleted,
-    )
-    if stay.ended_at is not None:
-        entries += flow_entry(
-            session,
-            stay,
-            type_=TimelineType.foster_change,
-            occurred_at=stay.ended_at,
-            texts=(ENDED_TEXT,),
-            written_at=stay.updated_at,
-            deleted=deleted,
-        )
-    return entries
 
 
 def stay_read(session: Session, stay: FosterStay) -> FosterStayRead:
@@ -78,8 +50,9 @@ def end_stay(stay_id: uuid.UUID, body: FosterEnd, session: SessionDep):
         animal,
         occurred_at=ended_at,
         type_=TimelineType.foster_change,
-        text=ENDED_TEXT,
+        text="Saiu do LT",
         new_status=body.next_status,
+        source=stay,
     )
     check_relations(session, animal)
     session.commit()
@@ -92,7 +65,7 @@ def delete_stay(stay_id: uuid.UUID, session: SessionDep, body: StatusChange = NO
     stay = get_or_404(session, FosterStay, stay_id, msg="LT não encontrado.")
     animal = lock_animal(session, stay.animal_id)
     # A mistaken stay takes its public entries with it.
-    soft_delete(session, stay, stay_entries(session, stay, deleted=False))
+    soft_delete(session, stay, flow_entries(session, stay, deleted=False))
     apply_status_change(session, animal, body.status)
     session.commit()
 
@@ -103,7 +76,7 @@ def restore_stay(stay_id: uuid.UUID, session: SessionDep, body: StatusChange = N
     if not alive(session, Animal, stay.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
     animal = lock_animal(session, stay.animal_id)
-    restore(session, stay, stay_entries(session, stay, deleted=True))
+    restore(session, stay, flow_entries(session, stay, deleted=True))
     apply_status_change(session, animal, body.status)
     session.commit()
     session.refresh(stay)

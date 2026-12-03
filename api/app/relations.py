@@ -8,7 +8,7 @@ active adoption and an open stay can't coexist.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
@@ -39,36 +39,14 @@ def open_stay(session: Session, animal_id: uuid.UUID) -> FosterStay | None:
     ).first()
 
 
-# An entry a flow wrote is created in the same request as the flow's record.
-SAME_REQUEST = timedelta(seconds=5)
-
-
-def flow_entry(
-    session: Session,
-    record: Adoption | FosterStay,
-    *,
-    type_: TimelineType,
-    occurred_at: datetime,
-    texts: tuple[str, ...] | None,
-    written_at: datetime,
-    deleted: bool,
-) -> list[TimelineEntry]:
-    """The public entry a flow wrote for `record` (Registrar adoção's
-    "Adotado(a)!", an LT's "Foi para um LT" or "Saiu do LT"): same animal,
-    type, text and day, written in the same request (`written_at`: when the
-    record was created or ended). Deleted: the one deleted together with it."""
-    q = select(TimelineEntry).where(
-        TimelineEntry.animal_id == record.animal_id,
-        TimelineEntry.type == type_,
-        TimelineEntry.occurred_at == occurred_at,
-    )
-    if texts is not None:
-        q = q.where(col(TimelineEntry.text).in_(texts))
+def flow_entries(session: Session, record: Adoption | FosterStay, *, deleted: bool) -> list[TimelineEntry]:
+    """The public entries a flow wrote for this adoption or stay ("Adotado(a)!",
+    "Foi para um LT", "Saiu do LT"…). Deleted: those deleted together with it."""
+    link = TimelineEntry.adoption_id if isinstance(record, Adoption) else TimelineEntry.foster_stay_id
+    q = select(TimelineEntry).where(link == record.id)
     if deleted:
         q = q.where(TimelineEntry.deleted_at == record.deleted_at).execution_options(**INCLUDE_DELETED)
-        return list(session.exec(q))
-    near = [e for e in session.exec(q) if abs(e.created_at - written_at) <= SAME_REQUEST]
-    return sorted(near, key=lambda e: abs(e.created_at - written_at))[:1]
+    return list(session.exec(q))
 
 
 def usable_person(session: Session, person_id: uuid.UUID) -> Person:
@@ -97,8 +75,10 @@ def add_entry(
     type_: TimelineType,
     text: str = "",
     new_status: AnimalStatus | None = None,
+    source: Adoption | FosterStay | None = None,
 ) -> TimelineEntry:
-    """A public entry written by a flow. Never carries a person's data."""
+    """A public entry written by a flow (`source`: the adoption or stay it
+    belongs to, deleted with it). Never carries a person's data."""
     if new_status == animal.status:
         new_status = None
     entry = TimelineEntry(
@@ -108,6 +88,8 @@ def add_entry(
         text=text,
         new_status=new_status,
         is_public=True,
+        adoption_id=source.id if isinstance(source, Adoption) else None,
+        foster_stay_id=source.id if isinstance(source, FosterStay) else None,
     )
     if new_status is not None:
         animal.status = new_status

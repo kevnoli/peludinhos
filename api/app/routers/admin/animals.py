@@ -207,6 +207,7 @@ def register_adoption(animal_id: uuid.UUID, body: AdoptionCreate, session: Sessi
         type_=TimelineType.adoption,
         text=adopted_text(animal),
         new_status=AnimalStatus.adopted,
+        source=adoption,
     )
     check_relations(session, animal)
     session.commit()
@@ -238,6 +239,7 @@ def open_foster_stay(animal_id: uuid.UUID, body: FosterStart, session: SessionDe
         type_=TimelineType.foster_change,
         text="Mudou de LT" if current is not None else "Foi para um LT",
         new_status=AnimalStatus.in_foster,
+        source=stay,
     )
     check_relations(session, animal)
     session.commit()

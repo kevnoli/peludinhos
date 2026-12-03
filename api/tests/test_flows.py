@@ -325,3 +325,24 @@ def test_deleting_one_of_two_same_day_ended_stays_takes_its_own_exit(admin_clien
     entries = client.get(f"/api/animals/{animal['slug']}/timeline").json()
     exits = [e for e in entries if e["text"] == "Saiu do LT"]
     assert len(exits) == 1 and exits[0]["new_status"] == "available"
+
+
+def test_stay_entries_follow_the_stay_through_restore_and_edits(admin_client, client):
+    animal = new_animal(admin_client)
+    stay = foster(admin_client, animal["id"], new_person(admin_client)["id"]).json()
+    end = {"ended_at": "2026-11-28", "next_status": "available"}
+    assert admin_client.post(f"/api/admin/foster-stays/{stay['id']}/end", json=end).status_code == 200
+    opening = next(
+        e
+        for e in client.get(f"/api/animals/{animal['slug']}/timeline").json()
+        if e["text"] == "Foi para um LT"
+    )
+    r = admin_client.patch(f"/api/admin/timeline/{opening['id']}", json={"text": "Foi para o LT da Ana"})
+    assert r.status_code == 200
+    url = f"/api/admin/foster-stays/{stay['id']}"
+    for _ in range(2):  # delete, restore, delete again
+        assert admin_client.request("DELETE", url).status_code == 204
+        assert public_texts(client, animal) == []
+        if _ == 0:
+            assert admin_client.post(f"{url}/restore").status_code == 200
+            assert sorted(public_texts(client, animal)) == ["Foi para o LT da Ana", "Saiu do LT"]
