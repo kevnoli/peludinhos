@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PhPlus } from '@phosphor-icons/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import BackLink from '@/components/BackLink.vue'
 import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
@@ -14,6 +14,21 @@ const error = ref('')
 const adding = ref(false)
 const updating = ref<Fundraiser | null>(null)
 const { toast, flash } = useToast()
+
+// One card per animal (alphabetical), requests without an animal last; open ones first.
+const groups = computed(() => {
+  const byKey = new Map<string, { animal: Fundraiser['animal']; items: Fundraiser[] }>()
+  for (const f of fundraisers.value ?? []) {
+    const key = f.animal?.id ?? ''
+    if (!byKey.has(key)) byKey.set(key, { animal: f.animal, items: [] })
+    byKey.get(key)!.items.push(f)
+  }
+  const list = [...byKey.values()]
+  for (const g of list) g.items.sort((a, b) => Number(a.status === 'closed') - Number(b.status === 'closed'))
+  return list.sort((a, b) =>
+    !a.animal ? 1 : !b.animal ? -1 : a.animal.name.localeCompare(b.animal.name, 'pt-BR'),
+  )
+})
 
 async function load() {
   try {
@@ -57,27 +72,34 @@ function onRaisedSaved(fundraiser: Fundraiser) {
   </div>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-  <ul v-if="fundraisers?.length" class="card list">
-    <li v-for="f in fundraisers" :key="f.id">
-      <div>
-        <strong>{{ f.title }}</strong>
-        <div class="muted small">
-          <template v-if="f.animal">{{ f.animal.name }} · </template>
-          <template v-if="f.status === 'closed'">Concluída</template>
-          <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
+  <section v-for="g in groups" :key="g.animal?.id ?? 'none'">
+    <h2 class="group">
+      <RouterLink v-if="g.animal" :to="{ name: 'animal', params: { slug: g.animal.slug } }">{{
+        g.animal.name
+      }}</RouterLink>
+      <template v-else>Sem animal</template>
+    </h2>
+    <ul class="card list">
+      <li v-for="f in g.items" :key="f.id">
+        <div>
+          <strong>{{ f.title }}</strong>
+          <div class="muted small">
+            <template v-if="f.status === 'closed'">Concluída</template>
+            <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
+          </div>
         </div>
-      </div>
-      <div class="actions">
-        <button v-if="f.goal_cents !== null" class="btn small ghost" @click="updating = f">
-          Atualizar valor
-        </button>
-        <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggle(f)">
-          {{ f.status === 'open' ? 'Concluir' : 'Reabrir' }}
-        </button>
-      </div>
-    </li>
-  </ul>
-  <p v-else-if="fundraisers" class="muted">Nenhum pedido ainda.</p>
+        <div class="actions">
+          <button v-if="f.goal_cents !== null" class="btn small ghost" @click="updating = f">
+            Atualizar valor
+          </button>
+          <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggle(f)">
+            {{ f.status === 'open' ? 'Concluir' : 'Reabrir' }}
+          </button>
+        </div>
+      </li>
+    </ul>
+  </section>
+  <p v-if="fundraisers && !fundraisers.length" class="muted">Nenhum pedido ainda.</p>
 
   <AddFundraiser v-if="adding" @close="adding = false" @saved="onCreated" />
   <RaisedAmountSheet v-if="updating" :fundraiser="updating" @close="updating = null" @saved="onRaisedSaved" />
@@ -90,6 +112,13 @@ function onRaisedSaved(fundraiser: Fundraiser) {
 }
 .small {
   font-size: 0.85rem;
+}
+.group {
+  margin: 1.2rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+.group a {
+  color: inherit;
 }
 .list {
   list-style: none;
