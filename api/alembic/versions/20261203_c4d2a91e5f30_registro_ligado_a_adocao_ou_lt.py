@@ -38,21 +38,39 @@ def upgrade() -> None:
     op.create_index("ix_timeline_adoption_id", "timeline", ["adoption_id"])
     op.create_index("ix_timeline_foster_stay_id", "timeline", ["foster_stay_id"])
     # Existing rows, best effort: the entry the flow wrote in the same request.
+    # Only unambiguous pairs (one entry for one record): a wrong link would make
+    # a delete hide another record's entry; an unlinked one can go by hand.
     near = "abs(extract(epoch from t.created_at - {})) < 5"
+    link(
+        "adoption_id",
+        f"""SELECT t.id AS tid, a.id AS rid FROM timeline t JOIN adoptions a
+            ON t.animal_id = a.animal_id AND t.type = 'adoption' AND t.occurred_at = a.adopted_at
+           AND {near.format("a.created_at")}""",
+    )
+    link(
+        "foster_stay_id",
+        f"""SELECT t.id AS tid, s.id AS rid FROM timeline t JOIN foster_stays s
+            ON t.animal_id = s.animal_id AND t.type = 'foster_change' AND t.occurred_at = s.started_at
+           AND t.text IN ('Foi para um LT', 'Mudou de LT', 'Voltou para um LT')
+           AND {near.format("s.created_at")}""",
+    )
+    link(
+        "foster_stay_id",
+        f"""SELECT t.id AS tid, s.id AS rid FROM timeline t JOIN foster_stays s
+            ON t.animal_id = s.animal_id AND t.type = 'foster_change' AND t.occurred_at = s.ended_at
+           AND t.text = 'Saiu do LT' AND {near.format("s.updated_at")}""",
+    )
+
+
+def link(column: str, candidates: str) -> None:
     op.execute(f"""
-        UPDATE timeline t SET adoption_id = a.id FROM adoptions a
-        WHERE t.animal_id = a.animal_id AND t.type = 'adoption' AND t.occurred_at = a.adopted_at
-          AND {near.format("a.created_at")}""")
-    op.execute(f"""
-        UPDATE timeline t SET foster_stay_id = s.id FROM foster_stays s
-        WHERE t.animal_id = s.animal_id AND t.type = 'foster_change' AND t.occurred_at = s.started_at
-          AND t.text IN ('Foi para um LT', 'Mudou de LT', 'Voltou para um LT')
-          AND {near.format("s.created_at")}""")
-    op.execute(f"""
-        UPDATE timeline t SET foster_stay_id = s.id FROM foster_stays s
-        WHERE t.animal_id = s.animal_id AND t.type = 'foster_change' AND t.occurred_at = s.ended_at
-          AND t.text = 'Saiu do LT' AND t.foster_stay_id IS NULL
-          AND {near.format("s.updated_at")}""")
+        WITH m AS ({candidates}),
+        u AS (
+            SELECT tid, rid FROM m
+            WHERE tid IN (SELECT tid FROM m GROUP BY tid HAVING count(*) = 1)
+              AND rid IN (SELECT rid FROM m GROUP BY rid HAVING count(*) = 1)
+        )
+        UPDATE timeline SET {column} = u.rid FROM u WHERE timeline.id = u.tid AND timeline.{column} IS NULL""")
 
 
 def downgrade() -> None:
