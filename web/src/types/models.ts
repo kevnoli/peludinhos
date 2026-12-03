@@ -95,6 +95,134 @@ export interface Animal {
   updated_at: Timestamp
   /** Admin only. */
   private_notes?: string
+  /** Admin only: the "Adotante" card. */
+  active_adoption?: RelationBrief | null
+  /** Admin only: the "LT atual" card. */
+  current_stay?: RelationBrief | null
+}
+
+// --- People, adoptions and foster stays (admin only, spec §5) ---
+
+export interface PersonRef {
+  id: ID
+  full_name: string
+  anonymized: boolean
+}
+
+/** An adoption or foster stay, as the animal page shows it. */
+export interface RelationBrief {
+  /** The adoption or foster stay id. */
+  id: ID
+  person: PersonRef
+  since: Timestamp
+}
+
+export interface AnimalRef {
+  id: ID
+  slug: string
+  name: string
+  status: AnimalStatus
+}
+
+export interface PersonBadge {
+  kind: 'foster_current' | 'foster_past' | 'adopted'
+  animal_id: ID
+  animal_name: string
+  animal_slug: string
+}
+
+export interface PersonListItem {
+  id: ID
+  full_name: string
+  /** Digits with the country code (`5577…`), as wa.me needs. */
+  whatsapp: string
+  neighborhood: string
+  /** `•••.456.789-••` */
+  cpf_masked: string | null
+  anonymized_at: Timestamp | null
+  badges: PersonBadge[]
+}
+
+/** Fields an adopter must have on file (spec §5). */
+export type AdopterField =
+  | 'full_name'
+  | 'whatsapp'
+  | 'cpf'
+  | 'street'
+  | 'number'
+  | 'neighborhood'
+  | 'city'
+  | 'cep'
+
+export interface PersonFields {
+  full_name: string
+  whatsapp: string
+  street: string
+  number: string
+  complement: string
+  neighborhood: string
+  city: string
+  cep: string
+  notes: string
+}
+
+export interface PersonInput extends Partial<PersonFields> {
+  /** Sent in full; masks are accepted. `""` clears it. */
+  cpf?: string
+}
+
+export interface Adoption {
+  id: ID
+  animal: AnimalRef
+  person: PersonRef
+  adopted_at: Timestamp
+  status: 'active' | 'returned'
+  returned_at: Timestamp | null
+  return_reason: string | null
+  term_signed: boolean
+  term_file_id: ID | null
+  notes: string
+  created_at: Timestamp
+}
+
+export interface FosterStay {
+  id: ID
+  animal: AnimalRef
+  person: PersonRef
+  started_at: Timestamp
+  ended_at: Timestamp | null
+  created_at: Timestamp
+}
+
+export interface Person extends PersonFields {
+  id: ID
+  cpf_masked: string | null
+  missing_for_adoption: AdopterField[]
+  consent_at: Timestamp | null
+  anonymized_at: Timestamp | null
+  created_at: Timestamp
+  updated_at: Timestamp
+  adoptions: Adoption[]
+  /** Current first. */
+  foster_stays: FosterStay[]
+}
+
+export interface NewAdoption {
+  person_id: ID
+  adopted_at: ISODate
+  /** The adopter agreed to have their data kept for follow-up (spec §7). */
+  consent: boolean
+  term_signed: boolean
+  term_file_id: ID | null
+  notes: string
+}
+
+export interface PrivateFile {
+  id: ID
+  kind: 'adoption_term'
+  content_type: string
+  size: number
+  url: string
 }
 
 export interface AnimalInput {

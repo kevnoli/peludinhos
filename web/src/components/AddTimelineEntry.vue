@@ -9,21 +9,33 @@ import { api } from '@/services/api'
 import type { Animal, AnimalStatus, TimelineEntry, TimelineEventType } from '@/types/models'
 
 const props = defineProps<{ animal: Animal }>()
-const emit = defineEmits<{ saved: [entry: TimelineEntry]; close: [] }>()
+const emit = defineEmits<{ saved: [entry: TimelineEntry]; close: []; flow: [flow: 'adoption' | 'foster'] }>()
 
-// "Adoção" and "Mudança de LT" open their own flows (phase 2), so they aren't offered here yet.
 // "Reencontrado" only makes sense for a missing animal, "Desaparecimento" for one that isn't.
+// "Adoção" and "Mudança de LT" open their own flows instead (spec §5); an adopted
+// or deceased animal can't start either.
 const isMissing = props.animal.status === 'missing'
+const canStartFlow = !['adopted', 'deceased'].includes(props.animal.status)
 const types: TimelineEventType[] = [
   ...(isMissing ? (['found'] as const) : []),
   'vet',
   'medication',
   'update',
+  ...(canStartFlow ? (['adoption', 'foster_change'] as const) : []),
   ...(isMissing ? [] : (['missing'] as const)),
   'rescue',
   'death',
 ]
-// An adopted animal only leaves Adotado through devolução (phase 2) or Óbito.
+const flows: Partial<Record<TimelineEventType, 'adoption' | 'foster'>> = {
+  adoption: 'adoption',
+  foster_change: 'foster',
+}
+function pick(t: TimelineEventType) {
+  const flow = flows[t]
+  if (flow) emit('flow', flow)
+  else type.value = t
+}
+// An adopted animal only leaves Adotado through devolução or Óbito.
 const statuses: AnimalStatus[] =
   props.animal.status === 'adopted' ? ['deceased'] : statusOrder.filter((s) => !flowStatuses.includes(s))
 
@@ -117,7 +129,7 @@ async function save() {
         :aria-checked="type === t"
         class="choice"
         :class="{ on: type === t }"
-        @click="type = t"
+        @click="pick(t)"
       >
         <component :is="eventIcon[t]" aria-hidden="true" />{{ eventLabel[t] }}
       </button>

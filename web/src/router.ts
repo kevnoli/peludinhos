@@ -61,6 +61,19 @@ export const router = createRouter({
       meta: { title: 'Editar animal', admin: true, hideFooter: true },
     },
     {
+      path: '/admin/pessoas',
+      name: 'people',
+      component: () => import('@/views/PeopleView.vue'),
+      meta: { title: 'Pessoas', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/pessoas/:id',
+      name: 'person',
+      component: () => import('@/views/PersonView.vue'),
+      props: true,
+      meta: { title: 'Pessoa', admin: true, hideFooter: true },
+    },
+    {
       path: '/admin/conta',
       name: 'account',
       component: () => import('@/views/AccountView.vue'),

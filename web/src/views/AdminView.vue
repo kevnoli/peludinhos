@@ -7,12 +7,14 @@ import {
   PhPawPrint,
   PhPlus,
   PhTrash,
+  PhUsers,
 } from '@phosphor-icons/vue'
 import { computed, reactive, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import { progress } from '@/lib/animal'
 import { dateShort } from '@/lib/format'
 import { useUnsaved } from '@/lib/unsaved'
+import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -23,7 +25,7 @@ const settingsStore = useSettingsStore()
 
 const fundraisers = ref<Fundraiser[]>([])
 const trash = ref<TrashItem[]>([])
-const toast = ref('')
+const { toast, flash } = useToast()
 const error = ref('')
 const addingRequest = ref(false)
 
@@ -38,11 +40,6 @@ async function load() {
 }
 load()
 settingsStore.ensure()
-
-function flash(msg: string) {
-  toast.value = msg
-  setTimeout(() => (toast.value = ''), 2500)
-}
 
 async function attempt(action: () => Promise<unknown>, msg: string) {
   error.value = ''
@@ -118,6 +115,13 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
       >
     </div>
     <p class="muted small">Para editar um animal ou registrar algo, abra a página dele.</p>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2><PhUsers aria-hidden="true" /> Pessoas</h2>
+      <RouterLink :to="{ name: 'people' }" class="btn small ghost">Adotantes e LTs</RouterLink>
+    </div>
   </section>
 
   <section>

@@ -4,7 +4,9 @@
  * mock until phase 3.
  */
 import type {
+  Adoption,
   Animal,
+  AnimalStatus,
   AnimalInput,
   Expense,
   Fundraiser,
@@ -13,7 +15,13 @@ import type {
   MonthlyReport,
   NewAnimal,
   NewFundraiser,
+  NewAdoption,
   NewTimelineEntry,
+  Person,
+  PersonInput,
+  PersonListItem,
+  FosterStay,
+  PrivateFile,
   PhotoAdmin,
   PhotoOwnerKind,
   Settings,
@@ -118,6 +126,42 @@ export const api = {
   // --- settings ---
   getSettings: () => http<Settings>('GET', '/api/settings/public'),
   updateSettings: (body: Settings) => http<Settings>('PUT', '/api/admin/settings', body),
+
+  // --- people (spec §5) ---
+  listPeople: () => http<PersonListItem[]>('GET', '/api/admin/people'),
+  getPerson: (id: ID) => http<Person>('GET', `/api/admin/people/${id}`),
+  createPerson: (body: PersonInput & { full_name: string }) =>
+    http<Person>('POST', '/api/admin/people', body),
+  updatePerson: (id: ID, patch: PersonInput) => http<Person>('PATCH', `/api/admin/people/${id}`, patch),
+  /** CPF in the body, never in a URL (spec §5). */
+  findPersonByCpf: (cpf: string) =>
+    orNull(http<PersonListItem>('POST', '/api/admin/people/find-by-cpf', { cpf })),
+  /** The full CPF; each reveal is logged. */
+  revealCpf: async (id: ID) => (await http<{ cpf: string }>('GET', `/api/admin/people/${id}/cpf`)).cpf,
+  deletePerson: (id: ID) => http<void>('DELETE', `/api/admin/people/${id}`),
+  anonymizePerson: (id: ID) => http<Person>('POST', `/api/admin/people/${id}/anonymize`),
+
+  // --- adoptions and foster stays ---
+  registerAdoption: (animalId: ID, body: NewAdoption) =>
+    http<Adoption>('POST', `/api/admin/animals/${animalId}/adoptions`, body),
+  returnAdoption: (id: ID, body: { returned_at: string; return_reason: string; foster_person_id: ID }) =>
+    http<Adoption>('POST', `/api/admin/adoptions/${id}/return`, body),
+  /** `status` only when the API asks for it (409 ending in "Informe o novo status."). */
+  deleteAdoption: (id: ID, status?: AnimalStatus) =>
+    http<void>('DELETE', `/api/admin/adoptions/${id}`, status ? { status } : undefined),
+  openFosterStay: (animalId: ID, body: { person_id: ID; started_at: string }) =>
+    http<FosterStay>('POST', `/api/admin/animals/${animalId}/foster`, body),
+  endFosterStay: (id: ID, body: { ended_at: string; next_status: AnimalStatus }) =>
+    http<FosterStay>('POST', `/api/admin/foster-stays/${id}/end`, body),
+  deleteFosterStay: (id: ID, status?: AnimalStatus) =>
+    http<void>('DELETE', `/api/admin/foster-stays/${id}`, status ? { status } : undefined),
+  uploadTerm(file: File) {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('kind', 'adoption_term')
+    return http<PrivateFile>('POST', '/api/admin/files', form)
+  },
+  termUrl: (fileId: ID) => `/api/admin/files/${fileId}`,
 
   // --- Lixeira ---
   listTrash: () => http<TrashItem[]>('GET', '/api/admin/trash'),

@@ -6,6 +6,7 @@ const SAFE = new Set(['GET', 'HEAD'])
 function errorMessage(body: unknown, status: number): string {
   const detail = (body as { detail?: unknown } | null)?.detail
   if (typeof detail === 'string') return detail
+  if (detail && typeof detail === 'object' && 'message' in detail) return String(detail.message)
   if (Array.isArray(detail)) {
     const msgs = detail
       .map((d) => String((d as { msg?: string }).msg ?? '').replace(/^Value error, /, ''))
@@ -41,6 +42,14 @@ export async function http<T>(method: string, path: string, body?: unknown): Pro
   }
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(errorMessage(data, res.status), res.status)
+  if (!res.ok) {
+    const detail = (data as { detail?: unknown } | null)?.detail
+    const structured = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : null
+    throw new ApiError(
+      errorMessage(data, res.status),
+      res.status,
+      structured as Record<string, unknown> | null,
+    )
+  }
   return data as T
 }

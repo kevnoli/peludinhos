@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   PhArrowLeft,
+  PhHeart,
+  PhHouse,
   PhImage,
   PhLock,
   PhMagnifyingGlass,
@@ -12,14 +14,19 @@ import {
 import { computed, ref, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
+import AdoptionSheet from '@/components/AdoptionSheet.vue'
 import AnimalTimeline from '@/components/AnimalTimeline.vue'
+import FosterSheet from '@/components/FosterSheet.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
 import PhotoCarousel from '@/components/PhotoCarousel.vue'
 import PixCard from '@/components/PixCard.vue'
+import ReturnSheet from '@/components/ReturnSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import StatusSheet from '@/components/StatusSheet.vue'
 import { article, traitList } from '@/lib/animal'
 import { availableTemplates } from '@/lib/cards'
 import { dateLong, money } from '@/lib/format'
+import { needsStatus } from '@/lib/people'
 import {
   categoryLabel,
   fivFelvLabel,
@@ -30,10 +37,11 @@ import {
   speciesLabel,
   statusLabel,
 } from '@/lib/labels'
+import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
-import type { Animal, Expense, Fundraiser, Photo, TimelineEntry } from '@/types/models'
+import type { Animal, AnimalStatus, Expense, Fundraiser, Photo, TimelineEntry } from '@/types/models'
 
 const props = defineProps<{ slug: string }>()
 const auth = useAuthStore()
@@ -48,7 +56,7 @@ const loading = ref(true)
 const error = ref('')
 const adding = ref(false)
 const addingRequest = ref(false)
-const toast = ref('')
+const { toast, flash } = useToast()
 
 async function load() {
   loading.value = true
@@ -74,11 +82,6 @@ async function load() {
   }
 }
 watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
-
-function flash(msg: string) {
-  toast.value = msg
-  setTimeout(() => (toast.value = ''), 2500)
-}
 
 const traits = computed(() => (animal.value ? traitList(animal.value) : []))
 // No photo yet: the per-species drawing, so the page never has an empty frame.
@@ -126,6 +129,83 @@ async function onSaved() {
 async function onTimelineChanged(msg: string) {
   await load()
   flash(msg)
+}
+
+// --- adoption and foster stays (spec §5) ---
+const adopting = ref(false)
+const fostering = ref(false)
+const returning = ref(false)
+function openFlow(flow: 'adoption' | 'foster') {
+  adding.value = false
+  if (flow === 'adoption') adopting.value = true
+  else fostering.value = true
+}
+async function onFlowSaved(msg: string) {
+  adopting.value = fostering.value = returning.value = false
+  await load()
+  flash(msg)
+}
+
+/** The "E agora…?" sheet: ending a stay, or a delete that needs the new status. */
+const statusAsk = ref<{
+  title: string
+  withDate: boolean
+  submitLabel: string
+  run: (status: AnimalStatus, date: string) => Promise<unknown>
+  done: string
+} | null>(null)
+const statusSheet = ref<InstanceType<typeof StatusSheet> | null>(null)
+async function onStatusChosen(status: AnimalStatus, date: string) {
+  const ask = statusAsk.value
+  if (!ask) return
+  try {
+    await ask.run(status, date)
+    statusAsk.value = null
+    await load()
+    flash(ask.done)
+  } catch (e) {
+    statusSheet.value?.fail((e as Error).message)
+  }
+}
+
+function endStay() {
+  const stay = animal.value?.current_stay
+  if (!stay) return
+  statusAsk.value = {
+    title: `Encerrar LT · ${animal.value!.name}`,
+    withDate: true,
+    submitLabel: 'Encerrar LT',
+    run: (status, date) => api.endFosterStay(stay.id, { ended_at: date, next_status: status }),
+    done: 'LT encerrado.',
+  }
+}
+
+async function removeRelation(kind: 'adoption' | 'stay') {
+  const a = animal.value
+  const rel = kind === 'adoption' ? a?.active_adoption : a?.current_stay
+  if (!a || !rel) return
+  const what = kind === 'adoption' ? 'a adoção' : 'o LT'
+  if (
+    !confirm(
+      `Excluir ${what} de ${a.name} com ${rel.person.full_name}? Use isso só para corrigir um registro feito por engano.`,
+    )
+  )
+    return
+  const del = kind === 'adoption' ? api.deleteAdoption : api.deleteFosterStay
+  try {
+    await del(rel.id)
+    await load()
+    flash('Excluído.')
+  } catch (e) {
+    if (!needsStatus(e)) return flash((e as Error).message)
+    statusAsk.value = {
+      title: kind === 'adoption' ? 'Excluir adoção' : 'Excluir LT',
+      withDate: false,
+      submitLabel: 'Excluir',
+      run: (status) => del(rel.id, status),
+      done: 'Excluído.',
+    }
+  }
 }
 
 async function share() {
@@ -227,6 +307,41 @@ async function share() {
           <p>{{ animal.private_notes }}</p>
         </div>
 
+        <div v-if="auth.isAdmin && (animal.active_adoption || animal.current_stay)" class="relations">
+          <div v-if="animal.active_adoption" class="relation">
+            <span class="private-tag"><PhHeart aria-hidden="true" />Adotante</span>
+            <p>
+              <RouterLink
+                v-if="!animal.active_adoption.person.anonymized"
+                :to="{ name: 'person', params: { id: animal.active_adoption.person.id } }"
+                >{{ animal.active_adoption.person.full_name }}</RouterLink
+              >
+              <template v-else>{{ animal.active_adoption.person.full_name }}</template>
+              <span class="muted"> · desde {{ dateLong(animal.active_adoption.since) }}</span>
+            </p>
+            <div v-if="animal.status === 'adopted'" class="relation-actions">
+              <button class="btn small ghost" @click="returning = true">Registrar devolução</button>
+              <button class="btn small ghost" @click="removeRelation('adoption')">Excluir</button>
+            </div>
+          </div>
+          <div v-if="animal.current_stay" class="relation">
+            <span class="private-tag"><PhHouse aria-hidden="true" />LT atual</span>
+            <p>
+              <RouterLink
+                v-if="!animal.current_stay.person.anonymized"
+                :to="{ name: 'person', params: { id: animal.current_stay.person.id } }"
+                >{{ animal.current_stay.person.full_name }}</RouterLink
+              >
+              <template v-else>{{ animal.current_stay.person.full_name }}</template>
+              <span class="muted"> · desde {{ dateLong(animal.current_stay.since) }}</span>
+            </p>
+            <div class="relation-actions">
+              <button class="btn small ghost" @click="endStay">Encerrar LT</button>
+              <button class="btn small ghost" @click="removeRelation('stay')">Excluir</button>
+            </div>
+          </div>
+        </div>
+
         <div class="actions">
           <RouterLink
             v-if="hasCardTemplate"
@@ -275,7 +390,42 @@ async function share() {
     <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
       +
     </button>
-    <AddTimelineEntry v-if="adding" :animal="animal" @close="adding = false" @saved="onSaved" />
+    <AddTimelineEntry
+      v-if="adding"
+      :animal="animal"
+      @close="adding = false"
+      @saved="onSaved"
+      @flow="openFlow"
+    />
+    <AdoptionSheet
+      v-if="adopting"
+      :animal="animal"
+      @close="adopting = false"
+      @saved="onFlowSaved('Adoção registrada!')"
+    />
+    <FosterSheet
+      v-if="fostering"
+      :animal="animal"
+      @close="fostering = false"
+      @saved="onFlowSaved('LT registrado!')"
+    />
+    <ReturnSheet
+      v-if="returning && animal.active_adoption"
+      :animal="animal"
+      :adoption="animal.active_adoption"
+      @close="returning = false"
+      @saved="onFlowSaved('Devolução registrada.')"
+    />
+    <StatusSheet
+      v-if="statusAsk"
+      ref="statusSheet"
+      :title="statusAsk.title"
+      :question="`E agora ${animal.name} está…?`"
+      :with-date="statusAsk.withDate"
+      :submit-label="statusAsk.submitLabel"
+      @choose="onStatusChosen"
+      @close="statusAsk = null"
+    />
     <AddFundraiser
       v-if="addingRequest"
       :animal="animal"
@@ -374,6 +524,26 @@ async function share() {
 .notes p {
   margin: 0.3rem 0 0;
   white-space: pre-line;
+}
+.relations {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+.relation {
+  padding: 0.6rem 0.8rem;
+  border: 1px dashed var(--brown);
+  border-radius: 12px;
+  background: #fff;
+}
+.relation p {
+  margin: 0.3rem 0 0.4rem;
+  font-weight: 700;
+}
+.relation-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
 }
 .missing-alert {
   display: flex;

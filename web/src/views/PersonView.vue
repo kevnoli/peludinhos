@@ -1,0 +1,260 @@
+<script setup lang="ts">
+import { PhArrowLeft, PhEye, PhFileText, PhNotePencil, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import PersonSheet from '@/components/PersonSheet.vue'
+import { dateLong, dateShort } from '@/lib/format'
+import { waLink, whatsappDisplay } from '@/lib/people'
+import { useToast } from '@/lib/toast'
+import { api } from '@/services/api'
+import type { Person } from '@/types/models'
+
+/** Person page (spec §5): contact, then adoptions and foster stays. Admin only. */
+const props = defineProps<{ id: string }>()
+const router = useRouter()
+const person = ref<Person | null>(null)
+const loading = ref(true)
+const error = ref('')
+const cpf = ref('')
+const editing = ref(false)
+const { toast, flash } = useToast()
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  cpf.value = ''
+  try {
+    person.value = await api.getPerson(props.id)
+    document.title = `${person.value.full_name} · Peludinhos`
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    loading.value = false
+  }
+}
+watch(() => props.id, load, { immediate: true })
+
+const address = computed(() => {
+  const p = person.value
+  if (!p) return ''
+  const line1 = [p.street, p.number, p.complement].filter(Boolean).join(', ')
+  const cep = p.cep ? `CEP ${p.cep.slice(0, 5)}-${p.cep.slice(5)}` : ''
+  return [line1, p.neighborhood, p.city, cep].filter(Boolean).join(' · ')
+})
+const hasHistory = computed(
+  () => !!person.value && (person.value.adoptions.length > 0 || person.value.foster_stays.length > 0),
+)
+
+async function showCpf() {
+  try {
+    cpf.value = await api.revealCpf(props.id)
+  } catch (e) {
+    flash((e as Error).message)
+  }
+}
+
+async function remove() {
+  const p = person.value
+  if (!p) return
+  if (!hasHistory.value) {
+    if (!confirm(`Excluir ${p.full_name}? Isso não pode ser desfeito.`)) return
+    try {
+      await api.deletePerson(p.id)
+      router.replace({ name: 'people' })
+    } catch (e) {
+      flash((e as Error).message)
+    }
+    return
+  }
+  if (
+    !confirm(
+      `Remover os dados de ${p.full_name}? Nome, WhatsApp, CPF, endereço, observações e termos são apagados de vez. As adoções e LTs continuam no histórico como "Pessoa removida".`,
+    )
+  )
+    return
+  try {
+    person.value = await api.anonymizePerson(p.id)
+    flash('Dados removidos.')
+  } catch (e) {
+    flash((e as Error).message)
+  }
+}
+
+function onSaved(p: Person) {
+  person.value = p
+  editing.value = false
+  cpf.value = ''
+  flash('Salvo!')
+}
+</script>
+
+<template>
+  <RouterLink :to="{ name: 'people' }" class="back"><PhArrowLeft aria-hidden="true" /> Pessoas</RouterLink>
+  <p v-if="loading && !person" class="empty">Carregando…</p>
+  <p v-else-if="error && !person" class="empty">{{ error }}</p>
+  <article v-else-if="person">
+    <div class="title">
+      <h1>{{ person.full_name }}</h1>
+      <button v-if="!person.anonymized_at" class="btn small ghost" @click="editing = true">
+        <PhNotePencil aria-hidden="true" />Editar
+      </button>
+    </div>
+    <p v-if="person.anonymized_at" class="muted">Dados removidos em {{ dateLong(person.anonymized_at) }}.</p>
+
+    <dl v-else class="card facts">
+      <dt>WhatsApp</dt>
+      <dd>
+        <a v-if="person.whatsapp" :href="waLink(person.whatsapp)" target="_blank" rel="noopener" class="wa"
+          ><PhWhatsappLogo aria-hidden="true" />{{ whatsappDisplay(person.whatsapp) }}</a
+        >
+        <span v-else class="muted">—</span>
+      </dd>
+      <dt>CPF</dt>
+      <dd>
+        <template v-if="person.cpf_masked">
+          {{ cpf || person.cpf_masked }}
+          <button v-if="!cpf" class="link" @click="showCpf"><PhEye aria-hidden="true" />Mostrar</button>
+        </template>
+        <span v-else class="muted">—</span>
+      </dd>
+      <dt>Endereço</dt>
+      <dd>{{ address || '—' }}</dd>
+      <template v-if="person.notes">
+        <dt>Observações</dt>
+        <dd class="notes">{{ person.notes }}</dd>
+      </template>
+    </dl>
+    <p v-if="person.consent_at && !person.anonymized_at" class="muted small">
+      Concordou em guardar os dados em {{ dateShort(person.consent_at) }}.
+    </p>
+
+    <template v-if="person.adoptions.length">
+      <h2>Adoções</h2>
+      <ul class="card list">
+        <li v-for="a in person.adoptions" :key="a.id">
+          <RouterLink :to="{ name: 'animal', params: { slug: a.animal.slug } }"
+            ><strong>{{ a.animal.name }}</strong></RouterLink
+          >
+          <span class="muted small">
+            Adotou em {{ dateShort(a.adopted_at) }}
+            <template v-if="a.status === 'returned' && a.returned_at">
+              · devolução em {{ dateShort(a.returned_at) }}</template
+            >
+          </span>
+          <span v-if="a.return_reason" class="small">Motivo: {{ a.return_reason }}</span>
+          <span class="small">
+            <a v-if="a.term_file_id" :href="api.termUrl(a.term_file_id)" class="term"
+              ><PhFileText aria-hidden="true" />Ver termo</a
+            >
+            <template v-else>{{ a.term_signed ? 'Termo assinado' : 'Sem termo assinado' }}</template>
+          </span>
+          <span v-if="a.notes" class="small notes">{{ a.notes }}</span>
+        </li>
+      </ul>
+    </template>
+
+    <template v-if="person.foster_stays.length">
+      <h2>Lar temporário</h2>
+      <ul class="card list">
+        <li v-for="s in person.foster_stays" :key="s.id">
+          <RouterLink :to="{ name: 'animal', params: { slug: s.animal.slug } }"
+            ><strong>{{ s.animal.name }}</strong></RouterLink
+          >
+          <span class="muted small">
+            <template v-if="s.ended_at">{{ dateShort(s.started_at) }} a {{ dateShort(s.ended_at) }}</template>
+            <template v-else>Desde {{ dateShort(s.started_at) }} · agora</template>
+          </span>
+        </li>
+      </ul>
+    </template>
+
+    <div v-if="!person.anonymized_at" class="danger">
+      <button class="btn small ghost" @click="remove">
+        {{ hasHistory ? 'Remover dados' : 'Excluir pessoa' }}
+      </button>
+    </div>
+
+    <PersonSheet v-if="editing" :person="person" @close="editing = false" @saved="onSaved" />
+    <div v-if="toast" class="toast" role="status">{{ toast }}</div>
+  </article>
+</template>
+
+<style scoped>
+.back {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.title h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.45rem 1rem;
+  padding: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+.facts dt {
+  font-weight: 700;
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.notes {
+  white-space: pre-line;
+}
+.wa,
+.term {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.4rem;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--green-dark);
+  cursor: pointer;
+}
+h2 {
+  margin: 1.4rem 0 0.5rem;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0.9rem;
+}
+.list li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.list li:last-child {
+  border: none;
+}
+.small {
+  font-size: 0.85rem;
+}
+.danger {
+  margin-top: 2rem;
+}
+</style>

@@ -16,6 +16,7 @@ import {
   traitLabels,
 } from '@/lib/labels'
 import { useUnsaved } from '@/lib/unsaved'
+import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Animal, AnimalInput, AnimalStatus, FivFelv, PhotoAdmin } from '@/types/models'
 
@@ -47,7 +48,7 @@ const loading = ref(!!props.id)
 const busy = ref(false)
 const error = ref('')
 const uploading = ref('')
-const toast = ref('')
+const { toast, flash } = useToast()
 let saved = JSON.stringify(form)
 
 const startStatuses = statusOrder.filter((s) => !flowStatuses.includes(s))
@@ -110,11 +111,6 @@ watch(
 )
 
 const canSave = computed(() => form.name.trim().length > 0 && !!form.rescued_at && !busy.value)
-
-function flash(msg: string) {
-  toast.value = msg
-  setTimeout(() => (toast.value = ''), 2500)
-}
 
 async function save() {
   busy.value = true
