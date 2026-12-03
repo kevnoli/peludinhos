@@ -73,6 +73,24 @@ export const router = createRouter({
       meta: { title: 'Pessoa', admin: true, hideFooter: true },
     },
     {
+      path: '/admin/pedidos',
+      name: 'admin-fundraisers',
+      component: () => import('@/views/AdminFundraisersView.vue'),
+      meta: { title: 'Pedidos de ajuda', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/configuracoes',
+      name: 'settings',
+      component: () => import('@/views/SettingsView.vue'),
+      meta: { title: 'Configurações', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/lixeira',
+      name: 'trash',
+      component: () => import('@/views/TrashView.vue'),
+      meta: { title: 'Lixeira', admin: true, hideFooter: true },
+    },
+    {
       path: '/admin/conta',
       name: 'account',
       component: () => import('@/views/AccountView.vue'),

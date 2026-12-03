@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watchEffect } from 'vue'
+import BackLink from '@/components/BackLink.vue'
+import { useToast } from '@/lib/toast'
+import { useUnsaved } from '@/lib/unsaved'
+import { useSettingsStore } from '@/stores/settings'
+import type { Settings } from '@/types/models'
+
+const store = useSettingsStore()
+const { toast, flash } = useToast()
+const form = reactive<Settings>({
+  pix_key: '',
+  pix_holder: '',
+  pix_city: '',
+  adoption_contact_name: '',
+  adoption_contact_phone: '',
+  bazar_whatsapp: null,
+  instagram: '',
+  group_link: '',
+})
+const loaded = ref(false)
+const busy = ref(false)
+const error = ref('')
+
+store.ensure()
+watchEffect(() => {
+  if (store.settings && !loaded.value) {
+    Object.assign(form, store.settings)
+    loaded.value = true
+  }
+})
+const dirty = computed(() => loaded.value && JSON.stringify(form) !== JSON.stringify(store.settings))
+useUnsaved(() => dirty.value)
+
+async function save() {
+  busy.value = true
+  error.value = ''
+  try {
+    await store.save({ ...form })
+    flash('Configurações salvas!')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <BackLink :to="{ name: 'admin' }" />
+  <h1>Configurações</h1>
+  <p v-if="loaded && !store.settings?.pix_key" class="muted">
+    Preencha a chave Pix e o contato: sem eles, o Pix não aparece no site.
+  </p>
+
+  <form v-if="loaded" class="card form" @submit.prevent="dirty && !busy && save()">
+    <p class="hint-public">Tudo aqui aparece para todos no site.</p>
+    <label class="field"><span>Chave Pix</span><input v-model="form.pix_key" required /></label>
+    <div class="row">
+      <label class="field"
+        ><span>Favorecido (como no banco)</span><input v-model="form.pix_holder" maxlength="25"
+      /></label>
+      <label class="field"
+        ><span>Cidade</span><input v-model="form.pix_city" maxlength="15" required
+      /></label>
+    </div>
+    <p class="muted small">Nome e cidade entram no QR code do Pix (até 25 e 15 letras, sem acento).</p>
+    <div class="row">
+      <label class="field"><span>Contato adoção</span><input v-model="form.adoption_contact_name" /></label>
+      <label class="field"
+        ><span>Telefone</span><input v-model="form.adoption_contact_phone" inputmode="tel"
+      /></label>
+    </div>
+    <label class="field"><span>Instagram</span><input v-model="form.instagram" /></label>
+    <label class="field"
+      ><span>Link do grupo (WhatsApp)</span
+      ><input v-model="form.group_link" type="url" inputmode="url" placeholder="https://chat.whatsapp.com/…"
+    /></label>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <button class="btn block" :disabled="!dirty || busy">{{ busy ? 'Salvando…' : 'Salvar' }}</button>
+  </form>
+  <div v-if="toast" class="toast" role="status">{{ toast }}</div>
+</template>
+
+<style scoped>
+.small {
+  font-size: 0.85rem;
+}
+.form {
+  padding: 1rem;
+}
+.form .hint-public {
+  margin: 0 0 0.6rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+</style>

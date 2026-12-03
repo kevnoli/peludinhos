@@ -1,42 +1,26 @@
 <script setup lang="ts">
-import {
-  PhArrowCounterClockwise,
-  PhGearSix,
-  PhHandHeart,
-  PhKey,
-  PhPawPrint,
-  PhPlus,
-  PhReceipt,
-  PhTrash,
-  PhUsers,
-} from '@phosphor-icons/vue'
-import { computed, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { PhCaretRight, PhGearSix, PhHeart, PhKey, PhPlus, PhTrash, PhUsers } from '@phosphor-icons/vue'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import NewAnimalSheet from '@/components/NewAnimalSheet.vue'
-import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
-import { progress } from '@/lib/animal'
-import { dateShort } from '@/lib/format'
-import { useUnsaved } from '@/lib/unsaved'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
-import type { Fundraiser, Settings, TrashItem } from '@/types/models'
+import type { Fundraiser } from '@/types/models'
 
 const auth = useAuthStore()
 const settingsStore = useSettingsStore()
 const route = useRoute()
 const router = useRouter()
-
-const fundraisers = ref<Fundraiser[]>([])
-const trash = ref<TrashItem[]>([])
 const { toast, flash } = useToast()
-const error = ref('')
+
+const fundraisers = ref<Fundraiser[] | null>(null)
+const trashCount = ref<number | null>(null)
 const addingRequest = ref(false)
 const addingExpense = ref(false)
-const updatingRequest = ref<Fundraiser | null>(null)
 const addingAnimal = computed(() => route.query.novo === 'animal')
 
 function setAddingAnimal(open: boolean) {
@@ -46,318 +30,229 @@ function setAddingAnimal(open: boolean) {
   void router.replace({ query })
 }
 
-function onAnimalSaved() {
-  setAddingAnimal(false)
-  flash('Animal cadastrado!')
-}
-
-async function load() {
-  try {
-    const [f, t] = await Promise.all([api.listFundraisers(), api.listTrash()])
-    fundraisers.value = f
-    trash.value = t
-  } catch (e) {
-    error.value = (e as Error).message
-  }
+// Each summary loads on its own: a failure only blanks its row's subtitle.
+function load() {
+  api.listFundraisers().then(
+    (f) => (fundraisers.value = f),
+    () => {},
+  )
+  api.listTrash().then(
+    (t) => (trashCount.value = t.length),
+    () => {},
+  )
 }
 load()
 settingsStore.ensure()
 
-async function attempt(action: () => Promise<unknown>, msg: string) {
-  error.value = ''
-  try {
-    await action()
-    flash(msg)
-  } catch (e) {
-    error.value = (e as Error).message
-  }
-  await load()
+function saved(close: () => void, msg: string) {
+  close()
+  flash(msg)
+  load()
 }
 
-// --- help requests ---
-function toggleFundraiser(f: Fundraiser) {
-  return f.status === 'open'
-    ? attempt(() => api.closeFundraiser(f.id), 'Pedido concluído.')
-    : attempt(() => api.reopenFundraiser(f.id), 'Pedido reaberto.')
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const openRequests = computed(() => fundraisers.value?.filter((f) => f.status === 'open') ?? [])
+const missingPix = computed(() => !!settingsStore.settings && !settingsStore.settings.pix_key)
+
+interface Row {
+  to: RouteLocationRaw
+  icon: typeof PhUsers
+  title: string
+  sub?: string
+  badge?: string
+  warn?: boolean
 }
 
-function onRaisedSaved(fundraiser: Fundraiser) {
-  updatingRequest.value = null
-  fundraisers.value = fundraisers.value.map((item) => (item.id === fundraiser.id ? fundraiser : item))
-  flash('Valor atualizado!')
-}
+const management = computed<Row[]>(() => [
+  { to: { name: 'people' }, icon: PhUsers, title: 'Pessoas', sub: 'Adotantes e lares temporários' },
+  {
+    to: { name: 'admin-fundraisers' },
+    icon: PhHeart,
+    title: 'Pedidos de ajuda',
+    sub: fundraisers.value ? openRequests.value.map((f) => f.title).join(', ') || 'Nenhum aberto' : undefined,
+    badge: openRequests.value.length ? plural(openRequests.value.length, 'aberto', 'abertos') : undefined,
+  },
+])
 
-function onExpenseSaved() {
-  addingExpense.value = false
-  flash('Gasto salvo!')
-}
-
-// --- Lixeira ---
-const trashLabel: Record<TrashItem['entity'], string> = {
-  animal: 'Animal',
-  photo: 'Foto',
-  timeline: 'Registro',
-  expense: 'Gasto',
-}
-const restore = (item: TrashItem) => attempt(() => api.restore(item), 'Restaurado!')
-
-// --- settings ---
-const settingsForm = reactive<Settings>({
-  pix_key: '',
-  pix_holder: '',
-  pix_city: '',
-  adoption_contact_name: '',
-  adoption_contact_phone: '',
-  bazar_whatsapp: null,
-  instagram: '',
-  group_link: '',
-})
-const editingSettings = ref(false)
-const savingSettings = ref(false)
-useUnsaved(
-  () => editingSettings.value && JSON.stringify(settingsForm) !== JSON.stringify(settingsStore.settings),
-)
-function editSettings() {
-  if (settingsStore.settings) Object.assign(settingsForm, settingsStore.settings)
-  editingSettings.value = true
-}
-async function saveSettings() {
-  savingSettings.value = true
-  error.value = ''
-  try {
-    await settingsStore.save({ ...settingsForm })
-    editingSettings.value = false
-    flash('Configurações salvas!')
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    savingSettings.value = false
-  }
-}
-const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.settings.pix_key)
+const system = computed<Row[]>(() => [
+  {
+    to: { name: 'settings' },
+    icon: PhGearSix,
+    title: 'Configurações',
+    sub: missingPix.value ? 'Falta a chave Pix' : 'Chave Pix, favorecido, contatos',
+    warn: missingPix.value,
+  },
+  {
+    to: { name: 'trash' },
+    icon: PhTrash,
+    title: 'Lixeira',
+    sub:
+      trashCount.value === null
+        ? undefined
+        : trashCount.value
+          ? `${plural(trashCount.value, 'item', 'itens')} · guardados por 30 dias`
+          : 'Vazia',
+  },
+  { to: { name: 'account' }, icon: PhKey, title: 'Minha conta', sub: 'Trocar senha' },
+])
 </script>
 
 <template>
   <h1>Olá, <span class="script">{{ auth.name }}</span>!</h1>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-  <section>
-    <div class="section-title">
-      <h2><PhPawPrint aria-hidden="true" /> Animais</h2>
-      <button type="button" class="btn small" @click="setAddingAnimal(true)">
-        <PhPlus aria-hidden="true" />Novo animal
-      </button>
-    </div>
-    <p class="muted small">Para editar um animal ou registrar algo, abra a página dele.</p>
-  </section>
+  <div class="quick">
+    <button type="button" class="tile" @click="setAddingAnimal(true)">
+      <span class="plus"><PhPlus aria-hidden="true" /></span>Novo animal
+    </button>
+    <button type="button" class="tile" @click="addingExpense = true">
+      <span class="plus"><PhPlus aria-hidden="true" /></span>Lançar gasto
+    </button>
+    <button type="button" class="tile" @click="addingRequest = true">
+      <span class="plus"><PhPlus aria-hidden="true" /></span>Novo pedido
+    </button>
+  </div>
 
-  <section>
-    <div class="section-title">
-      <h2><PhUsers aria-hidden="true" /> Pessoas</h2>
-      <RouterLink :to="{ name: 'people' }" class="btn small ghost">Adotantes e LTs</RouterLink>
-    </div>
-  </section>
+  <template
+    v-for="group in [
+      { title: 'Gestão', rows: management },
+      { title: 'Sistema', rows: system },
+    ]"
+    :key="group.title"
+  >
+    <h2 class="group">{{ group.title }}</h2>
+    <nav class="card rows" :aria-label="group.title">
+      <RouterLink v-for="row in group.rows" :key="row.title" :to="row.to" class="row">
+        <span class="icon"><component :is="row.icon" aria-hidden="true" /></span>
+        <span class="text">
+          <strong>{{ row.title }}</strong>
+          <span v-if="row.sub" class="sub" :class="{ warn: row.warn }">{{ row.sub }}</span>
+        </span>
+        <span v-if="row.badge" class="badge">{{ row.badge }}</span>
+        <PhCaretRight class="caret" aria-hidden="true" />
+      </RouterLink>
+    </nav>
+  </template>
 
-  <section>
-    <div class="section-title">
-      <h2><PhReceipt aria-hidden="true" /> Gastos</h2>
-      <div class="section-actions">
-        <RouterLink :to="{ name: 'finances' }" class="btn small ghost">Ver gastos</RouterLink>
-        <button class="btn small" @click="addingExpense = true">
-          <PhPlus aria-hidden="true" /> Lançar gasto
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-title">
-      <h2><PhHandHeart aria-hidden="true" /> Pedidos de ajuda</h2>
-      <button class="btn small" @click="addingRequest = true">
-        <PhPlus aria-hidden="true" />Novo pedido
-      </button>
-    </div>
-    <ul v-if="fundraisers.length" class="card list">
-      <li v-for="f in fundraisers" :key="f.id">
-        <div>
-          <strong>{{ f.title }}</strong>
-          <div class="muted small">
-            <template v-if="f.animal">{{ f.animal.name }} · </template>
-            <template v-if="f.status === 'closed'">Concluída</template>
-            <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
-          </div>
-        </div>
-        <div class="section-actions">
-          <button v-if="f.goal_cents !== null" class="btn small ghost" @click="updatingRequest = f">
-            Atualizar valor
-          </button>
-          <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggleFundraiser(f)">
-            {{ f.status === 'open' ? 'Concluir' : 'Reabrir' }}
-          </button>
-        </div>
-      </li>
-    </ul>
-    <p v-else class="muted small">Nenhum pedido ainda.</p>
-  </section>
-
-  <section v-if="settingsStore.settings">
-    <div class="section-title">
-      <h2><PhGearSix aria-hidden="true" /> Configurações</h2>
-      <button v-if="!editingSettings" class="btn small ghost" @click="editSettings">Editar</button>
-    </div>
-    <p v-if="settingsEmpty && !editingSettings" class="muted small">
-      Preencha a chave Pix e o contato: sem eles, o Pix não aparece no site.
-    </p>
-    <dl v-if="!editingSettings" class="card settings">
-      <dt>Chave Pix</dt>
-      <dd>{{ settingsStore.settings.pix_key || '—' }}</dd>
-      <dt>Favorecido</dt>
-      <dd>{{ settingsStore.settings.pix_holder || '—' }} · {{ settingsStore.settings.pix_city }}</dd>
-      <dt>Contato adoção</dt>
-      <dd>
-        {{ settingsStore.settings.adoption_contact_name || '—' }} ·
-        {{ settingsStore.settings.adoption_contact_phone }}
-      </dd>
-      <dt>Instagram</dt>
-      <dd>{{ settingsStore.settings.instagram || '—' }}</dd>
-      <dt>Grupo</dt>
-      <dd>{{ settingsStore.settings.group_link || '—' }}</dd>
-    </dl>
-    <form v-else class="card form" @submit.prevent="saveSettings">
-      <p class="hint-public">Tudo aqui aparece para todos no site.</p>
-      <label class="field"><span>Chave Pix</span><input v-model="settingsForm.pix_key" required /></label>
-      <div class="row">
-        <label class="field"
-          ><span>Favorecido (como no banco)</span><input v-model="settingsForm.pix_holder" maxlength="25"
-        /></label>
-        <label class="field"
-          ><span>Cidade</span><input v-model="settingsForm.pix_city" maxlength="15" required
-        /></label>
-      </div>
-      <p class="muted small">Nome e cidade entram no QR code do Pix (até 25 e 15 letras, sem acento).</p>
-      <div class="row">
-        <label class="field"
-          ><span>Contato adoção</span><input v-model="settingsForm.adoption_contact_name"
-        /></label>
-        <label class="field"
-          ><span>Telefone</span><input v-model="settingsForm.adoption_contact_phone" inputmode="tel"
-        /></label>
-      </div>
-      <label class="field"><span>Instagram</span><input v-model="settingsForm.instagram" /></label>
-      <label class="field"
-        ><span>Link do grupo (WhatsApp)</span
-        ><input
-          v-model="settingsForm.group_link"
-          type="url"
-          inputmode="url"
-          placeholder="https://chat.whatsapp.com/…"
-      /></label>
-      <div class="row">
-        <button type="button" class="btn ghost" @click="editingSettings = false">Cancelar</button>
-        <button class="btn" :disabled="savingSettings">{{ savingSettings ? 'Salvando…' : 'Salvar' }}</button>
-      </div>
-    </form>
-  </section>
-
-  <section v-if="trash.length">
-    <div class="section-title">
-      <h2><PhTrash aria-hidden="true" /> Lixeira</h2>
-    </div>
-    <p class="muted small">Excluídos nos últimos 30 dias.</p>
-    <ul class="card list">
-      <li v-for="t in trash" :key="`${t.entity}-${t.id}`">
-        <div>
-          <strong>{{ t.label }}</strong>
-          <div class="muted small">
-            {{ trashLabel[t.entity] }} · excluído em {{ dateShort(t.deleted_at) }}
-          </div>
-        </div>
-        <button class="btn small ghost" @click="restore(t)">
-          <PhArrowCounterClockwise aria-hidden="true" />Restaurar
-        </button>
-      </li>
-    </ul>
-  </section>
-
-  <section>
-    <div class="section-title">
-      <h2><PhKey aria-hidden="true" /> Minha conta</h2>
-      <RouterLink :to="{ name: 'account' }" class="btn small ghost">Trocar senha</RouterLink>
-    </div>
-  </section>
-
-  <NewAnimalSheet v-if="addingAnimal" @close="setAddingAnimal(false)" @saved="onAnimalSaved" />
+  <NewAnimalSheet
+    v-if="addingAnimal"
+    @close="setAddingAnimal(false)"
+    @saved="saved(() => setAddingAnimal(false), 'Animal cadastrado!')"
+  />
+  <ExpenseSheet
+    v-if="addingExpense"
+    @close="addingExpense = false"
+    @saved="saved(() => (addingExpense = false), 'Gasto salvo!')"
+  />
   <AddFundraiser
     v-if="addingRequest"
     @close="addingRequest = false"
-    @saved="
-      () => {
-        addingRequest = false
-        flash('Pedido publicado!')
-        load()
-      }
-    "
-  />
-  <ExpenseSheet v-if="addingExpense" @close="addingExpense = false" @saved="onExpenseSaved" />
-  <RaisedAmountSheet
-    v-if="updatingRequest"
-    :fundraiser="updatingRequest"
-    @close="updatingRequest = null"
-    @saved="onRaisedSaved"
+    @saved="saved(() => (addingRequest = false), 'Pedido publicado!')"
   />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.85rem;
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 1rem 0 0.5rem;
 }
-.form {
-  padding: 1rem;
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.9rem 0.3rem 0.8rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font: 600 0.85rem var(--font-head);
+  color: var(--ink);
+  cursor: pointer;
+}
+.plus {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 1.3rem;
+}
+.group {
+  margin: 1.4rem 0 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--green-dark);
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
 }
 .row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-}
-.section-actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.4rem;
-}
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0.3rem 0.9rem;
-}
-.list li {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px dashed var(--line);
+  gap: 0.8rem;
+  padding: 0.75rem 0.9rem;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
 }
-.list li:last-child {
-  border: none;
+.row:last-child {
+  border-bottom: none;
 }
-.settings {
+.row:active {
+  background: var(--cream);
+}
+.icon {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.4rem 1rem;
-  padding: 1rem;
-  margin: 0;
+  flex: none;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  background: var(--peach);
+  color: var(--brown);
+  font-size: 1.15rem;
 }
-.settings dt {
-  font-weight: 700;
+.text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.text strong {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+.sub {
+  overflow: hidden;
   color: var(--muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.form .hint-public {
-  margin: 0 0 0.6rem;
+.sub.warn {
+  color: var(--coral);
+  font-weight: 700;
 }
-.settings dd {
-  margin: 0;
-  overflow-wrap: anywhere;
+.badge {
+  flex: none;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.caret {
+  flex: none;
+  color: var(--muted);
 }
 </style>
