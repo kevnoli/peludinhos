@@ -1,0 +1,72 @@
+"""Link previews (spec §9): WhatsApp doesn't run JavaScript, so nginx sends
+/animais/{slug} here and gets the built index.html with that animal's og:
+tags. Unknown or deleted slugs get the static index.html unchanged."""
+
+import re
+from functools import lru_cache
+from html import escape
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import HTMLResponse
+from sqlmodel import select
+
+from app.config import config
+from app.db import SessionDep
+from app.models.animal import Animal
+from app.photos import og_url
+from app.queries import gallery
+
+router = APIRouter(tags=["preview"])
+
+_OG_TAG = re.compile(r'\s*<meta\s+property="og:(?:title|description|image|url)"[^>]*>', re.S)
+_TITLE = re.compile(r"<title>.*?</title>", re.S)
+FALLBACK_IMAGE = "/og-logo.jpg"  # 1200px JPEG of the horizontal logo, made by the build
+
+
+@lru_cache(maxsize=2)
+def _read_index(path: Path, mtime: float) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def index_html() -> str:
+    path = config.index_html
+    try:
+        return _read_index(path, path.stat().st_mtime)
+    except FileNotFoundError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "index.html ausente") from e
+
+
+def _summary(text: str, limit: int = 200) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def with_og_tags(html: str, *, title: str, description: str, image: str, url: str) -> str:
+    tags = "".join(
+        f'\n    <meta property="og:{key}" content="{escape(value, quote=True)}" />'
+        for key, value in (("title", title), ("description", description), ("image", image), ("url", url))
+    )
+    html = _OG_TAG.sub("", html)
+    html = _TITLE.sub(f"<title>{escape(title)}</title>", html, count=1)
+    return html.replace("</head>", f"{tags}\n  </head>", 1)
+
+
+@router.get("/animais/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def animal_preview(slug: str, session: SessionDep):
+    html = index_html()
+    headers = {"Cache-Control": "no-cache"}
+    animal = session.exec(select(Animal).where(Animal.slug == slug)).first()
+    if animal is None:
+        return HTMLResponse(html, headers=headers)
+    base = config.public_base_url.rstrip("/")
+    photos = gallery(session, [animal.id]).get(animal.id, [])
+    cover = next((p for p in photos if p.is_cover), photos[0] if photos else None)
+    html = with_og_tags(
+        html,
+        title=f"{animal.name} · Peludinhos",
+        description=_summary(animal.description) or f"Conheça {animal.name} na Peludinhos.",
+        image=og_url(cover) if cover else base + FALLBACK_IMAGE,
+        url=f"{base}/animais/{animal.slug}",
+    )
+    return HTMLResponse(html, headers=headers)

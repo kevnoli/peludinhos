@@ -1,7 +1,8 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.routers import auth
+from app.photos import ensure_dirs
+from app.routers import admin, auth, preview, public
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -22,4 +23,9 @@ async def csrf_and_cache_headers(request: Request, call_next):
     return response
 
 
+ensure_dirs()
+
 app.include_router(auth.router)
+app.include_router(public.router)
+app.include_router(admin.router)
+app.include_router(preview.router)

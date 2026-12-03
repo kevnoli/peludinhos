@@ -1,0 +1,151 @@
+import uuid
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Self
+
+from pydantic import BaseModel, model_validator
+from sqlalchemy import String
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlmodel import Field, SQLModel
+
+from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
+from app.models.photo import PhotoRead
+
+
+class Species(StrEnum):
+    dog = "dog"
+    cat = "cat"
+
+
+class Sex(StrEnum):
+    male = "male"
+    female = "female"
+
+
+class Size(StrEnum):
+    small = "small"
+    medium = "medium"
+    large = "large"
+
+
+class FivFelv(StrEnum):
+    not_tested = "not_tested"
+    negative = "negative"
+    positive = "positive"
+
+
+class AnimalStatus(StrEnum):
+    rescued = "rescued"
+    in_treatment = "in_treatment"
+    in_foster = "in_foster"
+    available = "available"
+    missing = "missing"
+    adopted = "adopted"
+    deceased = "deceased"
+
+
+# Set only by their own flows (spec §5): adoption and foster stays.
+FLOW_STATUSES = {AnimalStatus.adopted, AnimalStatus.in_foster}
+
+
+class Traits(BaseModel):
+    docile: bool = False
+    neutered: bool = False
+    dewormed: bool = False
+    deparasitized: bool = False
+
+
+class AnimalBase(SQLModel):
+    name: str = Field(min_length=1, max_length=60)
+    species: Species = Field(default=Species.dog, sa_type=String(10))
+    sex: Sex = Field(sa_type=String(10))
+    age_estimate: str = Field(default="", max_length=40)
+    size: Size | None = Field(default=None, sa_type=String(10))  # dogs only
+    traits: Traits = Field(default_factory=Traits)
+    fiv_felv: FivFelv | None = Field(default=None, sa_type=String(12))  # cats only
+    found_location: str = Field(default="", max_length=200)
+    current_location: str = Field(default="", max_length=200)  # public, coarse
+    description: str = Field(default="", max_length=5000)
+
+
+def check_species_fields(species: Species | None, size, fiv_felv) -> None:
+    if species == Species.cat and size is not None:
+        raise ValueError("Porte é só para cães.")
+    if species == Species.dog and fiv_felv is not None:
+        raise ValueError("FIV/FeLV é só para gatos.")
+
+
+class Animal(AnimalBase, TimestampMixin, SoftDeleteMixin, table=True):
+    __tablename__ = "animals"
+
+    id: uuid.UUID = uuid_pk()
+    # Reserved forever, even after delete: a plain unique index plus tombstones (spec §8).
+    slug: str = Field(max_length=80, unique=True)
+    traits: dict = Field(default_factory=dict, sa_type=JSONB)
+    status: AnimalStatus = Field(default=AnimalStatus.rescued, sa_type=String(20), index=True)
+    rescued_at: datetime = ts_field(nullable=False)
+    private_notes: str = Field(default="", max_length=5000)
+
+
+class AnimalCreate(AnimalBase):
+    rescued_at: date
+    # Adopted and Em LT come from their own flows, never from here.
+    status: AnimalStatus = AnimalStatus.rescued
+    private_notes: str = Field(default="", max_length=5000)
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        check_species_fields(self.species, self.size, self.fiv_felv)
+        if self.status in FLOW_STATUSES:
+            raise ValueError("Adotado e Em LT são definidos pelos fluxos de adoção e de LT.")
+        return self
+
+
+class AnimalUpdate(SQLModel):
+    """Status isn't here: it changes through timeline entries and flows."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    species: Species | None = None
+    sex: Sex | None = None
+    age_estimate: str | None = Field(default=None, max_length=40)
+    size: Size | None = None
+    traits: Traits | None = None
+    fiv_felv: FivFelv | None = None
+    found_location: str | None = Field(default=None, max_length=200)
+    current_location: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    rescued_at: date | None = None
+    private_notes: str | None = Field(default=None, max_length=5000)
+
+
+class OpenRequest(BaseModel):
+    type: str
+    title: str
+
+
+class LastEntry(BaseModel):
+    type: str
+    occurred_at: datetime
+
+
+class AnimalRead(AnimalBase):
+    id: uuid.UUID
+    slug: str
+    status: AnimalStatus
+    rescued_at: datetime
+    created_at: datetime
+    updated_at: datetime
+    photos: list[PhotoRead] = []
+    cover: PhotoRead | None = None
+
+
+class AnimalListItem(AnimalRead):
+    """The list the admin asked for (spec §9): everything to show who needs help,
+    where each one is and what it's doing. Summaries use public rows only."""
+
+    open_requests: list[OpenRequest] = []
+    last_entry: LastEntry | None = None
+
+
+class AnimalAdminRead(AnimalListItem):
+    private_notes: str

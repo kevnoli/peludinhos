@@ -1,0 +1,48 @@
+from tests.helpers import new_animal
+
+
+def test_public_gets_missing_not_raised(admin_client, client):
+    a = new_animal(admin_client)
+    f = admin_client.post(
+        "/api/admin/fundraisers",
+        json={"type": "vaquinha", "title": "Cirurgia do Billi", "goal_cents": 60000, "animal_id": a["id"]},
+    ).json()
+    r = admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 21000})
+    assert r.json()["raised_cents"] == 21000 and r.json()["raised_updated_at"]
+    pub = client.get("/api/fundraisers").json()[0]
+    assert "raised_cents" not in pub
+    assert pub["missing_cents"] == 39000
+    assert pub["animal"]["slug"] == "billi"
+    admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 70000})
+    assert client.get("/api/fundraisers").json()[0]["missing_cents"] == 0
+
+
+def test_no_goal_means_no_progress(admin_client, client):
+    f = admin_client.post("/api/admin/fundraisers", json={"type": "transport", "title": "Carona"}).json()
+    assert f["missing_cents"] is None
+    r = admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 100})
+    assert r.json()["raised_cents"] is None
+
+
+def test_close_and_reopen_and_open_requests(admin_client, client):
+    a = new_animal(admin_client)
+    f = admin_client.post(
+        "/api/admin/fundraisers", json={"type": "food", "title": "Ração", "animal_id": a["id"]}
+    ).json()
+    assert client.get("/api/animals").json()[0]["open_requests"] == [{"type": "food", "title": "Ração"}]
+    closed = admin_client.post(f"/api/admin/fundraisers/{f['id']}/close").json()
+    assert closed["status"] == "closed" and closed["closed_at"]
+    assert client.get("/api/animals").json()[0]["open_requests"] == []
+    assert [x["id"] for x in client.get("/api/fundraisers?status=closed").json()] == [f["id"]]
+    assert admin_client.post(f"/api/admin/fundraisers/{f['id']}/reopen").json()["closed_at"] is None
+    assert len(client.get("/api/fundraisers?animal=billi").json()) == 1
+
+
+def test_settings(admin_client, client):
+    assert client.get("/api/settings/public").json()["pix_city"] == "VITORIA DA CONQ"
+    body = client.get("/api/settings/public").json() | {"pix_key": "pix@peludinhos.org", "pix_city": "X" * 16}
+    assert admin_client.put("/api/admin/settings", json=body).status_code == 422
+    body["pix_city"] = "VITORIA DA CONQ"
+    assert admin_client.put("/api/admin/settings", json=body).status_code == 200
+    assert client.get("/api/settings/public").json()["pix_key"] == "pix@peludinhos.org"
+    assert client.put("/api/admin/settings", json=body).status_code == 401
