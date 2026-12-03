@@ -4,7 +4,7 @@ adoção" is POST /api/admin/animals/{id}/adoptions."""
 import uuid
 
 from fastapi import Body, Response, status
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.crud import (
     RESTORE_PARENT_FIRST,
@@ -16,11 +16,11 @@ from app.crud import (
     soft_delete,
     unprocessable,
 )
-from app.db import SessionDep
+from app.db import INCLUDE_DELETED, SessionDep
 from app.models.adoption import Adoption, AdoptionRead, AdoptionReturn, AdoptionStatus, AdoptionUpdate
 from app.models.animal import Animal, AnimalStatus, StatusChange
 from app.models.private_file import PrivateFile, PrivateFileKind
-from app.models.timeline import TimelineType
+from app.models.timeline import TimelineEntry, TimelineType
 from app.queries import adoption_reads
 from app.relations import (
     add_entry,
@@ -48,6 +48,21 @@ def check_term(session: Session, term_file_id: uuid.UUID | None) -> None:
     pf = session.get(PrivateFile, term_file_id, with_for_update=True)
     if pf is None or pf.kind != PrivateFileKind.adoption_term:
         raise unprocessable("Termo de adoção não encontrado.")
+
+
+def adopted_entries(session: Session, adoption: Adoption, *, deleted: bool) -> list[TimelineEntry]:
+    """The "Adotado(a)!" entry that Registrar adoção wrote for this adoption:
+    same animal, type adoption, status Adotado, on the adoption date. On
+    restore, only the one deleted together with it (same deleted_at)."""
+    q = select(TimelineEntry).where(
+        TimelineEntry.animal_id == adoption.animal_id,
+        TimelineEntry.type == TimelineType.adoption,
+        TimelineEntry.new_status == AnimalStatus.adopted,
+        TimelineEntry.occurred_at == adoption.adopted_at,
+    )
+    if deleted:
+        q = q.where(TimelineEntry.deleted_at == adoption.deleted_at).execution_options(**INCLUDE_DELETED)
+    return list(session.exec(q))
 
 
 @router.get("/{adoption_id}", response_model=AdoptionRead)
@@ -107,7 +122,8 @@ def delete_adoption(adoption_id: uuid.UUID, session: SessionDep, body: StatusCha
     in the body ("E agora a Luna está…?")."""
     adoption = get_or_404(session, Adoption, adoption_id, msg="Adoção não encontrada.")
     animal = lock_animal(session, adoption.animal_id)
-    soft_delete(session, adoption)
+    # A mistaken adoption takes its public "Adotado(a)!" entry with it.
+    soft_delete(session, adoption, adopted_entries(session, adoption, deleted=False))
     apply_status_change(session, animal, body.status)
     session.commit()
 
@@ -118,7 +134,7 @@ def restore_adoption(adoption_id: uuid.UUID, session: SessionDep, body: StatusCh
     if not alive(session, Animal, adoption.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
     animal = lock_animal(session, adoption.animal_id)
-    restore(session, adoption)
+    restore(session, adoption, adopted_entries(session, adoption, deleted=True))
     apply_status_change(session, animal, body.status)
     session.commit()
     session.refresh(adoption)

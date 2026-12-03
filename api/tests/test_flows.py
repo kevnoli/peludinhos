@@ -215,3 +215,15 @@ def test_anonymized_person_cant_be_picked(admin_client):
     )
     admin_client.post(f"/api/admin/people/{lt['id']}/anonymize")
     assert foster(admin_client, animal["id"], lt["id"], "2026-11-30").status_code == 422
+
+
+def test_deleting_adoption_takes_its_public_entry(admin_client, client):
+    animal = new_animal(admin_client, name="Luna", sex="female")
+    a = adopt(admin_client, animal["id"], new_person(admin_client, adopter=True)["id"]).json()
+    assert "Adotada!" in public_texts(client, animal)
+    r = admin_client.request("DELETE", f"/api/admin/adoptions/{a['id']}", json={"status": "available"})
+    assert r.status_code == 204
+    assert "Adotada!" not in public_texts(client, animal)
+    r = admin_client.post(f"/api/admin/adoptions/{a['id']}/restore", json={"status": "adopted"})
+    assert r.status_code == 200
+    assert public_texts(client, animal).count("Adotada!") == 1

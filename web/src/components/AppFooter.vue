@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhHandHeart, PhInstagramLogo, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhInstagramLogo, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { computed, useId } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -14,7 +14,8 @@ const instagramUrl = computed(() => {
 </script>
 
 <template>
-  <footer class="footer">
+  <!-- Donating is the Ajude tab and the Pix card; the footer only links out. -->
+  <footer v-if="store.settings?.group_link || instagramUrl" class="footer">
     <div class="container inner">
       <h2 :id="titleId">Acompanhe e ajude</h2>
       <nav class="links" :aria-labelledby="titleId">
@@ -24,13 +25,22 @@ const instagramUrl = computed(() => {
         <a v-if="instagramUrl" :href="instagramUrl" target="_blank" rel="noopener">
           <PhInstagramLogo aria-hidden="true" />{{ store.settings?.instagram }}
         </a>
-        <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Doar via Pix</RouterLink>
       </nav>
     </div>
   </footer>
+  <!-- Nothing to link to yet: keep room for the fixed bottom nav. -->
+  <div v-else class="nav-spacer" aria-hidden="true"></div>
 </template>
 
 <style scoped>
+.nav-spacer {
+  height: calc(4.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 760px) {
+  .nav-spacer {
+    display: none;
+  }
+}
 h2 {
   margin: 0 0 0.75rem;
   font-size: 1.15rem;

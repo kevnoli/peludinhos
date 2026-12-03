@@ -228,7 +228,7 @@ async function removeRelation(kind: 'adoption' | 'stay') {
     title: `Excluir ${what} de ${a.name}?`,
     message:
       kind === 'adoption'
-        ? `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano. O registro "Adotad${article(a)}!" continua na linha do tempo: exclua-o lá também.`
+        ? `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano: o "Adotad${article(a)}!" sai da linha do tempo junto.`
         : `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano.`,
     confirm: 'Excluir',
     danger: true,
