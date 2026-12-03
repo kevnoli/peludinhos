@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { PhArrowLeft, PhEye, PhFileText, PhNotePencil, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhEye, PhFileText, PhNotePencil, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import BackLink from '@/components/BackLink.vue'
 import PersonSheet from '@/components/PersonSheet.vue'
+import PhotoViewer from '@/components/PhotoViewer.vue'
 import { dateLong, dateShort } from '@/lib/format'
 import { waLink, whatsappDisplay } from '@/lib/people'
 import { useToast } from '@/lib/toast'
@@ -17,12 +19,14 @@ const loading = ref(true)
 const error = ref('')
 const cpf = ref('')
 const editing = ref(false)
+const term = ref('')
 const { toast, flash } = useToast()
 
 async function load() {
   loading.value = true
   error.value = ''
   cpf.value = ''
+  term.value = ''
   try {
     person.value = await api.getPerson(props.id)
     document.title = `${person.value.full_name} · Peludinhos`
@@ -89,7 +93,7 @@ function onSaved(p: Person) {
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'people' }" class="back"><PhArrowLeft aria-hidden="true" /> Pessoas</RouterLink>
+  <BackLink :to="{ name: 'people' }" />
   <p v-if="loading && !person" class="empty">Carregando…</p>
   <p v-else-if="error && !person" class="empty">{{ error }}</p>
   <article v-else-if="person">
@@ -143,9 +147,14 @@ function onSaved(p: Person) {
           </span>
           <span v-if="a.return_reason" class="small">Motivo: {{ a.return_reason }}</span>
           <span class="small">
-            <a v-if="a.term_file_id" :href="api.termUrl(a.term_file_id)" class="term"
-              ><PhFileText aria-hidden="true" />Ver termo</a
+            <button
+              v-if="a.term_file_id"
+              type="button"
+              class="text-action"
+              @click="term = api.termUrl(a.term_file_id)"
             >
+              <PhFileText aria-hidden="true" />Ver termo
+            </button>
             <template v-else>{{ a.term_signed ? 'Termo assinado' : 'Sem termo assinado' }}</template>
           </span>
           <span v-if="a.notes" class="small notes">{{ a.notes }}</span>
@@ -177,15 +186,10 @@ function onSaved(p: Person) {
     <PersonSheet v-if="editing" :person="person" @close="editing = false" @saved="onSaved" />
     <div v-if="toast" class="toast" role="status">{{ toast }}</div>
   </article>
+  <PhotoViewer v-if="term" :src="term" alt="Termo de adoção" document @close="term = ''" />
 </template>
 
 <style scoped>
-.back {
-  display: inline-block;
-  margin-bottom: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
-}
 .title {
   display: flex;
   align-items: center;
@@ -215,12 +219,6 @@ function onSaved(p: Person) {
   white-space: pre-line;
 }
 .wa,
-.term {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-weight: 700;
-}
 .link {
   display: inline-flex;
   align-items: center;

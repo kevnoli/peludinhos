@@ -50,8 +50,7 @@ export const router = createRouter({
     {
       path: '/admin/animais/novo',
       name: 'animal-new',
-      component: () => import('@/views/AnimalFormView.vue'),
-      meta: { title: 'Novo animal', admin: true, hideFooter: true },
+      redirect: { name: 'admin', query: { novo: 'animal' } },
     },
     {
       path: '/admin/animais/:id',

@@ -31,6 +31,7 @@ export function uniqueBadges(badges: PersonBadge[]): PersonBadge[] {
 
 export function badgeLabel(b: PersonBadge): string {
   if (b.kind === 'adopted') return `Adotou: ${b.animal_name}`
+  if (b.kind === 'adoption_returned') return `Adoção devolvida: ${b.animal_name}`
   if (b.kind === 'foster_current') return `LT: ${b.animal_name}`
   return `Foi LT de ${b.animal_name}`
 }

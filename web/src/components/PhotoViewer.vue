@@ -1,34 +1,75 @@
 <script setup lang="ts">
 import { PhArrowLeft } from '@phosphor-icons/vue'
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useOverlay } from '@/lib/overlay'
 
-/**
- * Full-screen photo with "Voltar". Private photos (`/api/admin/files/…`) open
- * here rather than as a link: an installed iPhone app has no back button.
- */
-defineProps<{ src: string; alt: string }>()
+const props = defineProps<{ src: string; alt: string; document?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
+const back = ref<HTMLButtonElement | null>(null)
+const mediaUrl = ref(props.document ? '' : props.src)
+const isPdf = ref(false)
+const loading = ref(!!props.document)
+const error = ref('')
+const request = new AbortController()
+let blobUrl = ''
 
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
+useOverlay(back)
+
+async function loadDocument() {
+  try {
+    const response = await fetch(props.src, { cache: 'no-store', signal: request.signal })
+    if (!response.ok) throw new Error('Não foi possível abrir o termo.')
+    const file = await response.blob()
+    if (request.signal.aborted) return
+    isPdf.value = file.type === 'application/pdf'
+    if (!isPdf.value && !file.type.startsWith('image/')) throw new Error('Formato do termo indisponível.')
+    blobUrl = URL.createObjectURL(file)
+    mediaUrl.value = blobUrl
+  } catch (e) {
+    if (!request.signal.aborted) error.value = (e as Error).message
+  } finally {
+    loading.value = false
+  }
 }
 onMounted(() => {
-  document.addEventListener('keydown', onKey)
-  document.body.style.overflow = 'hidden'
+  if (props.document) void loadDocument()
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKey)
-  document.body.style.overflow = ''
+  request.abort()
+  if (blobUrl) URL.revokeObjectURL(blobUrl)
 })
 </script>
 
 <template>
-  <div class="viewer" role="dialog" aria-modal="true" :aria-label="alt" @click.self="emit('close')">
-    <button class="btn back" type="button" @click="emit('close')">
-      <PhArrowLeft aria-hidden="true" />Voltar
-    </button>
-    <img :src="src" :alt="alt" @click="emit('close')" />
-  </div>
+  <Teleport to="body">
+    <div
+      class="viewer"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="alt"
+      @keydown.esc.stop.prevent="emit('close')"
+    >
+      <header class="viewer-header">
+        <button ref="back" class="back-link" type="button" @click="emit('close')">
+          <PhArrowLeft aria-hidden="true" />Voltar
+        </button>
+        <a v-if="isPdf && mediaUrl" class="btn small ghost" :href="mediaUrl" download="termo-de-adocao.pdf">
+          Baixar PDF
+        </a>
+      </header>
+      <div class="media">
+        <p v-if="loading" role="status">Carregando…</p>
+        <p v-else-if="error" role="alert">{{ error }}</p>
+        <iframe v-else-if="isPdf" :src="mediaUrl" :title="alt"></iframe>
+        <img
+          v-else-if="mediaUrl"
+          :src="mediaUrl"
+          :alt="alt"
+          @error="error = 'Não foi possível abrir a imagem.'"
+        />
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -37,19 +78,43 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 70;
   background: rgba(30, 20, 15, 0.94);
+  color: var(--paper);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.viewer-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.viewer-header :is(.back-link, .btn) {
+  color: var(--paper);
+}
+.viewer-header .btn {
+  border-color: var(--paper);
+}
+.media {
   display: grid;
   place-items: center;
-  padding: calc(64px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
-}
-.back {
-  position: absolute;
-  top: calc(12px + env(safe-area-inset-top));
-  left: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
   border-radius: 8px;
+}
+iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
 }
 </style>

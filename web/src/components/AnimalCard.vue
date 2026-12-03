@@ -18,7 +18,12 @@ const settled = (a: Animal) => a.status === 'adopted' || a.status === 'deceased'
     draggable="false"
   >
     <div class="photo">
-      <img :src="coverUrl(animal, true)" :alt="`Foto de ${animal.name}`" loading="lazy" draggable="false" />
+      <img
+        :src="coverUrl(animal, true)"
+        :alt="animal.cover || animal.photos.length ? `Foto de ${animal.name}` : ''"
+        loading="lazy"
+        draggable="false"
+      />
       <StatusBadge :status="animal.status" class="status" />
       <span
         v-if="animal.open_requests.length"

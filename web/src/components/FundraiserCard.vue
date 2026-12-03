@@ -1,15 +1,26 @@
 <script setup lang="ts">
 import { PhCheck, PhConfetti, PhPawPrint } from '@phosphor-icons/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import ExpenseList from '@/components/ExpenseList.vue'
+import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
 import { progress } from '@/lib/animal'
 import { dateShort } from '@/lib/format'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
+import { useAuthStore } from '@/stores/auth'
 import type { Fundraiser } from '@/types/models'
 
 /** `hideAnimal`: on the animal's own page the link to it is redundant. */
 const props = defineProps<{ fundraiser: Fundraiser; hideAnimal?: boolean }>()
+const emit = defineEmits<{ updated: [fundraiser: Fundraiser] }>()
+const auth = useAuthStore()
 const p = computed(() => progress(props.fundraiser))
 const closed = computed(() => props.fundraiser.status === 'closed')
+const updating = ref(false)
+
+function onSaved(fundraiser: Fundraiser) {
+  updating.value = false
+  emit('updated', fundraiser)
+}
 </script>
 
 <template>
@@ -40,20 +51,30 @@ const closed = computed(() => props.fundraiser.status === 'closed')
         <strong v-if="p.reached"><PhConfetti aria-hidden="true" /> {{ p.label }}</strong>
         <strong v-else>{{ p.label }}</strong>
       </p>
-      <p v-if="fundraiser.raised_updated_at && !closed" class="muted updated">
+      <p v-if="fundraiser.raised_updated_at" class="muted updated">
         atualizado em {{ dateShort(fundraiser.raised_updated_at) }}
       </p>
     </template>
+    <section v-if="closed && fundraiser.expenses?.length" class="spending">
+      <h4>O que foi feito com a ajuda</h4>
+      <ExpenseList :expenses="fundraiser.expenses" :hide-animal="hideAnimal" />
+    </section>
+    <button v-if="auth.isAdmin && p" class="btn small ghost update" @click="updating = true">
+      Atualizar valor
+    </button>
     <slot />
   </article>
+  <RaisedAmountSheet
+    v-if="updating && auth.isAdmin"
+    :fundraiser="fundraiser"
+    @close="updating = false"
+    @saved="onSaved"
+  />
 </template>
 
 <style scoped>
 .fr {
   padding: 1rem;
-}
-.fr.closed {
-  opacity: 0.8;
 }
 h3 {
   margin: 0.6rem 0 0.2rem;
@@ -75,5 +96,15 @@ h3 {
   text-decoration: none;
   background: var(--cream);
   border: 1px solid var(--line);
+}
+.spending,
+.update {
+  margin-top: 0.75rem;
+}
+.spending h4 {
+  margin: 0;
+}
+.spending ul {
+  padding: 0;
 }
 </style>

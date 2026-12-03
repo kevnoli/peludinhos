@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '@/components/BackLink.vue'
 import { PhUserPlus, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -37,8 +38,10 @@ const shown = computed(() => {
   const digits = onlyDigits(query.value)
   return people.value.filter((p) => {
     const kinds = p.badges.map((b) => b.kind)
-    if (filter.value === 'adopters' && !kinds.includes('adopted')) return false
-    if (filter.value === 'fosters' && !kinds.some((k) => k !== 'adopted')) return false
+    if (filter.value === 'adopters' && !kinds.some((k) => k === 'adopted' || k === 'adoption_returned'))
+      return false
+    if (filter.value === 'fosters' && !kinds.some((k) => k === 'foster_current' || k === 'foster_past'))
+      return false
     if (filter.value === 'fostering' && !kinds.includes('foster_current')) return false
     if (!q) return true
     return fold(p.full_name).includes(q) || (digits.length >= 4 && p.whatsapp.includes(digits))
@@ -56,6 +59,7 @@ watch(query, async (q) => {
 </script>
 
 <template>
+  <BackLink :to="{ name: 'admin' }" />
   <div class="section-title">
     <h1>Pessoas</h1>
     <button class="btn small" @click="creating = true"><PhUserPlus aria-hidden="true" />Nova pessoa</button>

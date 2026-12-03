@@ -4,6 +4,7 @@ import AddFundraiser from '@/components/AddFundraiser.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
 import GroupLink from '@/components/GroupLink.vue'
 import PixCard from '@/components/PixCard.vue'
+import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import type { Fundraiser } from '@/types/models'
@@ -13,7 +14,7 @@ const items = ref<Fundraiser[]>([])
 const error = ref('')
 const tab = ref<Fundraiser['status']>('open')
 const adding = ref(false)
-const toast = ref('')
+const { toast, flash } = useToast()
 
 function load() {
   return api
@@ -30,8 +31,12 @@ async function onSaved() {
   adding.value = false
   tab.value = 'open'
   await load()
-  toast.value = 'Pedido publicado!'
-  setTimeout(() => (toast.value = ''), 2500)
+  flash('Pedido publicado!')
+}
+
+function onUpdated(fundraiser: Fundraiser) {
+  items.value = items.value.map((item) => (item.id === fundraiser.id ? fundraiser : item))
+  flash('Valor atualizado!')
 }
 
 const visible = computed(() => items.value.filter((f) => f.status === tab.value))
@@ -65,7 +70,7 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   </div>
 
   <div class="stack">
-    <FundraiserCard v-for="f in visible" :key="f.id" :fundraiser="f" />
+    <FundraiserCard v-for="f in visible" :key="f.id" :fundraiser="f" @updated="onUpdated" />
     <p v-if="error" class="empty">{{ error }}</p>
     <p v-else-if="!visible.length" class="empty">Nada por aqui.</p>
   </div>

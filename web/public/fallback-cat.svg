@@ -1,14 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
-  <rect width="800" height="800" fill="#FBD3A8"/>
-  <circle cx="400" cy="400" r="250" fill="#4E7D4F"/>
-  <path d="M268 360l-10-150 115 85zM532 360l10-150-115 85z" fill="#F28C28"/>
-  <path d="M280 330l-6-90 60 50zM520 330l6-90-60 50z" fill="#FBD3A8"/>
-  <ellipse cx="400" cy="430" rx="160" ry="140" fill="#F28C28"/>
-  <ellipse cx="455" cy="395" rx="40" ry="42" fill="#FBD3A8"/>
-  <ellipse cx="345" cy="400" rx="15" ry="19" fill="#3E2A20"/>
-  <ellipse cx="455" cy="400" rx="15" ry="19" fill="#3E2A20"/>
-  <ellipse cx="400" cy="480" rx="62" ry="45" fill="#FFF6E9"/>
-  <path d="M386 458h28l-14 16z" fill="#E8576A"/>
-  <path d="M400 474v10m-22 6c10 10 22 6 22-6 0 12 12 16 22 6" fill="none" stroke="#3E2A20" stroke-width="6" stroke-linecap="round"/>
-  <path d="M330 470l-80-10m80 25l-76 15m226-30l80-10m-80 25l76 15" stroke="#3E2A20" stroke-width="5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 100 100">
+  <!-- No photo yet: a cat drawn like the dog in the logo (docs/brand), on pêssego. -->
+  <rect width="100" height="100" fill="#FBD3A8"/>
+  <circle cx="50" cy="50" r="40" fill="#4E7D4F"/>
+  <path fill="#F28C28" stroke="#F28C28" stroke-width="2.4" stroke-linejoin="round" d="M30.5 43L32.8 24.5L45 32.5Z"/>
+  <path fill="#F28C28" stroke="#F28C28" stroke-width="2.4" stroke-linejoin="round" d="M69.5 43L67.2 24.5L55 32.5Z"/>
+  <path fill="#FBD3A8" stroke="#FBD3A8" stroke-width="1.2" stroke-linejoin="round" d="M34 37L35 29L40.6 32.8Z"/>
+  <path fill="#FBD3A8" stroke="#FBD3A8" stroke-width="1.2" stroke-linejoin="round" d="M66 37L65 29L59.4 32.8Z"/>
+  <circle cx="50" cy="51.4" r="21.9" fill="#F28C28"/>
+  <circle cx="58.4" cy="46.3" r="6.6" fill="#FBD3A8"/>
+  <circle cx="40.8" cy="47.5" r="2.5" fill="#3E2A20"/>
+  <circle cx="58.9" cy="47.5" r="2.5" fill="#3E2A20"/>
+  <circle cx="41.6" cy="46.7" r=".8" fill="#FFF6E9"/>
+  <circle cx="59.7" cy="46.7" r=".8" fill="#FFF6E9"/>
+  <ellipse cx="50" cy="61" rx="11" ry="9.4" fill="#FFF6E9"/>
+  <path fill="#3E2A20" d="M47 55.4Q50 54.2 53 55.4Q53.3 56.5 50 58.4Q46.7 56.5 47 55.4Z"/>
+  <path fill="none" stroke="#3E2A20" stroke-width=".9" stroke-linecap="round" d="M50 58.2V60.4M46 61Q48 63.2 50 61Q52 63.2 54 61"/>
+  <path fill="none" stroke="#3E2A20" stroke-width=".7" stroke-linecap="round" d="M39.5 58.5L28.5 56.5M39.5 61L28.5 61.8M60.5 58.5L71.5 56.5M60.5 61L71.5 61.8"/>
 </svg>

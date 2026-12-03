@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackLink from '@/components/BackLink.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -29,6 +30,7 @@ async function submit() {
 </script>
 
 <template>
+  <BackLink :to="{ name: 'animals' }" />
   <form class="login card" @submit.prevent="submit">
     <img src="/brand/logo-192.webp" alt="" width="96" height="96" />
     <h1>Área dos <span class="script">admins</span></h1>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  PhArrowLeft,
   PhHeart,
   PhHouse,
   PhImage,
@@ -8,6 +7,7 @@ import {
   PhMagnifyingGlass,
   PhNotePencil,
   PhPawPrint,
+  PhPlus,
   PhSealCheck,
   PhShareNetwork,
 } from '@phosphor-icons/vue'
@@ -16,6 +16,9 @@ import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import AdoptionSheet from '@/components/AdoptionSheet.vue'
 import AnimalTimeline from '@/components/AnimalTimeline.vue'
+import BackLink from '@/components/BackLink.vue'
+import ExpenseList from '@/components/ExpenseList.vue'
+import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import FosterSheet from '@/components/FosterSheet.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
 import PhotoCarousel from '@/components/PhotoCarousel.vue'
@@ -28,7 +31,6 @@ import { availableTemplates } from '@/lib/cards'
 import { dateLong, money } from '@/lib/format'
 import { needsStatus } from '@/lib/people'
 import {
-  categoryLabel,
   fivFelvLabel,
   sexLabel,
   sizeLabel,
@@ -41,7 +43,15 @@ import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
-import type { Animal, AnimalStatus, Expense, Fundraiser, Photo, TimelineEntry } from '@/types/models'
+import type {
+  Animal,
+  AnimalExpenses,
+  AnimalStatus,
+  Fundraiser,
+  ID,
+  Photo,
+  TimelineEntry,
+} from '@/types/models'
 
 const props = defineProps<{ slug: string }>()
 const auth = useAuthStore()
@@ -51,34 +61,53 @@ settings.ensure()
 const animal = ref<Animal | null>(null)
 const timeline = ref<TimelineEntry[]>([])
 const fundraisers = ref<Fundraiser[]>([])
-const expenses = ref<Expense[]>([])
+const spending = ref<AnimalExpenses | null>(null)
+const spendingError = ref('')
+const expenseEditor = ref<{ id?: ID } | null>(null)
 const loading = ref(true)
 const error = ref('')
 const adding = ref(false)
 const addingRequest = ref(false)
 const { toast, flash } = useToast()
+let loadSequence = 0
 
 async function load() {
+  const sequence = ++loadSequence
+  const slug = props.slug
+  if (animal.value?.slug !== slug) {
+    animal.value = null
+    timeline.value = []
+    fundraisers.value = []
+    spending.value = null
+    expenseEditor.value = null
+  }
   loading.value = true
   error.value = ''
+  spendingError.value = ''
   try {
-    const a = await api.getAnimal(props.slug)
+    const a = await api.getAnimal(slug)
+    if (sequence !== loadSequence) return
     animal.value = a
     if (a) {
       document.title = `${a.name} · Peludinhos`
       const [t, f, e] = await Promise.all([
         api.listTimeline(a),
         api.listFundraisers({ animalSlug: a.slug }),
-        api.listAnimalExpenses(a.slug),
+        api.animalExpenses(a.slug).then(
+          (value) => ({ value, error: '' }),
+          (e: Error) => ({ value: null, error: e.message }),
+        ),
       ])
+      if (sequence !== loadSequence) return
       timeline.value = t
       fundraisers.value = f
-      expenses.value = e
+      spending.value = e.value
+      spendingError.value = e.error
     }
   } catch (e) {
-    error.value = (e as Error).message
+    if (sequence === loadSequence) error.value = (e as Error).message
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
@@ -95,8 +124,8 @@ const photos = computed<Photo[]>(() => {
       id: 'fallback',
       url,
       thumb_url: url,
-      width: 800,
-      height: 800,
+      width: 640,
+      height: 640,
       caption: '',
       is_cover: true,
       position: 0,
@@ -109,15 +138,24 @@ const hasCardTemplate = computed(
     !!animal.value &&
     availableTemplates({
       animal: animal.value,
-      requests: fundraisers.value.filter((f) => f.status === 'open'),
+      requests: fundraisers.value,
     }).length > 0,
 )
-const spent = computed(() => expenses.value.reduce((s, e) => s + e.amount_cents, 0))
-
 async function onRequestSaved() {
   addingRequest.value = false
   await load()
   flash('Pedido publicado!')
+}
+
+function onRequestUpdated(fundraiser: Fundraiser) {
+  fundraisers.value = fundraisers.value.map((item) => (item.id === fundraiser.id ? fundraiser : item))
+  flash('Valor atualizado!')
+}
+
+async function onExpenseChanged(message: string) {
+  expenseEditor.value = null
+  await load()
+  flash(message)
 }
 
 async function onSaved() {
@@ -230,6 +268,7 @@ async function share() {
 </script>
 
 <template>
+  <BackLink :to="{ name: 'animals' }" />
   <p v-if="loading && !animal" class="empty">Carregando…</p>
   <p v-else-if="error && !animal" class="empty">{{ error }}</p>
   <div v-else-if="!animal" class="empty">
@@ -238,10 +277,12 @@ async function share() {
     <RouterLink to="/" class="btn">Ver todos</RouterLink>
   </div>
   <article v-else class="detail">
-    <RouterLink to="/" class="back"><PhArrowLeft aria-hidden="true" /> Todos os animais</RouterLink>
-
     <div class="layout">
-      <PhotoCarousel class="gallery card" :photos="photos" :alt="`Foto de ${animal.name}`" />
+      <PhotoCarousel
+        class="gallery card"
+        :photos="photos"
+        :alt="animal.photos.length ? `Foto de ${animal.name}` : 'Ilustração'"
+      />
 
       <div class="info">
         <div class="title">
@@ -363,32 +404,52 @@ async function share() {
     <template v-if="fundraisers.length || auth.isAdmin">
       <div class="section-title">
         <h2>Pedidos de ajuda</h2>
-        <button v-if="auth.isAdmin" class="btn small" @click="addingRequest = true">+ Pedido</button>
+        <button v-if="auth.isAdmin" class="btn small" @click="addingRequest = true">
+          <PhPlus aria-hidden="true" /> Novo pedido
+        </button>
       </div>
       <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
       <div class="stack">
-        <FundraiserCard v-for="f in fundraisers" :key="f.id" :fundraiser="f" hide-animal />
+        <FundraiserCard
+          v-for="f in fundraisers"
+          :key="f.id"
+          :fundraiser="f"
+          hide-animal
+          @updated="onRequestUpdated"
+        />
       </div>
     </template>
 
-    <template v-if="expenses.length">
+    <template v-if="spending?.expenses.length || spendingError || auth.isAdmin">
       <div class="section-title">
-        <h2>Gastos com {{ animal.name }}</h2>
-        <strong>{{ money(spent) }}</strong>
+        <h2>Gastos com {{ article(animal) }} {{ animal.name }}</h2>
+        <button v-if="auth.isAdmin" class="btn small" @click="expenseEditor = {}">
+          <PhPlus aria-hidden="true" /> Lançar gasto
+        </button>
       </div>
-      <ul class="card expenses">
-        <li v-for="e in expenses" :key="e.id">
-          <span>{{ categoryLabel[e.category] }} <small class="muted">· {{ e.description }}</small></span>
-          <span class="amount">{{ money(e.amount_cents) }}</span>
-        </li>
-      </ul>
+      <p v-if="spendingError" class="error" role="alert">{{ spendingError }}</p>
+      <template v-else-if="spending?.expenses.length">
+        <p class="expense-total">Total <strong>{{ money(spending.total_cents) }}</strong></p>
+        <ExpenseList :expenses="spending.expenses" hide-animal class="card">
+          <template v-if="auth.isAdmin" #default="{ expense }">
+            <button
+              class="btn small ghost"
+              :aria-label="`Editar gasto: ${expense.description || money(expense.amount_cents)}`"
+              @click="expenseEditor = { id: expense.id }"
+            >
+              Editar
+            </button>
+          </template>
+        </ExpenseList>
+      </template>
+      <p v-else-if="!loading" class="muted none">Nenhum gasto registrado.</p>
     </template>
 
     <div class="section-title"><h2>Quer ajudar?</h2></div>
     <PixCard />
 
     <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
-      +
+      <PhPlus aria-hidden="true" />
     </button>
     <AddTimelineEntry
       v-if="adding"
@@ -432,17 +493,19 @@ async function share() {
       @close="addingRequest = false"
       @saved="onRequestSaved"
     />
+    <ExpenseSheet
+      v-if="auth.isAdmin && expenseEditor"
+      :animal-id="animal.id"
+      :expense-id="expenseEditor.id"
+      @close="expenseEditor = null"
+      @saved="onExpenseChanged('Gasto salvo!')"
+      @deleted="onExpenseChanged('Gasto excluído.')"
+    />
     <div v-if="toast" class="toast" role="status">{{ toast }}</div>
   </article>
 </template>
 
 <style scoped>
-.back {
-  display: inline-block;
-  margin-bottom: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
-}
 .layout {
   display: grid;
   gap: 1rem;
@@ -572,24 +635,10 @@ async function share() {
   display: grid;
   gap: 0.75rem;
 }
-.expenses {
-  list-style: none;
-  margin: 0;
-  padding: 0.4rem 0.9rem;
-}
-.expenses li {
+.expense-total {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.45rem 0;
-  border-bottom: 1px dashed var(--line);
-}
-.expenses li:last-child {
-  border: none;
-}
-.expenses .amount {
-  font-weight: 700;
-  white-space: nowrap;
+  margin: 0 0 0.5rem;
 }
 .fab {
   position: fixed;

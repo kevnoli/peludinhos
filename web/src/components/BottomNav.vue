@@ -59,6 +59,7 @@ button {
   font-family: var(--font-head);
   font-weight: 600;
   font-size: 0.78rem;
+  white-space: nowrap;
   color: var(--muted);
   text-decoration: none;
   border: none;
@@ -67,7 +68,9 @@ button {
 }
 a svg,
 button svg {
-  font-size: 1.5rem;
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 a.router-link-exact-active,
 a.on {

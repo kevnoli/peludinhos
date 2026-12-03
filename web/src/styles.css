@@ -95,13 +95,50 @@ a {
   border: 1px solid var(--line);
 }
 
-/* Phosphor icons (inline SVG, 1em): sit on the text baseline and never shrink in flex rows */
+/* Phosphor icons share the text baseline in prose and center in controls. */
 svg {
   vertical-align: -0.125em;
   flex-shrink: 0;
 }
-.btn svg {
-  font-size: 1.2em;
+:is(.btn, .choice, .chip, .back-link) > svg {
+  display: block;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.back-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--green-dark);
+  font: 700 0.95rem / 1.2 var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.back-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.page-back {
+  margin-bottom: 0.4rem;
+}
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--green-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .btn {
@@ -116,6 +153,7 @@ svg {
   font-family: var(--font-head);
   font-weight: 600;
   font-size: 1rem;
+  line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
   background: var(--green);
@@ -239,10 +277,18 @@ textarea {
 
 .section-title {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   margin: 1.5rem 0 0.75rem;
+}
+
+.section-title > :is(h1, h2) {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0;
 }
 
 .choices {

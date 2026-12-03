@@ -31,7 +31,7 @@ export interface CardContent {
   chips: string[]
   /** Short paragraph (last seen, request details…). */
   info?: string
-  /** "Faltam R$ X de R$ Y" or "Meta atingida!" (spec §4); the amount raised is never shown. */
+  /** "Faltam R$ X de R$ Y", "Meta atingida!" or "Concluída" (spec §4). */
   progress?: { label: string; pct: number }
   /** Pix QR code image (data URL) + the key printed under it. */
   qr?: { dataUrl: string; caption: string }
@@ -44,7 +44,7 @@ export interface CardContext {
   animal: Animal
   settings: Settings
   timeline: TimelineEntry[]
-  /** Open requests for this animal (help template). */
+  /** Public requests for this animal (help template). */
   requests: Fundraiser[]
   /** Which request the help card is about. */
   requestId?: string
@@ -121,26 +121,30 @@ const help: CardTemplate = {
   appliesTo: ({ requests }) => requests.length > 0,
   async build({ animal, settings, requests, requestId }) {
     const req = requests.find((r) => r.id === requestId) ?? requests[0]
+    const closed = req.status === 'closed'
     const isMoney = req.goal_cents !== null || ['vaquinha', 'medication', 'food'].includes(req.type)
-    const qr = isMoney
-      ? {
-          dataUrl: await QRCode.toDataURL(
-            pixPayload({ key: settings.pix_key, name: settings.pix_holder, city: settings.pix_city }),
-            { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: C.brown, light: C.white } },
-          ),
-          caption: 'Pix',
-        }
-      : undefined
+    const status = progress(req)
+    const qr =
+      !closed && isMoney
+        ? {
+            dataUrl: await QRCode.toDataURL(
+              pixPayload({ key: settings.pix_key, name: settings.pix_holder, city: settings.pix_city }),
+              { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: C.brown, light: C.white } },
+            ),
+            caption: 'Pix',
+          }
+        : undefined
     return {
-      kicker: `Ajude ${article(animal)}`,
+      kicker: closed ? 'Pedido de ajuda' : `Ajude ${article(animal)}`,
       name: animal.name,
       photoUrl: coverUrl(animal),
-      chips: [fundraiserTypeLabel[req.type]],
+      chips:
+        closed && !status ? [fundraiserTypeLabel[req.type], 'Concluída'] : [fundraiserTypeLabel[req.type]],
       info: req.description ? `${req.title}: ${req.description}` : req.title,
-      progress: progress(req) ?? undefined,
+      progress: status ?? undefined,
       qr,
-      contactLabel: isMoney ? 'Doe via Pix' : 'Pode ajudar? Fale com',
-      contactValue: isMoney ? settings.pix_key : contact(settings),
+      contactLabel: closed ? '' : isMoney ? 'Doe via Pix' : 'Pode ajudar? Fale com',
+      contactValue: closed ? 'Agradecemos a ajuda!' : isMoney ? settings.pix_key : contact(settings),
       theme: { accent: C.coral, onAccent: C.white, band: C.coral, chipColors: [C.brown] },
     }
   },

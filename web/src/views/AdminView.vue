@@ -6,11 +6,16 @@ import {
   PhKey,
   PhPawPrint,
   PhPlus,
+  PhReceipt,
   PhTrash,
   PhUsers,
 } from '@phosphor-icons/vue'
 import { computed, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
+import ExpenseSheet from '@/components/ExpenseSheet.vue'
+import NewAnimalSheet from '@/components/NewAnimalSheet.vue'
+import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
 import { progress } from '@/lib/animal'
 import { dateShort } from '@/lib/format'
 import { useUnsaved } from '@/lib/unsaved'
@@ -22,12 +27,29 @@ import type { Fundraiser, Settings, TrashItem } from '@/types/models'
 
 const auth = useAuthStore()
 const settingsStore = useSettingsStore()
+const route = useRoute()
+const router = useRouter()
 
 const fundraisers = ref<Fundraiser[]>([])
 const trash = ref<TrashItem[]>([])
 const { toast, flash } = useToast()
 const error = ref('')
 const addingRequest = ref(false)
+const addingExpense = ref(false)
+const updatingRequest = ref<Fundraiser | null>(null)
+const addingAnimal = computed(() => route.query.novo === 'animal')
+
+function setAddingAnimal(open: boolean) {
+  const query = { ...route.query }
+  if (open) query.novo = 'animal'
+  else delete query.novo
+  void router.replace({ query })
+}
+
+function onAnimalSaved() {
+  setAddingAnimal(false)
+  flash('Animal cadastrado!')
+}
 
 async function load() {
   try {
@@ -59,11 +81,23 @@ function toggleFundraiser(f: Fundraiser) {
     : attempt(() => api.reopenFundraiser(f.id), 'Pedido reaberto.')
 }
 
+function onRaisedSaved(fundraiser: Fundraiser) {
+  updatingRequest.value = null
+  fundraisers.value = fundraisers.value.map((item) => (item.id === fundraiser.id ? fundraiser : item))
+  flash('Valor atualizado!')
+}
+
+function onExpenseSaved() {
+  addingExpense.value = false
+  flash('Gasto salvo!')
+}
+
 // --- Lixeira ---
 const trashLabel: Record<TrashItem['entity'], string> = {
   animal: 'Animal',
   photo: 'Foto',
   timeline: 'Registro',
+  expense: 'Gasto',
 }
 const restore = (item: TrashItem) => attempt(() => api.restore(item), 'Restaurado!')
 
@@ -110,9 +144,9 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
   <section>
     <div class="section-title">
       <h2><PhPawPrint aria-hidden="true" /> Animais</h2>
-      <RouterLink :to="{ name: 'animal-new' }" class="btn small"
-        ><PhPlus aria-hidden="true" />Novo animal</RouterLink
-      >
+      <button type="button" class="btn small" @click="setAddingAnimal(true)">
+        <PhPlus aria-hidden="true" />Novo animal
+      </button>
     </div>
     <p class="muted small">Para editar um animal ou registrar algo, abra a página dele.</p>
   </section>
@@ -121,6 +155,18 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
     <div class="section-title">
       <h2><PhUsers aria-hidden="true" /> Pessoas</h2>
       <RouterLink :to="{ name: 'people' }" class="btn small ghost">Adotantes e LTs</RouterLink>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2><PhReceipt aria-hidden="true" /> Gastos</h2>
+      <div class="section-actions">
+        <RouterLink :to="{ name: 'finances' }" class="btn small ghost">Ver gastos</RouterLink>
+        <button class="btn small" @click="addingExpense = true">
+          <PhPlus aria-hidden="true" /> Lançar gasto
+        </button>
+      </div>
     </div>
   </section>
 
@@ -141,9 +187,14 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
             <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
           </div>
         </div>
-        <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggleFundraiser(f)">
-          {{ f.status === 'open' ? 'Concluir' : 'Reabrir' }}
-        </button>
+        <div class="section-actions">
+          <button v-if="f.goal_cents !== null" class="btn small ghost" @click="updatingRequest = f">
+            Atualizar valor
+          </button>
+          <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggleFundraiser(f)">
+            {{ f.status === 'open' ? 'Concluir' : 'Reabrir' }}
+          </button>
+        </div>
       </li>
     </ul>
     <p v-else class="muted small">Nenhum pedido ainda.</p>
@@ -235,6 +286,7 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
     </div>
   </section>
 
+  <NewAnimalSheet v-if="addingAnimal" @close="setAddingAnimal(false)" @saved="onAnimalSaved" />
   <AddFundraiser
     v-if="addingRequest"
     @close="addingRequest = false"
@@ -245,6 +297,13 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
         load()
       }
     "
+  />
+  <ExpenseSheet v-if="addingExpense" @close="addingExpense = false" @saved="onExpenseSaved" />
+  <RaisedAmountSheet
+    v-if="updatingRequest"
+    :fundraiser="updatingRequest"
+    @close="updatingRequest = null"
+    @saved="onRaisedSaved"
   />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
@@ -260,6 +319,12 @@ const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
+}
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
 }
 .list {
   list-style: none;

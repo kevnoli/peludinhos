@@ -1,62 +1,70 @@
 <script setup lang="ts">
-import { PhCaretLeft, PhCaretRight, PhHeart } from '@phosphor-icons/vue'
+import { PhCaretLeft, PhCaretRight, PhHeart, PhPlus } from '@phosphor-icons/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { dateShort, money, monthName, shiftMonth, toDay, todayISO } from '@/lib/format'
+import ExpenseList from '@/components/ExpenseList.vue'
+import ExpenseSheet from '@/components/ExpenseSheet.vue'
+import { money, monthName, toDay, todayISO } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
+import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
-import type { Animal, MonthlyReport } from '@/types/models'
+import { useAuthStore } from '@/stores/auth'
+import type { Expense, ID, MonthlyReport } from '@/types/models'
 
-/**
- * Spending only: no income, no balance, for everyone (spec §4). Expenses come
- * from the mock until phase 3; the month's rescues already come from the API.
- */
 const props = defineProps<{ month?: string }>()
 const router = useRouter()
+const auth = useAuthStore()
+const { toast, flash } = useToast()
 
-const expenseMonths = ref<string[]>([])
+const months = ref<string[] | null>(null)
 const report = ref<MonthlyReport | null>(null)
-const animals = ref<Animal[]>([])
+const monthsError = ref('')
+const reportError = ref('')
+const revision = ref(0)
+const editor = ref<{ id?: ID } | null>(null)
 
-const defaultMonth = shiftMonth(todayISO().slice(0, 7), -1) // last closed month
-const month = computed(() => (props.month && /^\d{4}-\d{2}$/.test(props.month) ? props.month : defaultMonth))
+const currentMonth = todayISO().slice(0, 7)
+const explicitMonth = computed(() =>
+  props.month && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(props.month) ? props.month : null,
+)
+const selectedMonth = computed(
+  () => explicitMonth.value ?? (months.value && (months.value[0] ?? currentMonth)),
+)
+const month = computed(() => selectedMonth.value ?? currentMonth)
+const range = computed(() => [...(months.value ?? [])].reverse())
+const previous = computed(() => months.value?.find((m) => m < month.value))
+const next = computed(() => range.value.find((m) => m > month.value))
 
-api.expenseMonths().then((m) => (expenseMonths.value = m))
-api
-  .listAnimals()
-  .then((a) => (animals.value = a))
-  .catch(() => undefined)
+async function loadMonths() {
+  monthsError.value = ''
+  try {
+    months.value = await api.reportMonths()
+  } catch (e) {
+    monthsError.value = (e as Error).message
+    months.value ??= []
+  }
+}
+loadMonths()
 
 watch(
-  month,
-  async (m) => {
+  [selectedMonth, revision],
+  async ([m], _, onCleanup) => {
+    if (!m) return
+    let stale = false
+    onCleanup(() => (stale = true))
     report.value = null
-    report.value = await api.monthlyReport(m)
+    reportError.value = ''
+    try {
+      const result = await api.monthlyReport(m)
+      if (!stale) report.value = result
+    } catch (e) {
+      if (!stale) reportError.value = (e as Error).message
+    }
   },
   { immediate: true },
 )
 
-// A rescue counts in the month of its rescued_at (America/Bahia).
-const rescues = computed(() => animals.value.filter((a) => toDay(a.rescued_at).startsWith(month.value)))
-const months = computed(() => [
-  ...new Set([...expenseMonths.value, ...animals.value.map((a) => toDay(a.rescued_at).slice(0, 7))]),
-])
-
-// Every month from the first record up to the current month, oldest → newest
-// (left to right), so the strip and the prev/next arrows always move the same way.
-const currentMonth = todayISO().slice(0, 7)
-const range = computed(() => {
-  const first = [...months.value, month.value].sort()[0] ?? currentMonth
-  const out: string[] = []
-  for (let m = first; m <= currentMonth; m = shiftMonth(m, 1)) out.push(m)
-  return out
-})
-const idx = computed(() => range.value.indexOf(month.value))
-
-function go(delta: number) {
-  const target = range.value[idx.value + delta]
-  if (target) router.replace({ name: 'finances', params: { month: target } })
-}
+const reportMonth = (target: string) => ({ name: 'finances', params: { month: target } })
 
 // Keep the selected month centered in the strip (without scrolling the page).
 const strip = ref<HTMLElement | null>(null)
@@ -67,38 +75,62 @@ watch(
     const el = strip.value
     const pill = el?.querySelector<HTMLElement>('[aria-current="page"]')
     if (!el || !pill) return
-    el.scrollTo({ left: pill.offsetLeft - (el.clientWidth - pill.offsetWidth) / 2, behavior: 'smooth' })
+    const left = el.scrollLeft + pill.getBoundingClientRect().left - el.getBoundingClientRect().left
+    el.scrollTo({ left: left - (el.clientWidth - pill.offsetWidth) / 2, behavior: 'smooth' })
   },
   { flush: 'post' },
 )
 
 const pillColors = ['green', 'orange', '', 'brown']
 const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) => c.total_cents) ?? [])))
+const adoptionAnimals = computed(() => [
+  ...new Map(report.value?.adoptions.map((animal) => [animal.id, animal])).values(),
+])
+
+async function refresh(expense?: Expense) {
+  editor.value = null
+  flash(expense ? 'Gasto salvo!' : 'Gasto excluído.')
+  const target = expense ? toDay(expense.spent_at).slice(0, 7) : month.value
+  const sameMonth = target === month.value
+  await router.replace(reportMonth(target))
+  if (sameMonth) revision.value++
+  await loadMonths()
+}
 </script>
 
 <template>
   <header class="head">
     <p class="kicker">Prestação de contas</p>
     <div class="month-nav">
-      <button class="nav" @click="go(-1)" aria-label="Mês anterior" :disabled="idx <= 0">
+      <button
+        class="nav"
+        @click="previous && router.replace(reportMonth(previous))"
+        aria-label="Mês anterior"
+        :disabled="!previous"
+      >
         <PhCaretLeft aria-hidden="true" />
       </button>
       <h1>
         <span class="script">{{ monthName(month) }}</span>
         <small>{{ month.slice(0, 4) }}</small>
       </h1>
-      <button class="nav" @click="go(1)" aria-label="Próximo mês" :disabled="idx >= range.length - 1">
+      <button
+        class="nav"
+        @click="next && router.replace(reportMonth(next))"
+        aria-label="Próximo mês"
+        :disabled="!next"
+      >
         <PhCaretRight aria-hidden="true" />
       </button>
     </div>
-    <nav v-if="range.length > 1" ref="strip" class="month-strip" aria-label="Meses">
+    <nav v-if="range.length" ref="strip" class="month-strip" aria-label="Meses">
       <RouterLink
         v-for="m in range"
         :key="m"
-        :to="{ name: 'finances', params: { month: m } }"
+        :to="reportMonth(m)"
         replace
         class="chip"
-        :class="{ green: m === month, empty: !months.includes(m) }"
+        :class="{ green: m === month }"
         :aria-current="m === month ? 'page' : undefined"
       >
         {{ monthName(m).slice(0, 3) }}<small>/{{ m.slice(2, 4) }}</small>
@@ -106,14 +138,20 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
     </nav>
   </header>
 
-  <p v-if="!report" class="empty">Carregando…</p>
+  <div v-if="monthsError" class="empty">
+    <p class="error" role="alert">{{ monthsError }}</p>
+    <button class="btn small ghost" @click="loadMonths">Recarregar meses</button>
+  </div>
+  <div v-if="reportError" class="empty">
+    <p class="error" role="alert">{{ reportError }}</p>
+    <button class="btn small ghost" @click="revision++">Recarregar gastos</button>
+  </div>
+  <p v-else-if="!report" class="empty" role="status">Carregando…</p>
   <template v-else>
     <div class="card total">
       <span>Gastos do mês</span>
       <strong>{{ money(report.total_cents) }}</strong>
     </div>
-    <p class="muted example">Valores de exemplo: os gastos reais entram na próxima etapa.</p>
-
     <section v-if="report.by_category.length">
       <div class="section-title"><h2>Gastos por categoria</h2></div>
       <ul class="cats card">
@@ -125,16 +163,16 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
       </ul>
     </section>
 
-    <section v-if="rescues.length || report.adoptions.length" class="pets card">
+    <section v-if="report.rescues.length || report.adoptions.length" class="pets card">
       <h2>Resumo pet <span class="script">{{ monthName(month) }}</span></h2>
       <div class="pet-stats">
-        <div><strong>{{ rescues.length }}</strong> resgates</div>
+        <div><strong>{{ report.rescues.length }}</strong> resgates</div>
         <div><strong>{{ report.adoptions.length }}</strong> adoções</div>
       </div>
-      <p v-if="rescues.length">
+      <p v-if="report.rescues.length">
         <span class="muted">Resgatados:</span>
         <RouterLink
-          v-for="d in rescues"
+          v-for="d in report.rescues"
           :key="d.id"
           :to="{ name: 'animal', params: { slug: d.slug } }"
           class="pet"
@@ -144,7 +182,7 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
       <p v-if="report.adoptions.length">
         <span class="muted">Adotados:</span>
         <RouterLink
-          v-for="d in report.adoptions"
+          v-for="d in adoptionAnimals"
           :key="d.id"
           :to="{ name: 'animal', params: { slug: d.slug } }"
           class="pet"
@@ -154,19 +192,34 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
     </section>
 
     <section>
-      <div class="section-title"><h2>Gastos</h2></div>
-      <ul v-if="report.expenses.length" class="entries card">
-        <li v-for="e in report.expenses" :key="e.id">
-          <div>
-            <strong>{{ e.description }}</strong>
-            <div class="muted meta">{{ dateShort(e.spent_at) }} · {{ categoryLabel[e.category] }}</div>
-          </div>
-          <span class="amount">{{ money(e.amount_cents) }}</span>
-        </li>
-      </ul>
+      <div class="section-title">
+        <h2>Gastos</h2>
+        <button v-if="auth.isAdmin" class="btn small" @click="editor = {}">
+          <PhPlus aria-hidden="true" /> Lançar gasto
+        </button>
+      </div>
+      <ExpenseList v-if="report.expenses.length" :expenses="report.expenses" class="card">
+        <template v-if="auth.isAdmin" #default="{ expense }">
+          <button
+            class="btn small ghost"
+            :aria-label="`Editar gasto: ${expense.description || money(expense.amount_cents)}`"
+            @click="editor = { id: expense.id }"
+          >
+            Editar
+          </button>
+        </template>
+      </ExpenseList>
       <p v-else class="empty">Nenhum gasto neste mês.</p>
     </section>
   </template>
+  <ExpenseSheet
+    v-if="auth.isAdmin && editor"
+    :expense-id="editor.id"
+    @close="editor = null"
+    @saved="refresh"
+    @deleted="refresh()"
+  />
+  <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
 <style scoped>
@@ -240,11 +293,6 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
   opacity: 0.6;
   font-size: 0.75em;
 }
-.month-strip a.empty:not(.green) {
-  background: transparent;
-  border: 1px dashed var(--line);
-  color: var(--muted);
-}
 .total {
   padding: 0.9rem 1rem;
   display: flex;
@@ -260,11 +308,6 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
   font-family: var(--font-head);
   font-weight: 600;
   font-size: 2rem;
-}
-.example {
-  text-align: center;
-  font-size: 0.8rem;
-  margin: 0.4rem 0 0;
 }
 .cats {
   list-style: none;
@@ -339,31 +382,5 @@ const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) 
   font-weight: 700;
   text-decoration: none;
   border: 1px solid var(--line);
-}
-.entries {
-  list-style: none;
-  margin: 0;
-  padding: 0.3rem 0.9rem;
-}
-.entries li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px dashed var(--line);
-}
-.entries li:last-child {
-  border: none;
-}
-.meta {
-  font-size: 0.82rem;
-}
-.meta a {
-  text-decoration: none;
-}
-.amount {
-  font-weight: 700;
-  white-space: nowrap;
 }
 </style>

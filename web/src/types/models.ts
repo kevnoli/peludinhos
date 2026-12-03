@@ -125,7 +125,7 @@ export interface AnimalRef {
 }
 
 export interface PersonBadge {
-  kind: 'foster_current' | 'foster_past' | 'adopted'
+  kind: 'foster_current' | 'foster_past' | 'adopted' | 'adoption_returned'
   animal_id: ID
   animal_name: string
   animal_slug: string
@@ -295,6 +295,7 @@ export interface Fundraiser {
   raised_updated_at: Timestamp | null
   closed_at: Timestamp | null
   created_at: Timestamp
+  expenses: Expense[]
   /** Admin only. */
   raised_cents?: Cents | null
 }
@@ -329,25 +330,48 @@ export interface User {
 }
 
 export interface TrashItem {
-  entity: 'animal' | 'photo' | 'timeline'
+  entity: 'animal' | 'photo' | 'timeline' | 'expense'
   id: ID
   label: string
   animal_id: ID | null
   deleted_at: Timestamp
 }
 
-// --- Spending (phase 3; the Contas page still reads the mock) ---
+// --- Spending ---
 
 export type ExpenseCategory = 'vet' | 'medication' | 'food' | 'transport' | 'foster' | 'other'
 
-export interface Expense {
-  id: ID
-  spent_at: ISODate
+interface ExpenseFields {
   category: ExpenseCategory
   amount_cents: Cents
   description: string
-  animal_id?: ID | null
-  fundraiser_id?: ID | null
+  animal_id: ID | null
+  fundraiser_id: ID | null
+}
+
+export interface Expense extends ExpenseFields {
+  id: ID
+  spent_at: Timestamp
+  animal: Pick<Animal, 'id' | 'name' | 'slug'> | null
+  receipt: Photo | null
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface ExpenseAdmin extends Expense {
+  receipt: PhotoAdmin | null
+  receipt_public: boolean
+}
+
+export interface NewExpense extends ExpenseFields {
+  spent_at: ISODate
+  receipt_photo_id?: ID | null
+  receipt_public?: boolean
+}
+
+export interface AnimalExpenses {
+  total_cents: Cents
+  expenses: Expense[]
 }
 
 export interface MonthlyReport {

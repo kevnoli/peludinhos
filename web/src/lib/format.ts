@@ -1,6 +1,7 @@
 import type { Cents, ISODate, Timestamp } from '@/types/models'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const MAX_AMOUNT_CENTS = 2_147_483_647
 
 /** Every date the UI shows is in the group's time zone, never the visitor's (spec §8). */
 export const TZ = 'America/Bahia'
@@ -11,12 +12,16 @@ export function money(cents: Cents): string {
 
 /** Parses "12,50" / "1.234,56" / "12.5" into centavos. Returns null if invalid. */
 export function parseMoney(input: string): Cents | null {
-  let s = input.trim().replace(/[R$\s]/g, '')
-  if (!s) return null
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
-  const n = Number(s)
-  if (!Number.isFinite(n) || n < 0) return null
-  return Math.round(n * 100)
+  const s = input.trim().replace(/^R\$\s*/, '')
+  const normalized = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s) ? s.replace(/\./g, '') : s
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(normalized)) return null
+  const [whole, fraction = ''] = normalized.split(/[.,]/)
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+  return cents <= MAX_AMOUNT_CENTS ? cents : null
+}
+
+export function moneyInput(cents: Cents): string {
+  return (cents / 100).toFixed(2).replace('.', ',')
 }
 
 const dayFmt = new Intl.DateTimeFormat('en-CA', {
@@ -77,12 +82,6 @@ export function relativeDays(d: ISODate | Timestamp): string {
 /** Today in America/Bahia. */
 export function todayISO(): ISODate {
   return toDay(new Date())
-}
-
-export function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number)
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1))
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
 export function percent(part: number, total: number): number {

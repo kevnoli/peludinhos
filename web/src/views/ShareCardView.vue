@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  PhArrowLeft,
   PhArrowsHorizontal,
   PhArrowsVertical,
   PhDiceFive,
@@ -10,6 +9,7 @@ import {
 } from '@phosphor-icons/vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackLink from '@/components/BackLink.vue'
 import {
   CENTERED,
   availableTemplates,
@@ -55,7 +55,11 @@ const template = computed<TemplateId | undefined>(() => {
 const layout = computed<LayoutId>(() => (route.query.l === 'photo' ? 'photo' : 'poster'))
 const requestId = computed(() => {
   const r = route.query.r as string | undefined
-  return requests.value.find((x) => x.id === r)?.id ?? requests.value[0]?.id
+  return (
+    requests.value.find((x) => x.id === r)?.id ??
+    requests.value.find((x) => x.status === 'open')?.id ??
+    requests.value[0]?.id
+  )
 })
 // ?v=<seed>: a specific variation; absent = the animal's default look.
 const seed = computed(() => {
@@ -72,7 +76,7 @@ onMounted(async () => {
     if (a) {
       const [t, f] = await Promise.all([
         api.listTimeline(a),
-        api.listFundraisers({ animalSlug: a.slug, status: 'open' }),
+        api.listFundraisers({ animalSlug: a.slug }),
         settingsStore.ensure(),
       ])
       // Images are public: only public entries, even when an admin makes them (spec §2).
@@ -157,8 +161,12 @@ function caption(): string {
   switch (template.value) {
     case 'missing':
       return `Procura-se ${name}! Se viu, avise ${s?.adoption_contact_name} ${s?.adoption_contact_phone}. ${pageUrl()}`
-    case 'help':
-      return `Ajude ${name}! ${pageUrl()}`
+    case 'help': {
+      const request = requests.value.find((item) => item.id === requestId.value)
+      return request?.status === 'closed'
+        ? `Pedido concluído: ${request.title}. ${pageUrl()}`
+        : `Ajude ${name}! ${pageUrl()}`
+    }
     default:
       return `Adote ${name}! ${pageUrl()}`
   }
@@ -208,9 +216,7 @@ function share() {
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'animal', params: { slug } }" class="back"
-    ><PhArrowLeft aria-hidden="true" /> Voltar</RouterLink
-  >
+  <BackLink :to="{ name: 'animal', params: { slug } }" />
   <h1>Criar <span class="script">imagem</span></h1>
 
   <p v-if="loaded && !animal" class="empty">Não encontramos esse peludinho.</p>
@@ -248,7 +254,9 @@ function share() {
       <label v-if="template === 'help' && requests.length > 1" class="field request">
         <span class="visually-hidden">Pedido</span>
         <select :value="requestId" @change="choose({ r: ($event.target as HTMLSelectElement).value })">
-          <option v-for="r in requests" :key="r.id" :value="r.id">{{ r.title }}</option>
+          <option v-for="r in requests" :key="r.id" :value="r.id">
+            {{ r.title }}{{ r.status === 'closed' ? ' (concluída)' : '' }}
+          </option>
         </select>
       </label>
     </div>
@@ -300,12 +308,6 @@ function share() {
 </template>
 
 <style scoped>
-.back {
-  display: inline-block;
-  margin-bottom: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
-}
 .pickers {
   max-width: 480px;
   margin: 0 auto;

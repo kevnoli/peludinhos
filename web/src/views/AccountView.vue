@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { PhArrowLeft } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
+import BackLink from '@/components/BackLink.vue'
 import { useUnsaved } from '@/lib/unsaved'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -36,7 +36,7 @@ async function save() {
 </script>
 
 <template>
-  <RouterLink to="/admin" class="back"><PhArrowLeft aria-hidden="true" /> Admin</RouterLink>
+  <BackLink :to="{ name: 'admin' }" />
   <h1>Minha <span class="script">conta</span></h1>
   <p class="muted">{{ auth.user?.name }} · {{ auth.user?.email }}</p>
 
@@ -62,12 +62,6 @@ async function save() {
 </template>
 
 <style scoped>
-.back {
-  display: inline-block;
-  margin-bottom: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
-}
 .form {
   padding: 1rem;
   max-width: 480px;

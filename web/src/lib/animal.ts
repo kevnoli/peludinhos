@@ -1,6 +1,23 @@
-import { money } from '@/lib/format'
+import { money, todayISO } from '@/lib/format'
 import { sexLabel, sizeLabel, speciesFallback, traitLabels } from '@/lib/labels'
-import type { Animal, Fundraiser } from '@/types/models'
+import type { Animal, AnimalInput, Fundraiser } from '@/types/models'
+
+export function emptyAnimalInput(): AnimalInput {
+  return {
+    name: '',
+    species: 'dog',
+    sex: 'female',
+    age_estimate: '',
+    size: null,
+    fiv_felv: null,
+    traits: { docile: false, neutered: false, dewormed: false, deparasitized: false },
+    found_location: '',
+    current_location: '',
+    description: '',
+    rescued_at: todayISO(),
+    private_notes: '',
+  }
+}
 
 /** Sex, age and, for dogs only, porte (spec §10). */
 export function basicFacts(a: Pick<Animal, 'sex' | 'age_estimate' | 'size' | 'species'>): string[] {

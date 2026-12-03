@@ -1,19 +1,17 @@
-/**
- * Data/service layer. Views and stores only talk to `api`. Everything phase 1
- * covers goes to the real API over HTTP; spending (Contas) still reads the
- * mock until phase 3.
- */
+/** Data/service layer. Views and stores talk to the backend through `api`. */
 import type {
   Adoption,
   Animal,
+  AnimalExpenses,
   AnimalStatus,
   AnimalInput,
-  Expense,
+  ExpenseAdmin,
   Fundraiser,
   FundraiserStatus,
   ID,
   MonthlyReport,
   NewAnimal,
+  NewExpense,
   NewFundraiser,
   NewAdoption,
   NewTimelineEntry,
@@ -31,7 +29,6 @@ import type {
 } from '@/types/models'
 import { ApiError } from './errors'
 import { http } from './http'
-import { mockSpending } from './mockSpending'
 
 export { ApiError } from './errors'
 
@@ -120,6 +117,8 @@ export const api = {
     return http<Fundraiser[]>('GET', `/api/fundraisers${qs ? `?${qs}` : ''}`)
   },
   createFundraiser: (body: NewFundraiser) => http<Fundraiser>('POST', '/api/admin/fundraisers', body),
+  updateRaised: (id: ID, raised_cents: number) =>
+    http<Fundraiser>('PATCH', `/api/admin/fundraisers/${id}`, { raised_cents }),
   closeFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/close`),
   reopenFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/reopen`),
 
@@ -166,15 +165,21 @@ export const api = {
   // --- Lixeira ---
   listTrash: () => http<TrashItem[]>('GET', '/api/admin/trash'),
   restore(item: Pick<TrashItem, 'entity' | 'id'>) {
-    const base = { animal: 'animals', photo: 'photos', timeline: 'timeline' }[item.entity]
+    const base = { animal: 'animals', photo: 'photos', timeline: 'timeline', expense: 'expenses' }[
+      item.entity
+    ]
     return http<unknown>('POST', `/api/admin/${base}/${item.id}/restore`)
   },
 
-  // --- spending (phase 3: mock until then) ---
-  monthlyReport: (month: string): Promise<MonthlyReport> => mockSpending.monthlyReport(month),
-  expenseMonths: (): Promise<string[]> => mockSpending.months(),
-  /** Phase 3 (`GET /api/animals/{slug}/expenses`); nothing to show until then. */
-  listAnimalExpenses: async (_slug: string): Promise<Expense[]> => [],
+  // --- spending ---
+  monthlyReport: (month: string) => http<MonthlyReport>('GET', `/api/reports/${enc(month)}`),
+  reportMonths: () => http<string[]>('GET', '/api/reports'),
+  animalExpenses: (slug: string) => http<AnimalExpenses>('GET', `/api/animals/${enc(slug)}/expenses`),
+  getExpense: (id: ID) => http<ExpenseAdmin>('GET', `/api/admin/expenses/${id}`),
+  createExpense: (body: NewExpense) => http<ExpenseAdmin>('POST', '/api/admin/expenses', body),
+  updateExpense: (id: ID, patch: Partial<NewExpense>) =>
+    http<ExpenseAdmin>('PATCH', `/api/admin/expenses/${id}`, patch),
+  deleteExpense: (id: ID) => http<void>('DELETE', `/api/admin/expenses/${id}`),
 }
 
 export type PeludinhosApi = typeof api
