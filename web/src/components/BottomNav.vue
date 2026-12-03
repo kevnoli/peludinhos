@@ -1,17 +1,8 @@
 <script setup lang="ts">
-import { PhChartBar, PhHandHeart, PhKey, PhPawPrint, PhSignOut, PhUser } from '@phosphor-icons/vue'
-import { useRoute, useRouter } from 'vue-router'
+import { PhChartBar, PhHandHeart, PhKey, PhPawPrint, PhUser } from '@phosphor-icons/vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
-
-async function logout() {
-  await auth.logout().catch(() => undefined)
-  // Leave admin-only pages; elsewhere just stay where you are.
-  if (route.meta.admin) router.push('/')
-}
 </script>
 
 <template>
@@ -23,12 +14,9 @@ async function logout() {
     <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
       <PhChartBar aria-hidden="true" />Contas
     </RouterLink>
-    <template v-if="auth.isAdmin">
-      <RouterLink to="/admin" :class="{ on: $route.path.startsWith('/admin') }">
-        <PhKey aria-hidden="true" />Admin
-      </RouterLink>
-      <button type="button" @click="logout"><PhSignOut aria-hidden="true" />Sair</button>
-    </template>
+    <RouterLink v-if="auth.isAdmin" to="/admin" :class="{ on: $route.path.startsWith('/admin') }">
+      <PhKey aria-hidden="true" />Admin
+    </RouterLink>
     <RouterLink v-else to="/entrar"><PhUser aria-hidden="true" />Entrar</RouterLink>
   </nav>
 </template>
@@ -42,14 +30,13 @@ async function logout() {
   z-index: 20;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr; /* 4 items, or 5 when logged in (Admin + Sair) */
+  grid-auto-columns: 1fr; /* 4 items: Entrar becomes Admin when logged in */
   background: #fff;
   border-top: 1px solid var(--line);
   padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   box-shadow: 0 -4px 16px rgba(62, 42, 32, 0.08);
 }
-a,
-button {
+a {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -66,8 +53,7 @@ button {
   background: none;
   cursor: pointer;
 }
-a svg,
-button svg {
+a svg {
   display: block;
   width: 1.5rem;
   height: 1.5rem;

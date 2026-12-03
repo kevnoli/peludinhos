@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { PhCaretRight, PhGearSix, PhHeart, PhKey, PhPlus, PhTrash, PhUsers } from '@phosphor-icons/vue'
+import {
+  PhCaretRight,
+  PhGearSix,
+  PhHeart,
+  PhKey,
+  PhPlus,
+  PhSignOut,
+  PhTrash,
+  PhUsers,
+} from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
@@ -22,6 +31,11 @@ const trashCount = ref<number | null>(null)
 const addingRequest = ref(false)
 const addingExpense = ref(false)
 const addingAnimal = computed(() => route.query.novo === 'animal')
+
+async function logout() {
+  await auth.logout().catch(() => undefined)
+  void router.push('/')
+}
 
 function setAddingAnimal(open: boolean) {
   const query = { ...route.query }
@@ -130,6 +144,10 @@ const system = computed<Row[]>(() => [
         <span v-if="row.badge" class="badge">{{ row.badge }}</span>
         <PhCaretRight class="caret" aria-hidden="true" />
       </RouterLink>
+      <button v-if="group.title === 'Sistema'" type="button" class="row" @click="logout">
+        <span class="icon"><PhSignOut aria-hidden="true" /></span>
+        <span class="text"><strong>Sair</strong></span>
+      </button>
     </nav>
   </template>
 
@@ -196,6 +214,12 @@ const system = computed<Row[]>(() => [
   overflow: hidden;
 }
 .row {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.8rem;
