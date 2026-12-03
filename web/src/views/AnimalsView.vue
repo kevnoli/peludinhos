@@ -149,9 +149,10 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
   margin-bottom: 1rem;
 }
 .hero {
-  margin: 0.5rem 0 1rem;
+  margin: 0 0 0.75rem;
 }
 .hero h1 {
+  margin: 0;
   font-size: 2rem;
 }
 .hero .script {
