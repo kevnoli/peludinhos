@@ -54,7 +54,13 @@ def check_term(session: Session, term_file_id: uuid.UUID | None) -> None:
 def adopted_entry(session: Session, adoption: Adoption, *, deleted: bool) -> list[TimelineEntry]:
     """The "Adotado(a)!" entry Registrar adoção wrote for this adoption."""
     return flow_entry(
-        session, adoption, type_=TimelineType.adoption, occurred_at=adoption.adopted_at, deleted=deleted
+        session,
+        adoption,
+        type_=TimelineType.adoption,
+        occurred_at=adoption.adopted_at,
+        texts=None,
+        written_at=adoption.created_at,
+        deleted=deleted,
     )
 
 

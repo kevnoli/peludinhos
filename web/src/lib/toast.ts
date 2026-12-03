@@ -4,10 +4,11 @@ import { onBeforeUnmount, ref } from 'vue'
 export function useToast(ms = 2500) {
   const toast = ref('')
   let timer: ReturnType<typeof setTimeout> | undefined
-  function flash(msg: string) {
+  /** `long`: a message to read or copy from (e.g. a link), shown for 8 s. */
+  function flash(msg: string, long = false) {
     clearTimeout(timer)
     toast.value = msg
-    timer = setTimeout(() => (toast.value = ''), ms)
+    timer = setTimeout(() => (toast.value = ''), long ? 8000 : ms)
   }
   onBeforeUnmount(() => clearTimeout(timer))
   return { toast, flash }

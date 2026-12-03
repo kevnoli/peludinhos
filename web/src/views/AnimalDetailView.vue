@@ -275,7 +275,7 @@ async function share() {
       await navigator.clipboard.writeText(url)
       flash('Link copiado!')
     } catch {
-      flash(`Não deu para copiar. O link é ${url}`)
+      flash(`Não deu para copiar. O link é ${url}`, true)
     }
   }
 }

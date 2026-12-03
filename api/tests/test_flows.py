@@ -307,3 +307,21 @@ def test_deleting_an_ended_stay_takes_its_exit_entry(admin_client, client):
     assert admin_client.post(f"/api/admin/foster-stays/{stay['id']}/restore").status_code == 200
     texts = public_texts(client, animal)
     assert texts.count("Saiu do LT") == 1 and texts.count("Foi para um LT") == 1
+
+
+def test_deleting_one_of_two_same_day_ended_stays_takes_its_own_exit(admin_client, client):
+    animal = new_animal(admin_client)
+    people = [
+        new_person(admin_client, name=n, whatsapp=w)["id"]
+        for n, w in (("A", "77911110001"), ("B", "77911110002"))
+    ]
+    stays = []
+    for person, nxt in zip(people, ("in_treatment", "available"), strict=True):
+        stay = foster(admin_client, animal["id"], person, "2026-11-25").json()
+        end = {"ended_at": "2026-11-25", "next_status": nxt}
+        assert admin_client.post(f"/api/admin/foster-stays/{stay['id']}/end", json=end).status_code == 200
+        stays.append(stay)
+    assert admin_client.request("DELETE", f"/api/admin/foster-stays/{stays[0]['id']}").status_code == 204
+    entries = client.get(f"/api/animals/{animal['slug']}/timeline").json()
+    exits = [e for e in entries if e["text"] == "Saiu do LT"]
+    assert len(exits) == 1 and exits[0]["new_status"] == "available"

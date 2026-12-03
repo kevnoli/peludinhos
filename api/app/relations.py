@@ -40,7 +40,7 @@ def open_stay(session: Session, animal_id: uuid.UUID) -> FosterStay | None:
 
 
 # An entry a flow wrote is created in the same request as the flow's record.
-SAME_REQUEST = timedelta(minutes=1)
+SAME_REQUEST = timedelta(seconds=5)
 
 
 def flow_entry(
@@ -49,26 +49,26 @@ def flow_entry(
     *,
     type_: TimelineType,
     occurred_at: datetime,
+    texts: tuple[str, ...] | None,
+    written_at: datetime,
     deleted: bool,
-    text: str | None = None,
 ) -> list[TimelineEntry]:
     """The public entry a flow wrote for `record` (Registrar adoção's
-    "Adotado(a)!", an LT's "Foi para um LT" / "Mudou de LT"): same animal,
-    type and day, created with the record (the nearest such entry, so another
-    flow on the same day keeps its own). Deleted: only the one deleted with it."""
+    "Adotado(a)!", an LT's "Foi para um LT" or "Saiu do LT"): same animal,
+    type, text and day, written in the same request (`written_at`: when the
+    record was created or ended). Deleted: the one deleted together with it."""
     q = select(TimelineEntry).where(
         TimelineEntry.animal_id == record.animal_id,
         TimelineEntry.type == type_,
         TimelineEntry.occurred_at == occurred_at,
     )
-    if text is not None:
-        q = q.where(TimelineEntry.text == text)
+    if texts is not None:
+        q = q.where(col(TimelineEntry.text).in_(texts))
     if deleted:
         q = q.where(TimelineEntry.deleted_at == record.deleted_at).execution_options(**INCLUDE_DELETED)
-    if text is not None:  # a closing entry: written later, when the flow ended
-        return list(session.exec(q.limit(1)))
-    near = [e for e in session.exec(q) if abs(e.created_at - record.created_at) <= SAME_REQUEST]
-    return sorted(near, key=lambda e: abs(e.created_at - record.created_at))[:1]
+        return list(session.exec(q))
+    near = [e for e in session.exec(q) if abs(e.created_at - written_at) <= SAME_REQUEST]
+    return sorted(near, key=lambda e: abs(e.created_at - written_at))[:1]
 
 
 def usable_person(session: Session, person_id: uuid.UUID) -> Person:

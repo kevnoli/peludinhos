@@ -20,13 +20,21 @@ router = admin_router("/foster-stays")
 
 NO_BODY = Body(default_factory=StatusChange)
 ENDED_TEXT = "Saiu do LT"
+OPENED_TEXTS = ("Foi para um LT", "Mudou de LT", "Voltou para um LT")
 
 
 def stay_entries(session: Session, stay: FosterStay, *, deleted: bool) -> list[TimelineEntry]:
     """The entries this stay wrote: "Foi para um LT" (or "Mudou de LT",
-    "Voltou para um LT") when it opened, and "Saiu do LT" if it was ended."""
+    "Voltou para um LT") when it opened, and "Saiu do LT" if it was ended
+    (its last update; a stay closed by "Mudou de LT" wrote no exit)."""
     entries = flow_entry(
-        session, stay, type_=TimelineType.foster_change, occurred_at=stay.started_at, deleted=deleted
+        session,
+        stay,
+        type_=TimelineType.foster_change,
+        occurred_at=stay.started_at,
+        texts=OPENED_TEXTS,
+        written_at=stay.created_at,
+        deleted=deleted,
     )
     if stay.ended_at is not None:
         entries += flow_entry(
@@ -34,8 +42,9 @@ def stay_entries(session: Session, stay: FosterStay, *, deleted: bool) -> list[T
             stay,
             type_=TimelineType.foster_change,
             occurred_at=stay.ended_at,
+            texts=(ENDED_TEXT,),
+            written_at=stay.updated_at,
             deleted=deleted,
-            text=ENDED_TEXT,
         )
     return entries
 
