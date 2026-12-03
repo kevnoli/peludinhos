@@ -3,6 +3,7 @@ import { PhLock, PhReceipt } from '@phosphor-icons/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
+import { ask } from '@/lib/confirm'
 import { moneyInput, parseMoney, toDay, todayISO } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
 import { api } from '@/services/api'
@@ -146,8 +147,14 @@ async function save() {
 }
 
 async function remove() {
-  if (!original.value || busy.value || !confirm('Excluir este gasto? Você pode restaurá-lo na Lixeira.'))
-    return
+  if (!original.value || busy.value) return
+  const ok = await ask({
+    title: 'Excluir este gasto?',
+    message: 'Você pode restaurá-lo na Lixeira.',
+    confirm: 'Excluir',
+    danger: true,
+  })
+  if (!ok) return
   busy.value = true
   error.value = ''
   try {

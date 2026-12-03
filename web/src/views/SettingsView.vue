@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watchEffect } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import { useToast } from '@/lib/toast'
-import { useUnsaved } from '@/lib/unsaved'
+import { useLeaveGuard } from '@/lib/confirm'
 import { useSettingsStore } from '@/stores/settings'
 import type { Settings } from '@/types/models'
 
@@ -30,7 +30,7 @@ watchEffect(() => {
   }
 })
 const dirty = computed(() => loaded.value && JSON.stringify(form) !== JSON.stringify(store.settings))
-useUnsaved(() => dirty.value)
+useLeaveGuard(() => dirty.value)
 
 async function save() {
   busy.value = true

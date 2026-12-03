@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
+import { ask } from '@/lib/confirm'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -7,6 +8,12 @@ const route = useRoute()
 const router = useRouter()
 
 async function logout() {
+  const ok = await ask({
+    title: 'Sair da conta?',
+    message: 'Para voltar, você vai precisar da senha.',
+    confirm: 'Sair',
+  })
+  if (!ok) return
   await auth.logout().catch(() => undefined)
   if (route.meta.admin) router.push('/')
 }

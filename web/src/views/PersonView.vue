@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import BackLink from '@/components/BackLink.vue'
 import PersonSheet from '@/components/PersonSheet.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
+import { ask } from '@/lib/confirm'
 import { dateLong, dateShort } from '@/lib/format'
 import { waLink, whatsappDisplay } from '@/lib/people'
 import { useToast } from '@/lib/toast'
@@ -61,7 +62,13 @@ async function remove() {
   const p = person.value
   if (!p) return
   if (!hasHistory.value) {
-    if (!confirm(`Excluir ${p.full_name}? Isso não pode ser desfeito.`)) return
+    const ok = await ask({
+      title: `Excluir ${p.full_name}?`,
+      message: 'Isso não pode ser desfeito.',
+      confirm: 'Excluir',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await api.deletePerson(p.id)
       router.replace({ name: 'people' })
@@ -70,12 +77,14 @@ async function remove() {
     }
     return
   }
-  if (
-    !confirm(
-      `Remover os dados de ${p.full_name}? Nome, WhatsApp, CPF, endereço, observações e termos são apagados de vez. As adoções e LTs continuam no histórico como "Pessoa removida".`,
-    )
-  )
-    return
+  const ok = await ask({
+    title: `Remover os dados de ${p.full_name}?`,
+    message:
+      'Nome, WhatsApp, CPF, endereço, observações e termos são apagados de vez. As adoções e LTs continuam no histórico como "Pessoa removida".',
+    confirm: 'Remover dados',
+    danger: true,
+  })
+  if (!ok) return
   try {
     person.value = await api.anonymizePerson(p.id)
     flash('Dados removidos.')

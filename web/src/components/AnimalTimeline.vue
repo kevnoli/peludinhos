@@ -2,6 +2,7 @@
 import { PhArrowRight, PhEye, PhEyeSlash, PhLock, PhTrash } from '@phosphor-icons/vue'
 import { ref } from 'vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
+import { ask } from '@/lib/confirm'
 import { dateLong } from '@/lib/format'
 import { eventIcon, eventLabel, statusLabel } from '@/lib/labels'
 import { api } from '@/services/api'
@@ -35,8 +36,14 @@ function toggle(e: TimelineEntry) {
   )
 }
 
-function remove(e: TimelineEntry) {
-  if (!confirm('Excluir este registro? Dá para restaurar pela Lixeira por 30 dias.')) return
+async function remove(e: TimelineEntry) {
+  const ok = await ask({
+    title: 'Excluir este registro?',
+    message: 'Dá para restaurar pela Lixeira por 30 dias.',
+    confirm: 'Excluir',
+    danger: true,
+  })
+  if (!ok) return
   run(e.id, () => api.deleteTimelineEntry(e.id), 'Registro excluído.')
 }
 </script>

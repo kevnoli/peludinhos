@@ -26,6 +26,7 @@ import PixCard from '@/components/PixCard.vue'
 import ReturnSheet from '@/components/ReturnSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import StatusSheet from '@/components/StatusSheet.vue'
+import { ask } from '@/lib/confirm'
 import { article, traitList } from '@/lib/animal'
 import { availableTemplates } from '@/lib/cards'
 import { dateLong, money } from '@/lib/format'
@@ -223,12 +224,13 @@ async function removeRelation(kind: 'adoption' | 'stay') {
   const rel = kind === 'adoption' ? a?.active_adoption : a?.current_stay
   if (!a || !rel) return
   const what = kind === 'adoption' ? 'a adoção' : 'o LT'
-  if (
-    !confirm(
-      `Excluir ${what} de ${a.name} com ${rel.person.full_name}? Use isso só para corrigir um registro feito por engano.`,
-    )
-  )
-    return
+  const ok = await ask({
+    title: `Excluir ${what} de ${a.name}?`,
+    message: `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano.`,
+    confirm: 'Excluir',
+    danger: true,
+  })
+  if (!ok) return
   const del = kind === 'adoption' ? api.deleteAdoption : api.deleteFosterStay
   try {
     await del(rel.id)

@@ -2,7 +2,9 @@
 import AppFooter from '@/components/AppFooter.vue'
 import AppHeader from '@/components/AppHeader.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
+import { pending } from '@/lib/confirm'
 </script>
 
 <template>
@@ -15,6 +17,7 @@ import OfflineBanner from '@/components/OfflineBanner.vue'
   <div v-if="$route.meta.hideFooter" class="nav-spacer" aria-hidden="true"></div>
   <AppFooter v-else />
   <BottomNav />
+  <ConfirmDialog v-if="pending" />
 </template>
 
 <style scoped>

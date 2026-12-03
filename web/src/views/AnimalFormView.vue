@@ -8,7 +8,7 @@ import { emptyAnimalInput } from '@/lib/animal'
 import { toDay } from '@/lib/format'
 import { prepareUpload } from '@/lib/image'
 import { statusLabel } from '@/lib/labels'
-import { useUnsaved } from '@/lib/unsaved'
+import { ask, useLeaveGuard } from '@/lib/confirm'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Animal, AnimalInput, PhotoAdmin } from '@/types/models'
@@ -26,7 +26,7 @@ const uploading = ref('')
 const { toast, flash } = useToast()
 const saved = ref(JSON.stringify(form.value))
 
-useUnsaved(() => JSON.stringify(form.value) !== saved.value)
+useLeaveGuard(() => JSON.stringify(form.value) !== saved.value)
 
 function fill(a: Animal) {
   form.value = {
@@ -126,15 +126,26 @@ async function photoAction(action: () => Promise<unknown>, msg: string) {
 }
 const makeCover = (p: PhotoAdmin) =>
   photoAction(() => api.updatePhoto(p.id, { is_cover: true }), 'Nova capa!')
-function removePhoto(p: PhotoAdmin) {
-  if (!confirm('Excluir esta foto? Dá para restaurar pela Lixeira por 30 dias.')) return
+async function removePhoto(p: PhotoAdmin) {
+  const ok = await ask({
+    title: 'Excluir esta foto?',
+    message: 'Dá para restaurar pela Lixeira por 30 dias.',
+    confirm: 'Excluir',
+    danger: true,
+  })
+  if (!ok) return
   photoAction(() => api.deletePhoto(p.id), 'Foto excluída.')
 }
 
 async function removeAnimal() {
   if (!animal.value) return
-  if (!confirm(`Excluir ${animal.value.name}? Some do site, mas dá para restaurar pela Lixeira por 30 dias.`))
-    return
+  const ok = await ask({
+    title: `Excluir ${animal.value.name}?`,
+    message: 'Some do site, mas dá para restaurar pela Lixeira por 30 dias.',
+    confirm: 'Excluir',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await api.deleteAnimal(props.id)
     saved.value = JSON.stringify(form.value)

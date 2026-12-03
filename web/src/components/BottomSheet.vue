@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
+import { askDiscard } from '@/lib/confirm'
 import { useOverlay } from '@/lib/overlay'
 import { useUnsaved } from '@/lib/unsaved'
 
@@ -16,8 +17,13 @@ const heading = ref<HTMLHeadingElement | null>(null)
 useUnsaved()
 useOverlay(heading)
 
-function close() {
-  if (!props.busy) emit('close')
+// Any input or change inside the form counts as an edit worth asking about.
+const touched = ref(false)
+
+async function close() {
+  if (props.busy) return
+  if (touched.value && !(await askDiscard())) return
+  emit('close')
 }
 </script>
 
@@ -30,6 +36,8 @@ function close() {
           aria-modal="true"
           :aria-labelledby="titleId"
           @submit.prevent="canSave && !busy && emit('submit')"
+          @input="touched = true"
+          @change="touched = true"
         >
           <header class="sheet-header">
             <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>

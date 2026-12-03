@@ -14,6 +14,7 @@ import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import NewAnimalSheet from '@/components/NewAnimalSheet.vue'
+import { ask } from '@/lib/confirm'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -33,6 +34,12 @@ const addingExpense = ref(false)
 const addingAnimal = computed(() => route.query.novo === 'animal')
 
 async function logout() {
+  const ok = await ask({
+    title: 'Sair da conta?',
+    message: 'Para voltar, você vai precisar da senha.',
+    confirm: 'Sair',
+  })
+  if (!ok) return
   await auth.logout().catch(() => undefined)
   void router.push('/')
 }

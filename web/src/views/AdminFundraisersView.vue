@@ -5,6 +5,7 @@ import AddFundraiser from '@/components/AddFundraiser.vue'
 import BackLink from '@/components/BackLink.vue'
 import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
 import { progress } from '@/lib/animal'
+import { ask } from '@/lib/confirm'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Fundraiser } from '@/types/models'
@@ -40,6 +41,14 @@ async function load() {
 load()
 
 async function toggle(f: Fundraiser) {
+  if (f.status === 'open') {
+    const ok = await ask({
+      title: `Concluir "${f.title}"?`,
+      message: 'O pedido deixa de aparecer como aberto no site. Dá para reabrir depois.',
+      confirm: 'Concluir',
+    })
+    if (!ok) return
+  }
   error.value = ''
   try {
     if (f.status === 'open') await api.closeFundraiser(f.id)

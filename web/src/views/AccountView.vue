@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import BackLink from '@/components/BackLink.vue'
-import { useUnsaved } from '@/lib/unsaved'
+import { useLeaveGuard } from '@/lib/confirm'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 
@@ -14,7 +14,7 @@ const busy = ref(false)
 const error = ref('')
 const done = ref(false)
 
-useUnsaved(() => !!(current.value || next.value || confirmNext.value))
+useLeaveGuard(() => !!(current.value || next.value || confirmNext.value))
 
 const mismatch = computed(() => !!confirmNext.value && next.value !== confirmNext.value)
 const canSave = computed(() => !!current.value && next.value.length >= 10 && next.value === confirmNext.value)
