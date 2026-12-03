@@ -9,7 +9,14 @@ import type { AnimalStatus } from '@/types/models'
  * "E agora a Luna está…?" Asked when ending a stay, and when deleting an
  * adoption or stay the current status depends on (spec §5).
  */
-const props = defineProps<{ title: string; question: string; withDate?: boolean; submitLabel?: string }>()
+const props = defineProps<{
+  title: string
+  question: string
+  /** What happens, shown above the question (e.g. when this sheet also confirms a delete). */
+  message?: string
+  withDate?: boolean
+  submitLabel?: string
+}>()
 const emit = defineEmits<{ choose: [status: AnimalStatus, date: string]; close: [] }>()
 
 const options = statusOrder.filter((s) => !flowStatuses.includes(s))
@@ -42,6 +49,7 @@ function submit() {
     @submit="submit"
     @close="emit('close')"
   >
+    <p v-if="message" class="message">{{ message }}</p>
     <label v-if="withDate" class="field">
       <span>Data</span>
       <input v-model="date" type="date" :max="todayISO()" required />
@@ -54,3 +62,9 @@ function submit() {
     </label>
   </BottomSheet>
 </template>
+
+<style scoped>
+.message {
+  margin: 0 0 0.9rem;
+}
+</style>

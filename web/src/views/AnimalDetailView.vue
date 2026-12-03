@@ -188,6 +188,7 @@ async function onFlowSaved(msg: string) {
 /** The "E agora…?" sheet: ending a stay, or a delete that needs the new status. */
 const statusAsk = ref<{
   title: string
+  message?: string
   withDate: boolean
   submitLabel: string
   run: (status: AnimalStatus, date: string) => Promise<unknown>
@@ -224,30 +225,32 @@ async function removeRelation(kind: 'adoption' | 'stay') {
   const rel = kind === 'adoption' ? a?.active_adoption : a?.current_stay
   if (!a || !rel) return
   const what = kind === 'adoption' ? 'a adoção' : 'o LT'
-  const ok = await ask({
-    title: `Excluir ${what} de ${a.name}?`,
-    message:
-      kind === 'adoption'
-        ? `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano: o "Adotad${article(a)}!" sai da linha do tempo junto.`
-        : `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano.`,
-    confirm: 'Excluir',
-    danger: true,
-  })
-  if (!ok) return
+  const message =
+    kind === 'adoption'
+      ? `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano: o "Adotad${article(a)}!" sai da linha do tempo junto.`
+      : `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano.`
   const del = kind === 'adoption' ? api.deleteAdoption : api.deleteFosterStay
+  const askStatus = () =>
+    (statusAsk.value = {
+      title: `Excluir ${what} de ${a.name}?`,
+      message,
+      withDate: false,
+      submitLabel: 'Excluir',
+      run: (status) => del(rel.id, status),
+      done: 'Excluído.',
+    })
+  // The status depends on it (Adotado needs the adoption, Em LT the stay):
+  // one sheet confirms and asks "E agora…?" together (spec §5).
+  if (a.status === (kind === 'adoption' ? 'adopted' : 'in_foster')) return askStatus()
+  const ok = await ask({ title: `Excluir ${what} de ${a.name}?`, message, confirm: 'Excluir', danger: true })
+  if (!ok) return
   try {
     await del(rel.id)
     await load()
     flash('Excluído.')
   } catch (e) {
     if (!needsStatus(e)) return flash((e as Error).message)
-    statusAsk.value = {
-      title: kind === 'adoption' ? 'Excluir adoção' : 'Excluir LT',
-      withDate: false,
-      submitLabel: 'Excluir',
-      run: (status) => del(rel.id, status),
-      done: 'Excluído.',
-    }
+    askStatus()
   }
 }
 
@@ -490,6 +493,7 @@ async function share() {
       v-if="statusAsk"
       ref="statusSheet"
       :title="statusAsk.title"
+      :message="statusAsk.message"
       :question="`E agora ${article(animal)} ${animal.name} está…?`"
       :with-date="statusAsk.withDate"
       :submit-label="statusAsk.submitLabel"

@@ -1,12 +1,45 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/services/api'
+import { ApiError } from '@/services/errors'
 import type { User } from '@/types/models'
 
 /**
  * The session is the API's httpOnly cookie; the page only asks who it
- * belongs to (`/api/auth/me`). Nothing about it is kept in storage.
+ * belongs to (`/api/auth/me`). Only the cookie can end it, and only the server
+ * can clear the cookie: a logout made offline is remembered on this device
+ * (no session data, just a flag) and finished as soon as there's a connection.
  */
+const PENDING_LOGOUT = 'peludinhos:logout-pendente'
+
+function pendingLogout(): boolean {
+  try {
+    return localStorage.getItem(PENDING_LOGOUT) === '1'
+  } catch {
+    return false
+  }
+}
+
+function setPendingLogout(on: boolean) {
+  try {
+    if (on) localStorage.setItem(PENDING_LOGOUT, '1')
+    else localStorage.removeItem(PENDING_LOGOUT)
+  } catch {
+    /* storage blocked: the logout just can't be retried later */
+  }
+}
+
+/** Ends the server session; false if there was no connection. */
+async function serverLogout(): Promise<boolean> {
+  try {
+    await api.logout()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 0) return false
+    // Any other answer (e.g. 401, already gone) means there's no session left.
+  }
+  setPendingLogout(false)
+  return true
+}
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   let checking: Promise<void> | null = null
@@ -21,23 +54,30 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Once per app start; offline or failing, the visitor just browses as public. */
   function ensure() {
-    checking ??= api
-      .me()
-      .then(set)
-      .catch(() => set(null))
+    checking ??= (async () => {
+      // A logout from offline that hasn't reached the server yet: finish it first.
+      if (pendingLogout() && !(await serverLogout())) return set(null)
+      set(await api.me())
+    })().catch(() => set(null))
     return checking
   }
 
+  // Back online with a logout still pending: send it now.
+  window.addEventListener('online', () => {
+    if (pendingLogout()) void serverLogout()
+  })
+
   async function login(email: string, password: string) {
     set(await api.login(email, password))
+    // The new session replaces the old one; don't end it on the next start.
+    setPendingLogout(false)
   }
 
+  /** Logs out here at once; offline, the server is told once there's a connection. */
   async function logout() {
-    try {
-      await api.logout()
-    } finally {
-      set(null)
-    }
+    setPendingLogout(true)
+    set(null)
+    await serverLogout()
   }
 
   /** A 401 from an admin call: the session ended elsewhere. */
