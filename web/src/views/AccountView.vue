@@ -5,7 +5,7 @@ import { useUnsaved } from '@/lib/unsaved'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 
-/** Minha conta: only the password changes here (spec §3). */
+/** Trocar senha: only the password changes here (spec §3). */
 const auth = useAuthStore()
 const current = ref('')
 const next = ref('')
@@ -37,11 +37,10 @@ async function save() {
 
 <template>
   <BackLink :to="{ name: 'admin' }" />
-  <h1>Minha <span class="script">conta</span></h1>
+  <h1>Trocar senha</h1>
   <p class="muted">{{ auth.user?.name }} · {{ auth.user?.email }}</p>
 
   <form class="card form" @submit.prevent="canSave && !busy && save()">
-    <h2>Trocar senha</h2>
     <label class="field">
       <span>Senha atual</span>
       <input v-model="current" type="password" autocomplete="current-password" required />

@@ -93,7 +93,7 @@ const system = computed<Row[]>(() => [
           ? `${plural(trashCount.value, 'item', 'itens')} · guardados por 30 dias`
           : 'Vazia',
   },
-  { to: { name: 'account' }, icon: PhKey, title: 'Minha conta', sub: 'Trocar senha' },
+  { to: { name: 'account' }, icon: PhKey, title: 'Trocar senha' },
 ])
 </script>
 

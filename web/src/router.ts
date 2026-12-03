@@ -94,7 +94,7 @@ export const router = createRouter({
       path: '/admin/conta',
       name: 'account',
       component: () => import('@/views/AccountView.vue'),
-      meta: { title: 'Minha conta', admin: true, hideFooter: true },
+      meta: { title: 'Trocar senha', admin: true, hideFooter: true },
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
