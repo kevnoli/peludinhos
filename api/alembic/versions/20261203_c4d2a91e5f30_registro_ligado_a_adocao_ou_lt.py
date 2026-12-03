@@ -37,37 +37,10 @@ def upgrade() -> None:
     )
     op.create_index("ix_timeline_adoption_id", "timeline", ["adoption_id"])
     op.create_index("ix_timeline_foster_stay_id", "timeline", ["foster_stay_id"])
-    # Existing rows, best effort: the entry the flow wrote in the same request.
-    # Only unambiguous pairs (one entry for one record): a wrong link would make
-    # a delete hide another record's entry; an unlinked one can go by hand.
-    near = "abs(extract(epoch from t.created_at - {})) < 5"
-    link(
-        "adoption_id",
-        f"""SELECT t.id AS tid, a.id AS rid FROM timeline t JOIN adoptions a
-            ON t.animal_id = a.animal_id AND t.type = 'adoption' AND t.occurred_at = a.adopted_at
-           AND t.text IN ('Adotado!', 'Adotada!')
-           AND {near.format("a.created_at")}""",
-    )
-    link(
-        "foster_stay_id",
-        f"""SELECT t.id AS tid, s.id AS rid FROM timeline t JOIN foster_stays s
-            ON t.animal_id = s.animal_id AND t.type = 'foster_change' AND t.occurred_at = s.started_at
-           AND t.text IN ('Foi para um LT', 'Mudou de LT', 'Voltou para um LT')
-           AND {near.format("s.created_at")}""",
-    )
-    # "Saiu do LT" isn't backfilled: a stay's end time isn't kept (updated_at
-    # moves on delete and restore), so there's nothing reliable to match on.
-
-
-def link(column: str, candidates: str) -> None:
-    op.execute(f"""
-        WITH m AS ({candidates}),
-        u AS (
-            SELECT tid, rid FROM m
-            WHERE tid IN (SELECT tid FROM m GROUP BY tid HAVING count(*) = 1)
-              AND rid IN (SELECT rid FROM m GROUP BY rid HAVING count(*) = 1)
-        )
-        UPDATE timeline SET {column} = u.rid FROM u WHERE timeline.id = u.tid AND timeline.{column} IS NULL""")
+    # No backfill: entries written before this stay unlinked. Matching them by
+    # date and time can't rule out linking the wrong one, and a wrong link
+    # would hide another record's public entry. If an old adoption or stay is
+    # deleted, its entry stays and can be deleted by hand.
 
 
 def downgrade() -> None:
