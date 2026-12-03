@@ -152,17 +152,17 @@ _PUBLISH = "publish_after_commit"
 
 @event.listens_for(Session, "before_flush")
 def _track(session: Session, _ctx, _instances) -> None:
-    touched = session.info.setdefault(_TOUCHED, set())
+    touched = session.info.setdefault(_TOUCHED, {})
     for obj in (*session.new, *session.dirty):
         if isinstance(obj, Photo):
-            touched.add(obj)
+            touched[obj.id] = obj
 
 
 @event.listens_for(Session, "before_commit")
 def _withdraw_before_commit(session: Session) -> None:
     session.flush()
     publish: list[str] = []
-    for photo in session.info.pop(_TOUCHED, set()):
+    for photo in session.info.pop(_TOUCHED, {}).values():
         if should_be_public(photo):
             publish.append(photo.path)
         else:

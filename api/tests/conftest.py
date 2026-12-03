@@ -22,16 +22,20 @@ with psycopg.connect(_ADMIN_URL, autocommit=True) as conn:
     conn.execute(f"DROP DATABASE IF EXISTS {_TEST_DB} WITH (FORCE)")
     conn.execute(f"CREATE DATABASE {_TEST_DB}")
 
+from alembic.config import Config as AlembicConfig  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, SQLModel, text  # noqa: E402
 
+from alembic import command as alembic_command  # noqa: E402
 from app import models  # noqa: E402, F401
 from app.auth import login_limiter, set_password  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.user import User  # noqa: E402
 
-SQLModel.metadata.create_all(engine)
+# Build the schema from the migrations, so the tests also check them.
+_alembic_cfg = AlembicConfig(str(Path(__file__).parents[1] / "alembic.ini"))
+alembic_command.upgrade(_alembic_cfg, "head")
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "senha-forte-123"
@@ -40,7 +44,7 @@ ADMIN_PASSWORD = "senha-forte-123"
 @pytest.fixture(autouse=True)
 def _clean():
     yield
-    tables = ", ".join(t.name for t in SQLModel.metadata.sorted_tables)
+    tables = ", ".join(t.name for t in SQLModel.metadata.sorted_tables)  # not alembic_version
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     login_limiter.reset()

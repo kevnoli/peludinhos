@@ -19,7 +19,7 @@ class AppSettings(SettingsBase, TimestampMixin, table=True):
 
     __tablename__ = "settings"
 
-    id: int = Field(default=1, primary_key=True)
+    id: int = Field(default=1, primary_key=True, sa_column_kwargs={"autoincrement": False})
 
 
 class SettingsRead(SettingsBase):
