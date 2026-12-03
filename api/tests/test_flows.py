@@ -263,3 +263,47 @@ def test_person_with_only_deleted_history_reports_it(admin_client):
     admin_client.request("DELETE", f"/api/admin/foster-stays/{stay['id']}", json={"status": "available"})
     detail = admin_client.get(f"/api/admin/people/{person['id']}").json()
     assert detail["foster_stays"] == [] and detail["has_history"] is True
+
+
+def test_deleting_a_changed_stay_takes_its_own_entry(admin_client, client):
+    animal = new_animal(admin_client)
+    foster(admin_client, animal["id"], new_person(admin_client)["id"], "2026-11-25")
+    second = foster(
+        admin_client,
+        animal["id"],
+        new_person(admin_client, name="B", whatsapp="77911112222")["id"],
+        "2026-11-25",
+    ).json()
+    assert public_texts(client, animal).count("Mudou de LT") == 1
+    r = admin_client.request(
+        "DELETE", f"/api/admin/foster-stays/{second['id']}", json={"status": "available"}
+    )
+    assert r.status_code == 204
+    texts = public_texts(client, animal)
+    assert "Mudou de LT" not in texts and "Foi para um LT" in texts
+
+
+def test_deleting_the_older_same_day_adoption_keeps_the_newer_entry(admin_client, client):
+    animal = new_animal(admin_client, name="Luna", sex="female")
+    maria = new_person(admin_client, adopter=True)
+    lt = new_person(admin_client, name="LT Ana", whatsapp="77911112222")
+    first = adopt(admin_client, animal["id"], maria["id"]).json()
+    body = {"returned_at": "2026-11-30", "foster_person_id": lt["id"]}
+    admin_client.post(f"/api/admin/adoptions/{first['id']}/return", json=body)
+    adopt(admin_client, animal["id"], maria["id"])
+    admin_client.request("DELETE", f"/api/admin/adoptions/{first['id']}")
+    entries = client.get(f"/api/animals/{animal['slug']}/timeline").json()
+    assert [e["text"] for e in entries].count("Adotada!") == 1
+
+
+def test_deleting_an_ended_stay_takes_its_exit_entry(admin_client, client):
+    animal = new_animal(admin_client)
+    stay = foster(admin_client, animal["id"], new_person(admin_client)["id"]).json()
+    end = {"ended_at": "2026-11-28", "next_status": "available"}
+    assert admin_client.post(f"/api/admin/foster-stays/{stay['id']}/end", json=end).status_code == 200
+    assert admin_client.request("DELETE", f"/api/admin/foster-stays/{stay['id']}").status_code == 204
+    texts = public_texts(client, animal)
+    assert "Saiu do LT" not in texts and "Foi para um LT" not in texts
+    assert admin_client.post(f"/api/admin/foster-stays/{stay['id']}/restore").status_code == 200
+    texts = public_texts(client, animal)
+    assert texts.count("Saiu do LT") == 1 and texts.count("Foi para um LT") == 1

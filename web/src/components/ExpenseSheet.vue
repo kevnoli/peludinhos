@@ -185,9 +185,9 @@ async function remove() {
         <label class="field">
           <span>Valor em R$</span>
           <input v-model="amount" inputmode="decimal" placeholder="0,00" required />
-          <small v-if="amount && !amountCents" class="error">Informe um valor maior que zero.</small>
         </label>
       </div>
+      <small v-if="amount && !amountCents" class="error amount-error">Informe um valor maior que zero.</small>
       <label class="field">
         <span>Categoria</span>
         <select v-model="category" required>
@@ -269,8 +269,13 @@ fieldset {
   /* When one label wraps, the inputs still line up. */
   align-items: end;
 }
-.row .field {
+.row .field,
+.row input {
   min-width: 0;
+}
+.amount-error {
+  display: block;
+  margin: -0.4rem 0 0.8rem;
 }
 .receipt,
 .check {

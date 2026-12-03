@@ -17,7 +17,7 @@ const error = ref('')
 const q = ref('')
 
 function load() {
-  loading.value = true
+  loading.value = !all.value.length
   error.value = ''
   api
     .listAnimals()
@@ -26,10 +26,9 @@ function load() {
     .finally(() => (loading.value = false))
 }
 load()
-// Opened offline: load once the connection is back.
-const retry = () => error.value && load()
-onMounted(() => window.addEventListener('online', retry))
-onBeforeUnmount(() => window.removeEventListener('online', retry))
+// Back online: refresh (the list may be stale, or never loaded).
+onMounted(() => window.addEventListener('online', load))
+onBeforeUnmount(() => window.removeEventListener('online', load))
 
 type Filter = AnimalStatus | 'all' | 'help'
 const needsHelp = (a: Animal) => a.open_requests.length > 0

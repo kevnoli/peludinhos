@@ -271,8 +271,12 @@ async function share() {
       /* cancelled */
     }
   } else {
-    await navigator.clipboard?.writeText(url)
-    flash('Link copiado!')
+    try {
+      await navigator.clipboard.writeText(url)
+      flash('Link copiado!')
+    } catch {
+      flash(`Não deu para copiar. O link é ${url}`)
+    }
   }
 }
 </script>

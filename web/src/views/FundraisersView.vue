@@ -13,6 +13,7 @@ import type { Fundraiser } from '@/types/models'
 const auth = useAuthStore()
 const items = ref<Fundraiser[]>([])
 const error = ref('')
+const loaded = ref(false)
 const tab = ref<Fundraiser['status']>('open')
 const adding = ref(false)
 const { toast, flash } = useToast()
@@ -25,6 +26,7 @@ function load() {
       error.value = ''
     })
     .catch((e: Error) => (error.value = e.message))
+    .finally(() => (loaded.value = true))
 }
 watch(() => auth.isAdmin, load, { immediate: true })
 
@@ -60,7 +62,7 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
 
   <div class="tabs" role="tablist">
     <button role="tab" :aria-selected="tab === 'open'" :class="{ on: tab === 'open' }" @click="tab = 'open'">
-      Abertos ({{ openCount }})
+      Abertos<template v-if="loaded"> ({{ openCount }})</template>
     </button>
     <button
       role="tab"
@@ -75,6 +77,7 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   <div class="stack">
     <FundraiserCard v-for="f in visible" :key="f.id" :fundraiser="f" @updated="onUpdated" />
     <p v-if="error" class="empty">{{ error }}</p>
+    <p v-else-if="!loaded" class="empty" role="status">Carregando…</p>
     <p v-else-if="!visible.length" class="empty">Nada por aqui.</p>
   </div>
 

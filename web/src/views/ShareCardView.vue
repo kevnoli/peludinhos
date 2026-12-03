@@ -159,8 +159,10 @@ function caption(): string {
   const name = animal.value?.name ?? ''
   const s = settingsStore.settings
   switch (template.value) {
-    case 'missing':
-      return `Procura-se ${name}! Se viu, avise ${s?.adoption_contact_name} ${s?.adoption_contact_phone}. ${pageUrl()}`
+    case 'missing': {
+      const contact = [s?.adoption_contact_name, s?.adoption_contact_phone].filter(Boolean).join(' ')
+      return `Procura-se ${name}!${contact ? ` Se viu, avise ${contact}.` : ''} ${pageUrl()}`
+    }
     case 'help': {
       const request = requests.value.find((item) => item.id === requestId.value)
       return request?.status === 'closed'

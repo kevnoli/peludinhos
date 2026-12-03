@@ -8,7 +8,7 @@ active adoption and an open stay can't coexist.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
@@ -39,28 +39,36 @@ def open_stay(session: Session, animal_id: uuid.UUID) -> FosterStay | None:
     ).first()
 
 
+# An entry a flow wrote is created in the same request as the flow's record.
+SAME_REQUEST = timedelta(minutes=1)
+
+
 def flow_entry(
     session: Session,
-    animal_id: uuid.UUID,
+    record: Adoption | FosterStay,
     *,
     type_: TimelineType,
-    new_status: AnimalStatus,
     occurred_at: datetime,
-    deleted_at: datetime | None = None,
+    deleted: bool,
+    text: str | None = None,
 ) -> list[TimelineEntry]:
-    """The public entry a flow wrote when it started (Registrar adoção's
-    "Adotado(a)!", an LT's "Foi para um LT"): same animal, type, status and
-    day. At most one, so a second flow on the same day keeps its own entry.
-    With `deleted_at`, the one deleted together with the flow's record."""
+    """The public entry a flow wrote for `record` (Registrar adoção's
+    "Adotado(a)!", an LT's "Foi para um LT" / "Mudou de LT"): same animal,
+    type and day, created with the record (the nearest such entry, so another
+    flow on the same day keeps its own). Deleted: only the one deleted with it."""
     q = select(TimelineEntry).where(
-        TimelineEntry.animal_id == animal_id,
+        TimelineEntry.animal_id == record.animal_id,
         TimelineEntry.type == type_,
-        TimelineEntry.new_status == new_status,
         TimelineEntry.occurred_at == occurred_at,
     )
-    if deleted_at is not None:
-        q = q.where(TimelineEntry.deleted_at == deleted_at).execution_options(**INCLUDE_DELETED)
-    return list(session.exec(q.order_by(col(TimelineEntry.created_at).desc()).limit(1)))
+    if text is not None:
+        q = q.where(TimelineEntry.text == text)
+    if deleted:
+        q = q.where(TimelineEntry.deleted_at == record.deleted_at).execution_options(**INCLUDE_DELETED)
+    if text is not None:  # a closing entry: written later, when the flow ended
+        return list(session.exec(q.limit(1)))
+    near = [e for e in session.exec(q) if abs(e.created_at - record.created_at) <= SAME_REQUEST]
+    return sorted(near, key=lambda e: abs(e.created_at - record.created_at))[:1]
 
 
 def usable_person(session: Session, person_id: uuid.UUID) -> Person:

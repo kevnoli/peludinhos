@@ -75,7 +75,7 @@ watch(
     <legend>Cuidados</legend>
     <label v-for="(label, k) in traitLabels" :key="k" class="check">
       <input v-model="form.traits[k]" type="checkbox" />
-      <span>{{ k === 'neutered' && form.sex === 'female' ? 'Castrada' : label }}</span>
+      <span>{{ form.sex === 'female' && k !== 'docile' ? label.replace(/o$/, 'a') : label }}</span>
     </label>
   </fieldset>
 

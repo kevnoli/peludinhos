@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { askDiscard } from '@/lib/confirm'
 import { useOverlay } from '@/lib/overlay'
 import { useUnsaved } from '@/lib/unsaved'
@@ -27,6 +28,10 @@ useOverlay(heading)
 
 // Any input or change inside the form counts as an edit worth asking about.
 const touched = ref(false)
+
+// Browser Back with a draft in the sheet asks first, like Cancelar. (While
+// saving, the page that opened the sheet may navigate on purpose.)
+onBeforeRouteLeave(() => (touched.value && !props.busy ? askDiscard() : true))
 
 async function close() {
   if (props.busy) return
