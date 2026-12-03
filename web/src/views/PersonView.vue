@@ -46,9 +46,7 @@ const address = computed(() => {
   const cep = p.cep ? `CEP ${p.cep.slice(0, 5)}-${p.cep.slice(5)}` : ''
   return [line1, p.neighborhood, p.city, cep].filter(Boolean).join(' · ')
 })
-const hasHistory = computed(
-  () => !!person.value && (person.value.adoptions.length > 0 || person.value.foster_stays.length > 0),
-)
+const hasHistory = computed(() => !!person.value?.has_history)
 
 async function showCpf() {
   try {

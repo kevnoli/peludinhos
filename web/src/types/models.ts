@@ -205,6 +205,8 @@ export interface Person extends PersonFields {
   adoptions: Adoption[]
   /** Current first. */
   foster_stays: FosterStay[]
+  /** Deleted adoptions or stays count too: then only "Remover dados" applies. */
+  has_history: boolean
 }
 
 export interface NewAdoption {

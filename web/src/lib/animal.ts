@@ -26,11 +26,11 @@ export function basicFacts(a: Pick<Animal, 'sex' | 'age_estimate' | 'size' | 'sp
   )
 }
 
-/** Only the traits the animal has, with the feminine form where it applies. */
+/** Only the traits the animal has, feminine for a female (Castrada, Vermifugada). */
 export function traitList(a: Pick<Animal, 'traits' | 'sex'>): string[] {
   return (Object.keys(traitLabels) as (keyof typeof traitLabels)[])
     .filter((k) => a.traits[k])
-    .map((k) => (k === 'neutered' && a.sex === 'female' ? 'Castrada' : traitLabels[k]))
+    .map((k) => (a.sex === 'female' && k !== 'docile' ? traitLabels[k].replace(/o$/, 'a') : traitLabels[k]))
 }
 
 export const article = (a: Pick<Animal, 'sex'>) => (a.sex === 'female' ? 'a' : 'o')

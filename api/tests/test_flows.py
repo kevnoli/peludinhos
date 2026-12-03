@@ -227,3 +227,39 @@ def test_deleting_adoption_takes_its_public_entry(admin_client, client):
     r = admin_client.post(f"/api/admin/adoptions/{a['id']}/restore", json={"status": "adopted"})
     assert r.status_code == 200
     assert public_texts(client, animal).count("Adotada!") == 1
+
+
+def test_deleting_one_adoption_keeps_another_on_the_same_day(admin_client, client):
+    animal = new_animal(admin_client, name="Luna", sex="female")
+    maria = new_person(admin_client, adopter=True)
+    lt = new_person(admin_client, name="LT Ana", whatsapp="77911112222")
+    first = adopt(admin_client, animal["id"], maria["id"]).json()
+    body = {"returned_at": "2026-11-30", "foster_person_id": lt["id"]}
+    assert admin_client.post(f"/api/admin/adoptions/{first['id']}/return", json=body).status_code == 200
+    second = adopt(admin_client, animal["id"], maria["id"]).json()
+    assert public_texts(client, animal).count("Adotada!") == 2
+    r = admin_client.request("DELETE", f"/api/admin/adoptions/{second['id']}", json={"status": "available"})
+    assert r.status_code == 204
+    assert public_texts(client, animal).count("Adotada!") == 1
+
+
+def test_deleting_stay_takes_its_public_entry_and_hides_it_from_trash(admin_client, client):
+    animal = new_animal(admin_client)
+    stay = foster(admin_client, animal["id"], new_person(admin_client)["id"]).json()
+    assert "Foi para um LT" in public_texts(client, animal)
+    r = admin_client.request("DELETE", f"/api/admin/foster-stays/{stay['id']}", json={"status": "available"})
+    assert r.status_code == 204
+    assert "Foi para um LT" not in public_texts(client, animal)
+    assert not [i for i in admin_client.get("/api/admin/trash").json() if i["entity"] == "timeline"]
+    r = admin_client.post(f"/api/admin/foster-stays/{stay['id']}/restore", json={"status": "in_foster"})
+    assert r.status_code == 200
+    assert public_texts(client, animal).count("Foi para um LT") == 1
+
+
+def test_person_with_only_deleted_history_reports_it(admin_client):
+    animal = new_animal(admin_client)
+    person = new_person(admin_client)
+    stay = foster(admin_client, animal["id"], person["id"]).json()
+    admin_client.request("DELETE", f"/api/admin/foster-stays/{stay['id']}", json={"status": "available"})
+    detail = admin_client.get(f"/api/admin/people/{person['id']}").json()
+    assert detail["foster_stays"] == [] and detail["has_history"] is True

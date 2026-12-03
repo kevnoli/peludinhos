@@ -9,8 +9,10 @@ from sqlmodel import col, select
 
 from app.crud import TRASH_DAYS
 from app.db import INCLUDE_DELETED, SessionDep
+from app.models.adoption import Adoption
 from app.models.animal import Animal
 from app.models.expense import Expense
+from app.models.foster_stay import FosterStay
 from app.models.photo import Photo
 from app.models.timeline import TimelineEntry
 from app.routers.admin import admin_router
@@ -38,6 +40,13 @@ def trash(session: SessionDep):
             select(Animal).where(col(Animal.deleted_at).is_not(None)).execution_options(**q)
         )
     }
+    # Adoptions and stays aren't in the Lixeira (spec §8): the entry one took
+    # with it stays out too, or restoring it alone would republish "Adotado!".
+    with_flow = {
+        (r.animal_id, r.deleted_at)
+        for model in (Adoption, FosterStay)
+        for r in session.exec(select(model).where(col(model.deleted_at) >= since).execution_options(**q))
+    }
     items: list[TrashItem] = []
 
     def add(entity, id_, label, animal_id, deleted_at: datetime | None) -> None:
@@ -58,6 +67,8 @@ def trash(session: SessionDep):
     ):
         if e.photo_id:
             with_owner.add((e.photo_id, e.deleted_at))
+        if (e.animal_id, e.deleted_at) in with_flow:
+            continue
         add("timeline", e.id, e.text[:80] or e.type, e.animal_id, e.deleted_at)
 
     for e in session.exec(select(Expense).where(col(Expense.deleted_at) >= since).execution_options(**q)):

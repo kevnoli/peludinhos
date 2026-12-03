@@ -85,3 +85,5 @@ class PersonDetail(PersonRead):
 
     adoptions: list[AdoptionRead] = []
     foster_stays: list[FosterStayRead] = []
+    # Deleted adoptions or stays count: such a person can only be anonymized.
+    has_history: bool = False

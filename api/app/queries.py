@@ -44,6 +44,7 @@ from app.models.photo import Photo, PhotoOwnerKind
 from app.models.settings import AppSettings
 from app.models.timeline import TimelineEntry, TimelineRead
 from app.photos import photo_admin_read, photo_read, should_be_public
+from app.relations import has_history
 from app.timeutil import TZ
 
 
@@ -333,6 +334,7 @@ def person_detail(session: Session, person: Person) -> PersonDetail:
             "missing_for_adoption": missing_for_adoption(person),
             "adoptions": adoption_reads(session, list(adoptions)),
             "foster_stays": stay_reads(session, list(stays)),
+            "has_history": has_history(session, person.id),
         },
     )
 

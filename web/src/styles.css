@@ -183,6 +183,13 @@ svg {
 .btn.coral {
   background: var(--coral);
 }
+/* Destructive confirms (Excluir): not coral, which is for calls to action. */
+.btn.danger {
+  background: var(--error);
+}
+.btn.danger:hover {
+  background: #93201a;
+}
 .btn.coral:hover {
   background: #d4475a;
 }
@@ -364,7 +371,7 @@ textarea {
   background: var(--brown);
   color: #fff;
   padding: 0.6rem 1.1rem;
-  border-radius: 999px;
+  border-radius: 1.2rem;
   font-weight: 700;
   text-align: center;
   z-index: 60;

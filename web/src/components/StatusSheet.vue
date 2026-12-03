@@ -16,6 +16,7 @@ const props = defineProps<{
   message?: string
   withDate?: boolean
   submitLabel?: string
+  danger?: boolean
 }>()
 const emit = defineEmits<{ choose: [status: AnimalStatus, date: string]; close: [] }>()
 
@@ -46,6 +47,7 @@ function submit() {
     :busy="busy"
     :error="error"
     :submit-label="submitLabel ?? 'Salvar'"
+    :danger="danger"
     @submit="submit"
     @close="emit('close')"
   >

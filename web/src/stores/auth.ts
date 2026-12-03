@@ -29,13 +29,13 @@ function setPendingLogout(on: boolean) {
   }
 }
 
-/** Ends the server session; false if there was no connection. */
+/** Ends the server session; false if it couldn't (offline, server error). */
 async function serverLogout(): Promise<boolean> {
   try {
     await api.logout()
   } catch (e) {
-    if (e instanceof ApiError && e.status === 0) return false
-    // Any other answer (e.g. 401, already gone) means there's no session left.
+    // 401: the session is already gone. Anything else: keep trying.
+    if (!(e instanceof ApiError && e.status === 401)) return false
   }
   setPendingLogout(false)
   return true

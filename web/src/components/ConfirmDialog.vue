@@ -19,7 +19,7 @@ useOverlay(cancelButton)
           <button ref="cancelButton" type="button" class="btn ghost" @click="answer(false)">
             {{ pending.cancel ?? 'Cancelar' }}
           </button>
-          <button type="button" class="btn" :class="{ coral: pending.danger }" @click="answer(true)">
+          <button type="button" class="btn" :class="{ danger: pending.danger }" @click="answer(true)">
             {{ pending.confirm }}
           </button>
         </div>

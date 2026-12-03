@@ -39,6 +39,30 @@ def open_stay(session: Session, animal_id: uuid.UUID) -> FosterStay | None:
     ).first()
 
 
+def flow_entry(
+    session: Session,
+    animal_id: uuid.UUID,
+    *,
+    type_: TimelineType,
+    new_status: AnimalStatus,
+    occurred_at: datetime,
+    deleted_at: datetime | None = None,
+) -> list[TimelineEntry]:
+    """The public entry a flow wrote when it started (Registrar adoção's
+    "Adotado(a)!", an LT's "Foi para um LT"): same animal, type, status and
+    day. At most one, so a second flow on the same day keeps its own entry.
+    With `deleted_at`, the one deleted together with the flow's record."""
+    q = select(TimelineEntry).where(
+        TimelineEntry.animal_id == animal_id,
+        TimelineEntry.type == type_,
+        TimelineEntry.new_status == new_status,
+        TimelineEntry.occurred_at == occurred_at,
+    )
+    if deleted_at is not None:
+        q = q.where(TimelineEntry.deleted_at == deleted_at).execution_options(**INCLUDE_DELETED)
+    return list(session.exec(q.order_by(col(TimelineEntry.created_at).desc()).limit(1)))
+
+
 def usable_person(session: Session, person_id: uuid.UUID) -> Person:
     person = get_or_404(session, Person, person_id, msg="Pessoa não encontrada.")
     if person.anonymized_at is not None:

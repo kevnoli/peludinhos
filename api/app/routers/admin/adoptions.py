@@ -4,7 +4,7 @@ adoção" is POST /api/admin/animals/{id}/adoptions."""
 import uuid
 
 from fastapi import Body, Response, status
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from app.crud import (
     RESTORE_PARENT_FIRST,
@@ -16,7 +16,7 @@ from app.crud import (
     soft_delete,
     unprocessable,
 )
-from app.db import INCLUDE_DELETED, SessionDep
+from app.db import SessionDep
 from app.models.adoption import Adoption, AdoptionRead, AdoptionReturn, AdoptionStatus, AdoptionUpdate
 from app.models.animal import Animal, AnimalStatus, StatusChange
 from app.models.private_file import PrivateFile, PrivateFileKind
@@ -26,6 +26,7 @@ from app.relations import (
     add_entry,
     apply_status_change,
     check_relations,
+    flow_entry,
     lock_animal,
     start_stay,
     usable_person,
@@ -50,19 +51,16 @@ def check_term(session: Session, term_file_id: uuid.UUID | None) -> None:
         raise unprocessable("Termo de adoção não encontrado.")
 
 
-def adopted_entries(session: Session, adoption: Adoption, *, deleted: bool) -> list[TimelineEntry]:
-    """The "Adotado(a)!" entry that Registrar adoção wrote for this adoption:
-    same animal, type adoption, status Adotado, on the adoption date. On
-    restore, only the one deleted together with it (same deleted_at)."""
-    q = select(TimelineEntry).where(
-        TimelineEntry.animal_id == adoption.animal_id,
-        TimelineEntry.type == TimelineType.adoption,
-        TimelineEntry.new_status == AnimalStatus.adopted,
-        TimelineEntry.occurred_at == adoption.adopted_at,
+def adopted_entry(session: Session, adoption: Adoption, *, deleted: bool) -> list[TimelineEntry]:
+    """The "Adotado(a)!" entry Registrar adoção wrote for this adoption."""
+    return flow_entry(
+        session,
+        adoption.animal_id,
+        type_=TimelineType.adoption,
+        new_status=AnimalStatus.adopted,
+        occurred_at=adoption.adopted_at,
+        deleted_at=adoption.deleted_at if deleted else None,
     )
-    if deleted:
-        q = q.where(TimelineEntry.deleted_at == adoption.deleted_at).execution_options(**INCLUDE_DELETED)
-    return list(session.exec(q))
 
 
 @router.get("/{adoption_id}", response_model=AdoptionRead)
@@ -123,7 +121,7 @@ def delete_adoption(adoption_id: uuid.UUID, session: SessionDep, body: StatusCha
     adoption = get_or_404(session, Adoption, adoption_id, msg="Adoção não encontrada.")
     animal = lock_animal(session, adoption.animal_id)
     # A mistaken adoption takes its public "Adotado(a)!" entry with it.
-    soft_delete(session, adoption, adopted_entries(session, adoption, deleted=False))
+    soft_delete(session, adoption, adopted_entry(session, adoption, deleted=False))
     apply_status_change(session, animal, body.status)
     session.commit()
 
@@ -134,7 +132,7 @@ def restore_adoption(adoption_id: uuid.UUID, session: SessionDep, body: StatusCh
     if not alive(session, Animal, adoption.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
     animal = lock_animal(session, adoption.animal_id)
-    restore(session, adoption, adopted_entries(session, adoption, deleted=True))
+    restore(session, adoption, adopted_entry(session, adoption, deleted=True))
     apply_status_change(session, animal, body.status)
     session.commit()
     session.refresh(adoption)

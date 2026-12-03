@@ -270,7 +270,7 @@ const system = computed<Row[]>(() => [
   white-space: nowrap;
 }
 .sub.warn {
-  color: var(--coral);
+  color: var(--error);
   font-weight: 700;
 }
 .badge {

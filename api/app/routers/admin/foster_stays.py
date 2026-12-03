@@ -8,17 +8,30 @@ from sqlmodel import Session
 
 from app.crud import RESTORE_PARENT_FIRST, alive, conflict, get_or_404, restore, soft_delete, unprocessable
 from app.db import SessionDep
-from app.models.animal import FLOW_STATUSES, Animal, StatusChange
+from app.models.animal import FLOW_STATUSES, Animal, AnimalStatus, StatusChange
 from app.models.foster_stay import FosterEnd, FosterStay, FosterStayRead
-from app.models.timeline import TimelineType
+from app.models.timeline import TimelineEntry, TimelineType
 from app.queries import stay_reads
-from app.relations import add_entry, apply_status_change, check_relations, lock_animal
+from app.relations import add_entry, apply_status_change, check_relations, flow_entry, lock_animal
 from app.routers.admin import admin_router
 from app.timeutil import day_at_noon
 
 router = admin_router("/foster-stays")
 
 NO_BODY = Body(default_factory=StatusChange)
+
+
+def opening_entry(session: Session, stay: FosterStay, *, deleted: bool) -> list[TimelineEntry]:
+    """The "Foi para um LT" (or "Mudou de LT", "Voltou para um LT") entry
+    written when this stay opened."""
+    return flow_entry(
+        session,
+        stay.animal_id,
+        type_=TimelineType.foster_change,
+        new_status=AnimalStatus.in_foster,
+        occurred_at=stay.started_at,
+        deleted_at=stay.deleted_at if deleted else None,
+    )
 
 
 def stay_read(session: Session, stay: FosterStay) -> FosterStayRead:
@@ -63,7 +76,8 @@ def end_stay(stay_id: uuid.UUID, body: FosterEnd, session: SessionDep):
 def delete_stay(stay_id: uuid.UUID, session: SessionDep, body: StatusChange = NO_BODY):
     stay = get_or_404(session, FosterStay, stay_id, msg="LT não encontrado.")
     animal = lock_animal(session, stay.animal_id)
-    soft_delete(session, stay)
+    # A mistaken stay takes its public "Foi para um LT" entry with it.
+    soft_delete(session, stay, opening_entry(session, stay, deleted=False))
     apply_status_change(session, animal, body.status)
     session.commit()
 
@@ -74,7 +88,7 @@ def restore_stay(stay_id: uuid.UUID, session: SessionDep, body: StatusChange = N
     if not alive(session, Animal, stay.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
     animal = lock_animal(session, stay.animal_id)
-    restore(session, stay)
+    restore(session, stay, opening_entry(session, stay, deleted=True))
     apply_status_change(session, animal, body.status)
     session.commit()
     session.refresh(stay)

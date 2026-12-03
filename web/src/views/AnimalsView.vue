@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PhHeart, PhMagnifyingGlass } from '@phosphor-icons/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AnimalCard from '@/components/AnimalCard.vue'
 import GroupLink from '@/components/GroupLink.vue'
@@ -16,11 +16,20 @@ const loading = ref(true)
 const error = ref('')
 const q = ref('')
 
-api
-  .listAnimals()
-  .then((a) => (all.value = a))
-  .catch((e: Error) => (error.value = e.message))
-  .finally(() => (loading.value = false))
+function load() {
+  loading.value = true
+  error.value = ''
+  api
+    .listAnimals()
+    .then((a) => (all.value = a))
+    .catch((e: Error) => (error.value = e.message))
+    .finally(() => (loading.value = false))
+}
+load()
+// Opened offline: load once the connection is back.
+const retry = () => error.value && load()
+onMounted(() => window.addEventListener('online', retry))
+onBeforeUnmount(() => window.removeEventListener('online', retry))
 
 type Filter = AnimalStatus | 'all' | 'help'
 const needsHelp = (a: Animal) => a.open_requests.length > 0
@@ -106,8 +115,9 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
     >
       Todos <small>{{ counts.all ?? 0 }}</small>
     </button>
+    <!-- Empty chips stay hidden, unless selected (e.g. after switching species). -->
     <button
-      v-if="counts.help"
+      v-if="counts.help || selected === 'help'"
       role="tab"
       class="help"
       :aria-selected="selected === 'help'"
@@ -116,16 +126,17 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
     >
       <PhHeart aria-hidden="true" /> Precisam de ajuda <small>{{ counts.help }}</small>
     </button>
-    <button
-      v-for="s in statusOrder"
-      :key="s"
-      role="tab"
-      :aria-selected="selected === s"
-      :class="{ on: selected === s }"
-      @click="select(s)"
-    >
-      {{ statusShort[s] }} <small>{{ counts[s] ?? 0 }}</small>
-    </button>
+    <template v-for="s in statusOrder" :key="s">
+      <button
+        v-if="counts[s] || selected === s"
+        role="tab"
+        :aria-selected="selected === s"
+        :class="{ on: selected === s }"
+        @click="select(s)"
+      >
+        {{ statusShort[s] }} <small>{{ counts[s] ?? 0 }}</small>
+      </button>
+    </template>
   </div>
 
   <label class="search">

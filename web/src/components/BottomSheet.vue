@@ -7,8 +7,16 @@ import { useUnsaved } from '@/lib/unsaved'
 /** Slide-up form sheet (centered dialog on wide screens). The title and the
  * Cancel / Save buttons stay put while the fields scroll between them. */
 const props = withDefaults(
-  defineProps<{ title: string; canSave: boolean; busy?: boolean; error?: string; submitLabel?: string }>(),
-  { busy: false, error: '', submitLabel: 'Salvar' },
+  defineProps<{
+    title: string
+    canSave: boolean
+    busy?: boolean
+    error?: string
+    submitLabel?: string
+    /** The submit deletes something (red, like the confirm dialog's Excluir). */
+    danger?: boolean
+  }>(),
+  { busy: false, error: '', submitLabel: 'Salvar', danger: false },
 )
 const emit = defineEmits<{ submit: []; close: [] }>()
 const titleId = useId()
@@ -49,7 +57,7 @@ async function close() {
             <p v-if="error" class="error" role="alert">{{ error }}</p>
             <div class="actions">
               <button type="button" class="btn ghost" :disabled="busy" @click="close">Cancelar</button>
-              <button type="submit" class="btn" :disabled="!canSave || busy">
+              <button type="submit" class="btn" :class="{ danger }" :disabled="!canSave || busy">
                 {{ busy ? 'Salvando…' : submitLabel }}
               </button>
             </div>

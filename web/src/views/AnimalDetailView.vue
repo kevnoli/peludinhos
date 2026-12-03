@@ -191,6 +191,7 @@ const statusAsk = ref<{
   message?: string
   withDate: boolean
   submitLabel: string
+  danger?: boolean
   run: (status: AnimalStatus, date: string) => Promise<unknown>
   done: string
 } | null>(null)
@@ -236,6 +237,7 @@ async function removeRelation(kind: 'adoption' | 'stay') {
       message,
       withDate: false,
       submitLabel: 'Excluir',
+      danger: true,
       run: (status) => del(rel.id, status),
       done: 'Excluído.',
     })
@@ -372,8 +374,10 @@ async function share() {
               <template v-else>{{ animal.active_adoption.person.full_name }}</template>
               <span class="muted"> · desde {{ dateLong(animal.active_adoption.since) }}</span>
             </p>
-            <div v-if="animal.status === 'adopted'" class="relation-actions">
-              <button class="btn small ghost" @click="returning = true">Registrar devolução</button>
+            <div class="relation-actions">
+              <button v-if="animal.status === 'adopted'" class="btn small ghost" @click="returning = true">
+                Registrar devolução
+              </button>
               <button class="btn small ghost" @click="removeRelation('adoption')">Excluir</button>
             </div>
           </div>
@@ -497,6 +501,7 @@ async function share() {
       :question="`E agora ${article(animal)} ${animal.name} está…?`"
       :with-date="statusAsk.withDate"
       :submit-label="statusAsk.submitLabel"
+      :danger="statusAsk.danger"
       @choose="onStatusChosen"
       @close="statusAsk = null"
     />

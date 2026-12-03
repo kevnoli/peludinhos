@@ -242,15 +242,22 @@ const poster: CardLayout = {
     const textW = W - 80 - textX + 40 - (qr ? qrBox + 40 : 40)
     const midY = fy + fh / 2
     g.textAlign = 'left'
-    g.fillStyle = C.white
-    g.font = '700 32px Nunito, sans-serif'
-    g.fillText(c.contactLabel, textX, midY - 22)
-    fitFont(g, c.contactValue, (px) => `600 ${px}px Fredoka, sans-serif`, 42, 26, textW)
-    g.fillStyle = C.peach
-    g.fillText(c.contactValue, textX, midY + 26)
-    g.font = '600 24px Nunito, sans-serif'
-    g.fillStyle = 'rgba(255,255,255,0.85)'
-    g.fillText(brand, textX, midY + 66, textW)
+    if (c.contactValue) {
+      g.fillStyle = C.white
+      g.font = '700 32px Nunito, sans-serif'
+      g.fillText(c.contactLabel, textX, midY - 22)
+      fitFont(g, c.contactValue, (px) => `600 ${px}px Fredoka, sans-serif`, 42, 26, textW)
+      g.fillStyle = C.peach
+      g.fillText(c.contactValue, textX, midY + 26)
+      g.font = '600 24px Nunito, sans-serif'
+      g.fillStyle = 'rgba(255,255,255,0.85)'
+      g.fillText(brand, textX, midY + 66, textW)
+    } else {
+      // No contact configured: the brand alone, centered in the band.
+      g.font = '700 34px Nunito, sans-serif'
+      g.fillStyle = C.white
+      g.fillText(brand, textX, midY + 12, textW)
+    }
     if (qr) {
       const bx = W - 40 - 20 - qrBox
       const by = fy + (fh - qrBox) / 2
@@ -436,12 +443,14 @@ const photoLayout: CardLayout = {
       y += 40
     }
     if (info.length || c.progress) y += 22
-    g.fillStyle = C.peach
-    g.font = '700 26px Nunito, sans-serif'
-    g.fillText(c.contactLabel, pad, y + 24)
-    fitFont(g, c.contactValue, (px) => `600 ${px}px Fredoka, sans-serif`, 38, 24, textW)
-    g.fillStyle = C.white
-    g.fillText(c.contactValue, pad, y + 66)
+    if (c.contactValue) {
+      g.fillStyle = C.peach
+      g.font = '700 26px Nunito, sans-serif'
+      g.fillText(c.contactLabel, pad, y + 24)
+      fitFont(g, c.contactValue, (px) => `600 ${px}px Fredoka, sans-serif`, 38, 24, textW)
+      g.fillStyle = C.white
+      g.fillText(c.contactValue, pad, y + 66)
+    } else y -= 66 // no contact configured: the brand line moves up
     g.font = '600 22px Nunito, sans-serif'
     g.fillStyle = 'rgba(255,255,255,0.7)'
     g.fillText(brand, pad, y + 98, textW)
