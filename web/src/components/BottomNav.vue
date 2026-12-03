@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhChartBar, PhHandHeart, PhKey, PhPawPrint, PhSignOut, PhUser } from '@phosphor-icons/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -6,8 +7,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-function logout() {
-  auth.logout()
+async function logout() {
+  await auth.logout().catch(() => undefined)
   // Leave admin-only pages; elsewhere just stay where you are.
   if (route.meta.admin) router.push('/')
 }
@@ -15,18 +16,20 @@ function logout() {
 
 <template>
   <nav class="bottom" aria-label="Navegação principal">
-    <RouterLink to="/" :class="{ on: $route.name === 'dogs' || $route.name === 'dog' }">
-      <span aria-hidden="true">🐶</span>Animais
+    <RouterLink to="/" :class="{ on: $route.name === 'animals' || $route.name === 'animal' }">
+      <PhPawPrint aria-hidden="true" />Animais
     </RouterLink>
-    <RouterLink to="/ajude"><span aria-hidden="true">💸</span>Doar / Pix</RouterLink>
+    <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Doar / Pix</RouterLink>
     <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
-      <span aria-hidden="true">📊</span>Contas
+      <PhChartBar aria-hidden="true" />Contas
     </RouterLink>
     <template v-if="auth.isAdmin">
-      <RouterLink to="/admin"><span aria-hidden="true">🔑</span>Admin</RouterLink>
-      <button type="button" @click="logout"><span aria-hidden="true">🚪</span>Sair</button>
+      <RouterLink to="/admin" :class="{ on: $route.path.startsWith('/admin') }">
+        <PhKey aria-hidden="true" />Admin
+      </RouterLink>
+      <button type="button" @click="logout"><PhSignOut aria-hidden="true" />Sair</button>
     </template>
-    <RouterLink v-else to="/entrar"><span aria-hidden="true">👤</span>Entrar</RouterLink>
+    <RouterLink v-else to="/entrar"><PhUser aria-hidden="true" />Entrar</RouterLink>
   </nav>
 </template>
 
@@ -43,7 +46,7 @@ function logout() {
   background: #fff;
   border-top: 1px solid var(--line);
   padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
-  box-shadow: 0 -4px 16px rgba(63, 42, 31, 0.08);
+  box-shadow: 0 -4px 16px rgba(62, 42, 32, 0.08);
 }
 a,
 button {
@@ -62,10 +65,9 @@ button {
   background: none;
   cursor: pointer;
 }
-a span,
-button span {
-  font-size: 1.3rem;
-  line-height: 1;
+a svg,
+button svg {
+  font-size: 1.5rem;
 }
 a.router-link-exact-active,
 a.on {

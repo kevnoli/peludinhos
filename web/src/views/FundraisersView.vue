@@ -1,33 +1,36 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
 import GroupLink from '@/components/GroupLink.vue'
 import PixCard from '@/components/PixCard.vue'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
-import type { Dog, Fundraiser } from '@/types/models'
+import type { Fundraiser } from '@/types/models'
 
 const auth = useAuthStore()
 const items = ref<Fundraiser[]>([])
-const dogs = ref<Map<string, Dog>>(new Map())
+const error = ref('')
 const tab = ref<Fundraiser['status']>('open')
 const adding = ref(false)
 const toast = ref('')
 
 function load() {
-  return Promise.all([api.listFundraisers(), api.listDogs()]).then(([f, d]) => {
-    items.value = f
-    dogs.value = new Map(d.map((x) => [x.id, x]))
-  })
+  return api
+    .listFundraisers()
+    .then((f) => {
+      items.value = f
+      error.value = ''
+    })
+    .catch((e: Error) => (error.value = e.message))
 }
-load()
+watch(() => auth.isAdmin, load, { immediate: true })
 
 async function onSaved() {
   adding.value = false
   tab.value = 'open'
   await load()
-  toast.value = 'Pedido publicado! 🧡'
+  toast.value = 'Pedido publicado!'
   setTimeout(() => (toast.value = ''), 2500)
 }
 
@@ -62,13 +65,9 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   </div>
 
   <div class="stack">
-    <FundraiserCard
-      v-for="f in visible"
-      :key="f.id"
-      :fundraiser="f"
-      :dog="f.dog_id ? dogs.get(f.dog_id) : null"
-    />
-    <p v-if="!visible.length" class="empty">Nada por aqui.</p>
+    <FundraiserCard v-for="f in visible" :key="f.id" :fundraiser="f" />
+    <p v-if="error" class="empty">{{ error }}</p>
+    <p v-else-if="!visible.length" class="empty">Nada por aqui.</p>
   </div>
 
   <AddFundraiser v-if="adding" @close="adding = false" @saved="onSaved" />

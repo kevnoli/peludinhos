@@ -1,18 +1,23 @@
 :root {
-  --green: #4f7f52;
-  --green-dark: #3d6540;
+  /* Official palette (docs/identidade-visual.png, spec §11).
+     60% creme + pêssego, 30% laranja + verde, 10% coral (calls to action only). */
+  --green: #4e7d4f;
+  --green-dark: #3c6340;
   --orange: #f28c28;
-  --brown: #3f2a1f;
-  --cream: #fff3e6;
-  --patch: #f8d2a8;
-  --pink: #e8577a;
+  --brown: #3e2a20;
+  --cream: #fff6e9;
+  --peach: #fbd3a8;
+  --coral: #e8576a;
+  /* Outside the brand palette on purpose: errors, and the Desaparecido alert. */
+  --error: #b3261e;
+  --alert: #ffd23f;
   --paper: #fffaf3;
-  --ink: #3f2a1f;
+  --ink: #3e2a20;
   --muted: #7a6558;
-  --line: rgba(63, 42, 31, 0.12);
+  --line: rgba(62, 42, 32, 0.12);
   --card: #ffffff;
   --radius: 18px;
-  --shadow: 0 2px 0 rgba(63, 42, 31, 0.08), 0 8px 24px rgba(63, 42, 31, 0.08);
+  --shadow: 0 2px 0 rgba(62, 42, 32, 0.08), 0 8px 24px rgba(62, 42, 32, 0.08);
   --font-head: 'Fredoka', system-ui, sans-serif;
   --font-script: 'Pacifico', cursive;
   --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -39,8 +44,8 @@ body {
   color: var(--ink);
   background-color: var(--cream);
   background-image:
-    linear-gradient(rgba(79, 127, 82, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(79, 127, 82, 0.07) 1px, transparent 1px);
+    linear-gradient(rgba(78, 125, 79, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(78, 125, 79, 0.07) 1px, transparent 1px);
   background-size: 24px 24px;
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
@@ -50,7 +55,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
   margin: 0 0 0.5rem;
 }
@@ -90,6 +95,15 @@ a {
   border: 1px solid var(--line);
 }
 
+/* Phosphor icons (inline SVG, 1em): sit on the text baseline and never shrink in flex rows */
+svg {
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+}
+.btn svg {
+  font-size: 1.2em;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -123,8 +137,11 @@ a {
 .btn.orange {
   background: var(--orange);
 }
-.btn.pink {
-  background: var(--pink);
+.btn.coral {
+  background: var(--coral);
+}
+.btn.coral:hover {
+  background: #d4475a;
 }
 .btn.ghost {
   background: transparent;
@@ -132,7 +149,7 @@ a {
   border-color: var(--green);
 }
 .btn.ghost:hover {
-  background: rgba(79, 127, 82, 0.08);
+  background: rgba(78, 125, 79, 0.08);
 }
 .btn.block {
   width: 100%;
@@ -152,7 +169,7 @@ a {
   font-family: var(--font-head);
   font-weight: 600;
   font-size: 0.85rem;
-  background: var(--patch);
+  background: var(--peach);
   color: var(--brown);
   white-space: nowrap;
 }
@@ -164,8 +181,8 @@ a {
   background: var(--orange);
   color: #fff;
 }
-.chip.pink {
-  background: var(--pink);
+.chip.coral {
+  background: var(--coral);
   color: #fff;
 }
 .chip.brown {
@@ -298,4 +315,28 @@ textarea {
   .toast {
     bottom: 24px;
   }
+}
+
+.error {
+  color: var(--error);
+  font-weight: 700;
+}
+
+/* "Só admin": marks private data on screens the admin shares with the public. */
+.private-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font: 600 0.7rem var(--font-head);
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--brown);
+  color: #fff;
+  vertical-align: middle;
+}
+
+.hint-public {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 400;
 }

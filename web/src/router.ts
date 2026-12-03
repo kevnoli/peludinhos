@@ -1,21 +1,23 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import DogsView from '@/views/DogsView.vue'
+import AnimalsView from '@/views/AnimalsView.vue'
+
+export const SITE_TITLE = 'Peludinhos · Protetores de animais'
 
 export const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
-    { path: '/', name: 'dogs', component: DogsView, meta: { title: 'Peludinhos' } },
+    { path: '/', name: 'animals', component: AnimalsView, meta: { title: 'Peludinhos' } },
     {
       path: '/animais/:slug',
-      name: 'dog',
-      component: () => import('@/views/DogDetailView.vue'),
+      name: 'animal',
+      component: () => import('@/views/AnimalDetailView.vue'),
       props: true,
     },
     {
       path: '/animais/:slug/card',
-      name: 'dog-card',
+      name: 'animal-card',
       component: () => import('@/views/ShareCardView.vue'),
       props: true,
       meta: { title: 'Criar imagem' },
@@ -45,17 +47,38 @@ export const router = createRouter({
       component: () => import('@/views/AdminView.vue'),
       meta: { title: 'Admin', admin: true, hideFooter: true },
     },
+    {
+      path: '/admin/animais/novo',
+      name: 'animal-new',
+      component: () => import('@/views/AnimalFormView.vue'),
+      meta: { title: 'Novo animal', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/animais/:id',
+      name: 'animal-edit',
+      component: () => import('@/views/AnimalFormView.vue'),
+      props: true,
+      meta: { title: 'Editar animal', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/conta',
+      name: 'account',
+      component: () => import('@/views/AccountView.vue'),
+      meta: { title: 'Minha conta', admin: true, hideFooter: true },
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
-router.beforeEach((to) => {
-  if (to.meta.admin && !useAuthStore().isAdmin) {
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.ensure()
+  if (to.meta.admin && !auth.isAdmin) {
     return { name: 'login', query: { next: to.fullPath } }
   }
 })
 
 router.afterEach((to) => {
   const t = to.meta.title as string | undefined
-  document.title = t && t !== 'Peludinhos' ? `${t} · Peludinhos` : 'Peludinhos | Causa Animal'
+  document.title = t && t !== 'Peludinhos' ? `${t} · Peludinhos` : SITE_TITLE
 })

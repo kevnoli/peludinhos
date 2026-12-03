@@ -1,45 +1,49 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/services/api'
+import type { User } from '@/types/models'
 
-const KEY = 'peludinhos.auth'
-
-function load(): { token: string; name: string } | null {
-  try {
-    const raw = sessionStorage.getItem(KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
+/**
+ * The session is the API's httpOnly cookie; the page only asks who it
+ * belongs to (`/api/auth/me`). Nothing about it is kept in storage.
+ */
 export const useAuthStore = defineStore('auth', () => {
-  const session = ref(load())
-  if (session.value) api.setToken(session.value.token)
+  const user = ref<User | null>(null)
+  let checking: Promise<void> | null = null
 
-  const isAdmin = computed(() => session.value !== null)
-  const name = computed(() => session.value?.name ?? '')
+  const isAdmin = computed(() => user.value?.role === 'admin')
+  const name = computed(() => user.value?.name ?? '')
 
-  async function login(password: string) {
-    const s = await api.login(password)
-    session.value = s
-    api.setToken(s.token)
+  function set(u: User | null) {
+    user.value = u
+    api.setAdmin(u?.role === 'admin')
+  }
+
+  /** Once per app start; offline or failing, the visitor just browses as public. */
+  function ensure() {
+    checking ??= api
+      .me()
+      .then(set)
+      .catch(() => set(null))
+    return checking
+  }
+
+  async function login(email: string, password: string) {
+    set(await api.login(email, password))
+  }
+
+  async function logout() {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(s))
-    } catch {
-      /* private mode */
+      await api.logout()
+    } finally {
+      set(null)
     }
   }
 
-  function logout() {
-    session.value = null
-    api.setToken(null)
-    try {
-      sessionStorage.removeItem(KEY)
-    } catch {
-      /* ignore */
-    }
+  /** A 401 from an admin call: the session ended elsewhere. */
+  function expired() {
+    set(null)
   }
 
-  return { isAdmin, name, login, logout }
+  return { user, isAdmin, name, ensure, login, logout, expired }
 })

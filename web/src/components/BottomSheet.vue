@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useId } from 'vue'
+import { useUnsaved } from '@/lib/unsaved'
 
 /** Slide-up form sheet (centered dialog on wide screens) with Cancel / Save. */
 withDefaults(
@@ -8,6 +9,8 @@ withDefaults(
 )
 const emit = defineEmits<{ submit: []; close: [] }>()
 const titleId = useId()
+// An open sheet counts as unsaved work: an app update waits until it closes.
+useUnsaved()
 
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') emit('close')
@@ -50,7 +53,7 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(63, 42, 31, 0.45);
+  background: rgba(62, 42, 32, 0.45);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -92,9 +95,5 @@ onBeforeUnmount(() => {
   grid-template-columns: 1fr 2fr;
   gap: 0.6rem;
   margin-top: 1rem;
-}
-.error {
-  color: var(--pink);
-  font-weight: 700;
 }
 </style>

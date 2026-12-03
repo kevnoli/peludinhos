@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhCheck, PhCopy, PhQrCode } from '@phosphor-icons/vue'
 import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
 import { pixPayload } from '@/lib/pix'
@@ -32,7 +33,7 @@ watch(
       errorCorrectionLevel: 'M',
       margin: 2,
       width: 512,
-      color: { dark: '#3F2A1F', light: '#FFFFFF' },
+      color: { dark: '#3E2A20', light: '#FFFFFF' },
     })
   },
   { immediate: true },
@@ -51,20 +52,26 @@ async function copy(what: 'code' | 'key') {
 </script>
 
 <template>
-  <section class="pix card" v-if="store.settings" id="pix">
+  <section class="pix card" v-if="store.settings?.pix_key" id="pix">
     <div class="head">
-      <span class="emoji" aria-hidden="true">💸</span>
+      <PhQrCode class="emoji" aria-hidden="true" />
       <h3>Doe via <span class="script">Pix</span></h3>
     </div>
 
-    <button class="btn orange block main" @click="copy('code')">
-      {{ copied === 'code' ? 'Copiado! Cole no app do banco ✓' : '📋 Copiar Pix copia e cola' }}
+    <button class="btn coral block main" @click="copy('code')">
+      <template v-if="copied === 'code'"
+        ><PhCheck aria-hidden="true" />Copiado! Cole no app do banco</template
+      >
+      <template v-else><PhCopy aria-hidden="true" />Copiar Pix copia e cola</template>
     </button>
 
     <div class="key">
       <span class="muted label">Chave</span>
       <code>{{ store.settings.pix_key }}</code>
-      <button class="btn small ghost" @click="copy('key')">{{ copied === 'key' ? '✓' : 'Copiar' }}</button>
+      <button class="btn small ghost" @click="copy('key')">
+        <template v-if="copied === 'key'"><PhCheck aria-hidden="true" />Copiado</template
+        ><template v-else>Copiar</template>
+      </button>
     </div>
 
     <div v-if="showQr" class="qr">
@@ -94,6 +101,7 @@ async function copy(what: 'code' | 'key') {
 }
 .emoji {
   font-size: 2rem;
+  color: var(--orange);
 }
 .main {
   margin-top: 0.75rem;
@@ -118,7 +126,7 @@ async function copy(what: 'code' | 'key') {
   overflow-wrap: anywhere;
   font-family: var(--font-body);
   font-size: 0.9rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }
 .qr {

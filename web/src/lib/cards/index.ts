@@ -8,14 +8,14 @@ export type { CardContext, LayoutId, PhotoCrop, TemplateId }
 export const CARD_W = W
 export const CARD_H = H
 
-/** Templates that make sense for this dog right now (e.g. "Procura-se" only when missing). */
-export function availableTemplates(ctx: Pick<CardContext, 'dog' | 'requests'>) {
+/** Templates that make sense for this animal right now (e.g. "Procura-se" only when missing). */
+export function availableTemplates(ctx: Pick<CardContext, 'animal' | 'requests'>) {
   return templates.filter((t) => t.appliesTo(ctx))
 }
 
-/** Each dog/template has a stable default look until someone asks for another version. */
-export function defaultSeed(dogId: string, templateId: TemplateId): number {
-  return hashSeed(`${dogId}:${templateId}`)
+/** Each animal/template has a stable default look until someone asks for another version. */
+export function defaultSeed(animalId: string, templateId: TemplateId): number {
+  return hashSeed(`${animalId}:${templateId}`)
 }
 
 export async function renderCard(
@@ -23,7 +23,7 @@ export async function renderCard(
   templateId: TemplateId,
   layoutId: LayoutId,
   ctx: CardContext,
-  seed: number = defaultSeed(ctx.dog.id, templateId),
+  seed: number = defaultSeed(ctx.animal.id, templateId),
   photoCrop: PhotoCrop = CENTERED,
 ) {
   const template = templates.find((t) => t.id === templateId)
@@ -35,6 +35,11 @@ export async function renderCard(
   canvas.height = H
   const g = canvas.getContext('2d')!
   g.save()
-  await layout.draw(g, content, `Peludinhos | Causa Animal · ${ctx.settings.instagram}`, makeVariation(seed))
+  await layout.draw(
+    g,
+    content,
+    `Peludinhos | Causa Animal · ${ctx.settings.instagram}`,
+    makeVariation(seed, ctx.animal.species),
+  )
   g.restore()
 }

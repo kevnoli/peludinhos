@@ -1,27 +1,40 @@
 <script setup lang="ts">
+import {
+  PhArrowCounterClockwise,
+  PhGearSix,
+  PhHandHeart,
+  PhKey,
+  PhPawPrint,
+  PhPlus,
+  PhTrash,
+} from '@phosphor-icons/vue'
 import { computed, reactive, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
-import { money, parseMoney, todayISO } from '@/lib/format'
-import { categoryLabel, expenseCategories } from '@/lib/labels'
+import { progress } from '@/lib/animal'
+import { dateShort } from '@/lib/format'
+import { useUnsaved } from '@/lib/unsaved'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
-import type { Dog, EntryKind, FinanceCategory, Foster, Fundraiser, Settings } from '@/types/models'
+import type { Fundraiser, Settings, TrashItem } from '@/types/models'
 
 const auth = useAuthStore()
 const settingsStore = useSettingsStore()
 
-const dogs = ref<Dog[]>([])
 const fundraisers = ref<Fundraiser[]>([])
-const fosters = ref<Foster[]>([])
+const trash = ref<TrashItem[]>([])
 const toast = ref('')
+const error = ref('')
 const addingRequest = ref(false)
 
 async function load() {
-  const [d, f, fo] = await Promise.all([api.listDogs(), api.listFundraisers(), api.listFosters()])
-  dogs.value = d.filter((x) => x.status !== 'deceased')
-  fundraisers.value = f
-  fosters.value = fo
+  try {
+    const [f, t] = await Promise.all([api.listFundraisers(), api.listTrash()])
+    fundraisers.value = f
+    trash.value = t
+  } catch (e) {
+    error.value = (e as Error).message
+  }
 }
 load()
 settingsStore.ensure()
@@ -31,139 +44,97 @@ function flash(msg: string) {
   setTimeout(() => (toast.value = ''), 2500)
 }
 
-// --- finance entry ---
-const entry = reactive({
-  kind: 'expense' as EntryKind,
-  category: 'food' as FinanceCategory,
-  amount: '',
-  description: '',
-  date: todayISO(),
-  dog_id: '',
-  fundraiser_id: '',
-})
-const amountCents = computed(() => parseMoney(entry.amount))
-const categories = computed<FinanceCategory[]>(() =>
-  entry.kind === 'income' ? ['donation', 'other'] : expenseCategories,
-)
-function setKind(k: EntryKind) {
-  entry.kind = k
-  entry.category = k === 'income' ? 'donation' : 'food'
-}
-async function saveEntry() {
-  if (!amountCents.value || !entry.description.trim()) return
-  await api.addFinanceEntry({
-    kind: entry.kind,
-    category: entry.category,
-    amount_cents: amountCents.value,
-    description: entry.description.trim(),
-    date: entry.date,
-    dog_id: entry.dog_id || null,
-    fundraiser_id: entry.fundraiser_id || null,
-  })
-  flash(`Lançamento de ${money(amountCents.value)} salvo!`)
-  entry.amount = ''
-  entry.description = ''
-  entry.dog_id = ''
-  entry.fundraiser_id = ''
+async function attempt(action: () => Promise<unknown>, msg: string) {
+  error.value = ''
+  try {
+    await action()
+    flash(msg)
+  } catch (e) {
+    error.value = (e as Error).message
+  }
   await load()
 }
 
-// --- fundraisers ---
-async function toggleFundraiser(f: Fundraiser) {
-  await api.updateFundraiser(f.id, { status: f.status === 'open' ? 'closed' : 'open' })
-  await load()
+// --- help requests ---
+function toggleFundraiser(f: Fundraiser) {
+  return f.status === 'open'
+    ? attempt(() => api.closeFundraiser(f.id), 'Pedido concluído.')
+    : attempt(() => api.reopenFundraiser(f.id), 'Pedido reaberto.')
 }
+
+// --- Lixeira ---
+const trashLabel: Record<TrashItem['entity'], string> = {
+  animal: 'Animal',
+  photo: 'Foto',
+  timeline: 'Registro',
+}
+const restore = (item: TrashItem) => attempt(() => api.restore(item), 'Restaurado!')
 
 // --- settings ---
-const settingsForm = reactive<Partial<Settings>>({})
+const settingsForm = reactive<Settings>({
+  pix_key: '',
+  pix_holder: '',
+  pix_city: '',
+  adoption_contact_name: '',
+  adoption_contact_phone: '',
+  bazar_whatsapp: null,
+  instagram: '',
+  group_link: '',
+})
 const editingSettings = ref(false)
+const savingSettings = ref(false)
+useUnsaved(
+  () => editingSettings.value && JSON.stringify(settingsForm) !== JSON.stringify(settingsStore.settings),
+)
 function editSettings() {
-  Object.assign(settingsForm, settingsStore.settings)
+  if (settingsStore.settings) Object.assign(settingsForm, settingsStore.settings)
   editingSettings.value = true
 }
 async function saveSettings() {
-  await settingsStore.save({ ...settingsForm })
-  editingSettings.value = false
-  flash('Configurações salvas!')
+  savingSettings.value = true
+  error.value = ''
+  try {
+    await settingsStore.save({ ...settingsForm })
+    editingSettings.value = false
+    flash('Configurações salvas!')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    savingSettings.value = false
+  }
 }
+const settingsEmpty = computed(() => !!settingsStore.settings && !settingsStore.settings.pix_key)
 </script>
 
 <template>
   <h1>Olá, <span class="script">{{ auth.name }}</span>!</h1>
-  <p class="muted">Modo protótipo: as alterações ficam só na memória e somem ao recarregar a página.</p>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <section>
-    <div class="section-title"><h2>💰 Novo lançamento</h2></div>
-    <form class="card form" @submit.prevent="saveEntry">
-      <div class="seg">
-        <button type="button" :class="{ on: entry.kind === 'expense' }" @click="setKind('expense')">
-          Saída
-        </button>
-        <button type="button" :class="{ on: entry.kind === 'income' }" @click="setKind('income')">
-          Entrada
-        </button>
-      </div>
-      <div class="row">
-        <label class="field">
-          <span>Valor (R$)</span>
-          <input v-model="entry.amount" inputmode="decimal" placeholder="0,00" required />
-        </label>
-        <label class="field">
-          <span>Data</span>
-          <input v-model="entry.date" type="date" required />
-        </label>
-      </div>
-      <div class="chips cat-picker">
-        <button
-          v-for="c in categories"
-          :key="c"
-          type="button"
-          class="chip"
-          :class="{ green: entry.category === c }"
-          @click="entry.category = c"
-        >
-          {{ categoryLabel[c] }}
-        </button>
-      </div>
-      <label class="field">
-        <span>Descrição</span>
-        <input v-model="entry.description" placeholder="Ex.: Ração 20 kg" required />
-      </label>
-      <div class="row">
-        <label class="field">
-          <span>Animal (opcional)</span>
-          <select v-model="entry.dog_id">
-            <option value="">—</option>
-            <option v-for="d in dogs" :key="d.id" :value="d.id">{{ d.name }}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Vaquinha (opcional)</span>
-          <select v-model="entry.fundraiser_id">
-            <option value="">—</option>
-            <option v-for="f in fundraisers.filter((x) => x.status === 'open')" :key="f.id" :value="f.id">
-              {{ f.title }}
-            </option>
-          </select>
-        </label>
-      </div>
-      <button class="btn block" :disabled="!amountCents || !entry.description.trim()">
-        Salvar {{ amountCents ? money(amountCents) : '' }}
-      </button>
-    </form>
+    <div class="section-title">
+      <h2><PhPawPrint aria-hidden="true" /> Animais</h2>
+      <RouterLink :to="{ name: 'animal-new' }" class="btn small"
+        ><PhPlus aria-hidden="true" />Novo animal</RouterLink
+      >
+    </div>
+    <p class="muted small">Para editar um animal ou registrar algo, abra a página dele.</p>
   </section>
 
   <section>
     <div class="section-title">
-      <h2>🧡 Pedidos de ajuda</h2>
-      <button class="btn small" @click="addingRequest = true">+ Novo pedido</button>
+      <h2><PhHandHeart aria-hidden="true" /> Pedidos de ajuda</h2>
+      <button class="btn small" @click="addingRequest = true">
+        <PhPlus aria-hidden="true" />Novo pedido
+      </button>
     </div>
-    <ul class="card list">
+    <ul v-if="fundraisers.length" class="card list">
       <li v-for="f in fundraisers" :key="f.id">
         <div>
           <strong>{{ f.title }}</strong>
-          <div class="muted small" v-if="f.goal_cents">
-            {{ money(f.raised_cents) }} de {{ money(f.goal_cents) }}
+          <div class="muted small">
+            <template v-if="f.animal">{{ f.animal.name }} · </template>
+            <template v-if="f.status === 'closed'">Concluída</template>
+            <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
           </div>
         </div>
         <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggleFundraiser(f)">
@@ -171,51 +142,34 @@ async function saveSettings() {
         </button>
       </li>
     </ul>
-  </section>
-
-  <section>
-    <div class="section-title">
-      <h2>🏠 Lares temporários <span class="chip brown">privado</span></h2>
-    </div>
-    <ul class="card list">
-      <li v-for="f in fosters" :key="f.id">
-        <div>
-          <strong>{{ f.name }}</strong> <span class="muted small">· {{ f.neighborhood }}</span>
-          <div class="small">
-            {{
-              dogs
-                .filter((d) => d.foster_id === f.id)
-                .map((d) => d.name)
-                .join(', ') || 'Sem animais no momento'
-            }}
-          </div>
-        </div>
-        <a :href="`tel:${f.phone}`" class="btn small ghost">📞 {{ f.phone }}</a>
-      </li>
-    </ul>
+    <p v-else class="muted small">Nenhum pedido ainda.</p>
   </section>
 
   <section v-if="settingsStore.settings">
     <div class="section-title">
-      <h2>⚙️ Configurações</h2>
+      <h2><PhGearSix aria-hidden="true" /> Configurações</h2>
       <button v-if="!editingSettings" class="btn small ghost" @click="editSettings">Editar</button>
     </div>
+    <p v-if="settingsEmpty && !editingSettings" class="muted small">
+      Preencha a chave Pix e o contato: sem eles, o Pix não aparece no site.
+    </p>
     <dl v-if="!editingSettings" class="card settings">
       <dt>Chave Pix</dt>
-      <dd>{{ settingsStore.settings.pix_key }}</dd>
+      <dd>{{ settingsStore.settings.pix_key || '—' }}</dd>
       <dt>Favorecido</dt>
-      <dd>{{ settingsStore.settings.pix_holder }} · {{ settingsStore.settings.pix_city }}</dd>
+      <dd>{{ settingsStore.settings.pix_holder || '—' }} · {{ settingsStore.settings.pix_city }}</dd>
       <dt>Contato adoção</dt>
       <dd>
-        {{ settingsStore.settings.adoption_contact_name }} ·
+        {{ settingsStore.settings.adoption_contact_name || '—' }} ·
         {{ settingsStore.settings.adoption_contact_phone }}
       </dd>
       <dt>Instagram</dt>
-      <dd>{{ settingsStore.settings.instagram }}</dd>
+      <dd>{{ settingsStore.settings.instagram || '—' }}</dd>
       <dt>Grupo</dt>
       <dd>{{ settingsStore.settings.group_link || '—' }}</dd>
     </dl>
     <form v-else class="card form" @submit.prevent="saveSettings">
+      <p class="hint-public">Tudo aqui aparece para todos no site.</p>
       <label class="field"><span>Chave Pix</span><input v-model="settingsForm.pix_key" required /></label>
       <div class="row">
         <label class="field"
@@ -225,7 +179,7 @@ async function saveSettings() {
           ><span>Cidade</span><input v-model="settingsForm.pix_city" maxlength="15" required
         /></label>
       </div>
-      <p class="muted small">Nome e cidade entram no QR code do Pix (até 25 e 15 letras).</p>
+      <p class="muted small">Nome e cidade entram no QR code do Pix (até 25 e 15 letras, sem acento).</p>
       <div class="row">
         <label class="field"
           ><span>Contato adoção</span><input v-model="settingsForm.adoption_contact_name"
@@ -245,9 +199,36 @@ async function saveSettings() {
       /></label>
       <div class="row">
         <button type="button" class="btn ghost" @click="editingSettings = false">Cancelar</button>
-        <button class="btn">Salvar</button>
+        <button class="btn" :disabled="savingSettings">{{ savingSettings ? 'Salvando…' : 'Salvar' }}</button>
       </div>
     </form>
+  </section>
+
+  <section v-if="trash.length">
+    <div class="section-title">
+      <h2><PhTrash aria-hidden="true" /> Lixeira</h2>
+    </div>
+    <p class="muted small">Excluídos nos últimos 30 dias.</p>
+    <ul class="card list">
+      <li v-for="t in trash" :key="`${t.entity}-${t.id}`">
+        <div>
+          <strong>{{ t.label }}</strong>
+          <div class="muted small">
+            {{ trashLabel[t.entity] }} · excluído em {{ dateShort(t.deleted_at) }}
+          </div>
+        </div>
+        <button class="btn small ghost" @click="restore(t)">
+          <PhArrowCounterClockwise aria-hidden="true" />Restaurar
+        </button>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2><PhKey aria-hidden="true" /> Minha conta</h2>
+      <RouterLink :to="{ name: 'account' }" class="btn small ghost">Trocar senha</RouterLink>
+    </div>
   </section>
 
   <AddFundraiser
@@ -256,7 +237,7 @@ async function saveSettings() {
     @saved="
       () => {
         addingRequest = false
-        flash('Pedido publicado! 🧡')
+        flash('Pedido publicado!')
         load()
       }
     "
@@ -275,36 +256,6 @@ async function saveSettings() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
-}
-.seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--cream);
-  border-radius: 999px;
-  padding: 4px;
-  margin-bottom: 0.9rem;
-}
-.seg button {
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.seg button.on {
-  background: var(--green);
-  color: #fff;
-}
-.cat-picker {
-  margin-bottom: 0.9rem;
-}
-.cat-picker .chip {
-  border: none;
-  cursor: pointer;
-  min-height: 36px;
-  font-size: 0.9rem;
 }
 .list {
   list-style: none;
@@ -332,6 +283,9 @@ async function saveSettings() {
 .settings dt {
   font-weight: 700;
   color: var(--muted);
+}
+.form .hint-public {
+  margin: 0 0 0.6rem;
 }
 .settings dd {
   margin: 0;

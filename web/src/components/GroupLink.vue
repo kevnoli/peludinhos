@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhCaretRight, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { useSettingsStore } from '@/stores/settings'
 
 /** `compact`: one-line banner (home). Default: card with a full-width button (Ajude page). */
@@ -17,11 +18,11 @@ store.ensure()
     class="group"
     :class="{ compact }"
   >
-    <span class="icon" aria-hidden="true">💬</span>
+    <PhWhatsappLogo class="icon" aria-hidden="true" />
     <span class="words">
       <strong>Participe do grupo no WhatsApp</strong>
     </span>
-    <span class="cta">{{ compact ? 'Entrar ›' : 'Entrar no grupo ›' }}</span>
+    <span class="cta">{{ compact ? 'Entrar' : 'Entrar no grupo' }}<PhCaretRight aria-hidden="true" /></span>
   </a>
 </template>
 
@@ -40,7 +41,6 @@ store.ensure()
 }
 .icon {
   font-size: 1.8rem;
-  line-height: 1;
 }
 .words {
   flex: 1;
@@ -61,6 +61,10 @@ store.ensure()
   border-radius: 999px;
   padding: 0.4rem 0.9rem;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
 }
 .group:not(.compact) .cta {
   flex-basis: 100%;

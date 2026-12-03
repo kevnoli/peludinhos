@@ -1,20 +1,93 @@
+import { createReadStream, statSync } from 'node:fs'
+import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite-plus'
+import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig, type Plugin } from 'vite-plus'
 
 // `pnpm dev:https` serves over HTTPS (self-signed) so phones on the LAN get the
 // Web Share API (share sheet), which browsers only expose in secure contexts.
 const https = process.env.HTTPS === '1'
+// The API in api/ (see api/README.md). Override with PELUDINHOS_API.
+const apiTarget = process.env.PELUDINHOS_API ?? 'http://127.0.0.1:8000'
+// In production nginx serves /photos from the API's public media folder; in dev we do.
+const mediaDir = resolve(process.env.PELUDINHOS_MEDIA_DIR ?? '../api/var/media/public')
+
+const TYPES: Record<string, string> = { '.webp': 'image/webp', '.jpg': 'image/jpeg' }
+
+function devPhotos(): Plugin {
+  return {
+    name: 'peludinhos-dev-photos',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/photos', (req, res, next) => {
+        const rel = normalize(decodeURIComponent((req.url ?? '/').split('?')[0])).replace(/^([/\\])+/, '')
+        const file = join(mediaDir, rel)
+        if (!file.startsWith(mediaDir + '/') || !TYPES[extname(file)]) return next()
+        try {
+          if (!statSync(file).isFile()) return next()
+        } catch {
+          res.statusCode = 404
+          return res.end()
+        }
+        res.setHeader('Content-Type', TYPES[extname(file)])
+        res.setHeader('Cache-Control', 'no-cache')
+        createReadStream(file).pipe(res)
+      })
+    },
+  }
+}
 
 export default defineConfig({
-  plugins: [vue(), ...(https ? [basicSsl({ name: 'peludinhos-dev' })] : [])],
+  plugins: [
+    vue(),
+    devPhotos(),
+    // PWA (spec §9): installable, app-shell-only precache. Never /api or /photos.
+    VitePWA({
+      registerType: 'prompt', // we apply updates ourselves, on a route change (src/lib/pwa.ts)
+      injectRegister: false,
+      includeAssets: [],
+      manifest: {
+        name: 'Peludinhos',
+        short_name: 'Peludinhos',
+        description: 'Peludinhos · Protetores de animais',
+        lang: 'pt-BR',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        theme_color: '#4E7D4F',
+        background_color: '#FFF6E9',
+        icons: [
+          { src: '/brand/logo-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/brand/logo-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/brand/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // woff2 isn't in the plugin's defaults; the fonts must open offline too.
+        globPatterns: ['**/*.{js,css,html,woff2,svg}', 'brand/*.{png,webp}'],
+        globIgnores: ['**/tmp-real/**'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
+        // No runtimeCaching: /api and /photos always go to the network.
+        runtimeCaching: [],
+        cleanupOutdatedCaches: true,
+      },
+      devOptions: { enabled: false },
+    }),
+    ...(https ? [basicSsl({ name: 'peludinhos-dev' })] : []),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   // `.ts.net`: allow access through `tailscale serve` (real HTTPS on the tailnet).
-  server: { host: true, allowedHosts: ['.ts.net'] },
-  preview: { host: true },
+  server: {
+    host: true,
+    allowedHosts: ['.ts.net'],
+    proxy: { '/api': { target: apiTarget, changeOrigin: false, xfwd: true } },
+  },
+  preview: { host: true, proxy: { '/api': { target: apiTarget, changeOrigin: false, xfwd: true } } },
   lint: {
     ignorePatterns: ['dist/**'],
     // tsrs can't resolve `.vue` SFC imports yet; type checking is done by vue-tsc (`pnpm typecheck`).

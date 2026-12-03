@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import {
+  PhArrowLeft,
+  PhArrowsHorizontal,
+  PhArrowsVertical,
+  PhDiceFive,
+  PhDownloadSimple,
+  PhMagnifyingGlassPlus,
+  PhShareNetwork,
+} from '@phosphor-icons/vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -14,7 +23,7 @@ import {
 } from '@/lib/cards'
 import { api } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
-import type { Dog, Fundraiser, TimelineEntry } from '@/types/models'
+import type { Animal, Fundraiser, TimelineEntry } from '@/types/models'
 
 const props = defineProps<{ slug: string }>()
 const route = useRoute()
@@ -22,7 +31,7 @@ const router = useRouter()
 const settingsStore = useSettingsStore()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
-const dog = ref<Dog | null>(null)
+const animal = ref<Animal | null>(null)
 const timeline = ref<TimelineEntry[]>([])
 const requests = ref<Fundraiser[]>([])
 const loaded = ref(false)
@@ -35,7 +44,7 @@ let cardFile: File | null = null
 const canShareFiles = ref(false)
 
 const options = computed(() =>
-  dog.value ? availableTemplates({ dog: dog.value, requests: requests.value }) : [],
+  animal.value ? availableTemplates({ animal: animal.value, requests: requests.value }) : [],
 )
 
 // Choices live in the URL (?t=help&l=photo&r=<request id>) so a specific card can be linked.
@@ -48,7 +57,7 @@ const requestId = computed(() => {
   const r = route.query.r as string | undefined
   return requests.value.find((x) => x.id === r)?.id ?? requests.value[0]?.id
 })
-// ?v=<seed>: a specific variation; absent = the dog's default look.
+// ?v=<seed>: a specific variation; absent = the animal's default look.
 const seed = computed(() => {
   const v = Number(route.query.v)
   return Number.isInteger(v) && v > 0 ? v : undefined
@@ -58,24 +67,29 @@ function choose(patch: { t?: TemplateId; l?: LayoutId; r?: string; v?: number })
 }
 
 onMounted(async () => {
-  const d = await api.getDog(props.slug)
-  if (d) {
-    const [t, f] = await Promise.all([
-      api.listTimeline(d.id),
-      api.listFundraisers({ dogId: d.id, status: 'open' }),
-      settingsStore.ensure(),
-    ])
-    timeline.value = t
-    requests.value = f
+  try {
+    const a = await api.getAnimal(props.slug)
+    if (a) {
+      const [t, f] = await Promise.all([
+        api.listTimeline(a),
+        api.listFundraisers({ animalSlug: a.slug, status: 'open' }),
+        settingsStore.ensure(),
+      ])
+      // Images are public: only public entries, even when an admin makes them (spec §2).
+      timeline.value = t.filter((e) => e.is_public)
+      requests.value = f
+    }
+    animal.value = a
+  } catch (e) {
+    notice.value = (e as Error).message
   }
-  dog.value = d
   loaded.value = true
 })
 
 // Where the photo sits in its frame. Kept local (not in the URL) since sliders fire constantly.
 const crop = reactive<PhotoCrop>({ ...CENTERED })
 const cropped = computed(() => crop.x !== 0 || crop.y !== 0 || crop.zoom !== 1)
-const hasPhoto = computed(() => !!dog.value?.photos.length)
+const hasPhoto = computed(() => !!animal.value?.photos.length)
 
 // One render at a time; changes made meanwhile collapse into a single follow-up render,
 // so dragging a slider never queues up dozens of redraws.
@@ -102,7 +116,7 @@ async function redraw() {
 async function renderOnce() {
   const t = template.value
   const settings = settingsStore.settings
-  if (!dog.value || !t || !settings || !canvas.value) return
+  if (!animal.value || !t || !settings || !canvas.value) return
   const l = layout.value
   // Draw off-screen, then swap in, so quick taps on the pickers never show a half-drawn card.
   const off = document.createElement('canvas')
@@ -111,7 +125,7 @@ async function renderOnce() {
     t,
     l,
     {
-      dog: dog.value,
+      animal: animal.value,
       settings,
       timeline: timeline.value,
       requests: requests.value,
@@ -131,24 +145,22 @@ async function renderOnce() {
   canShareFiles.value = !!navigator.canShare?.({ files: [file] })
 }
 
-watch(
-  [template, layout, requestId, seed, () => settingsStore.settings, () => ({ ...crop })],
-  redraw,
-  { flush: 'post' },
-)
+watch([template, layout, requestId, seed, () => settingsStore.settings, () => ({ ...crop })], redraw, {
+  flush: 'post',
+})
 
 const fileName = (t: string, l: string) => `${t}-${props.slug}-${l}.png`
 const pageUrl = () => `${location.origin}/animais/${props.slug}`
 function caption(): string {
-  const name = dog.value?.name ?? ''
+  const name = animal.value?.name ?? ''
   const s = settingsStore.settings
   switch (template.value) {
     case 'missing':
-      return `🔎 Procura-se ${name}! Se viu, avise ${s?.adoption_contact_name} ${s?.adoption_contact_phone}. ${pageUrl()}`
+      return `Procura-se ${name}! Se viu, avise ${s?.adoption_contact_name} ${s?.adoption_contact_phone}. ${pageUrl()}`
     case 'help':
-      return `🧡 Ajude ${name}! ${pageUrl()}`
+      return `Ajude ${name}! ${pageUrl()}`
     default:
-      return `Adote ${name}! 🐾 ${pageUrl()}`
+      return `Adote ${name}! ${pageUrl()}`
   }
 }
 
@@ -174,8 +186,8 @@ function onShareError(e: unknown) {
 
 // Synchronous up to navigator.share() so the tap still counts as user activation.
 function share() {
-  if (!cardFile || !dog.value) return
-  const title = dog.value.name
+  if (!cardFile || !animal.value) return
+  const title = animal.value.name
   if (canShareFiles.value) {
     // Image only: with text attached, apps like WhatsApp/Instagram on iOS drop the image.
     // The caption (with the link) goes to the clipboard so it can be pasted.
@@ -196,12 +208,14 @@ function share() {
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'dog', params: { slug } }" class="back">← Voltar</RouterLink>
+  <RouterLink :to="{ name: 'animal', params: { slug } }" class="back"
+    ><PhArrowLeft aria-hidden="true" /> Voltar</RouterLink
+  >
   <h1>Criar <span class="script">imagem</span></h1>
 
-  <p v-if="loaded && !dog" class="empty">Não encontramos esse peludinho.</p>
+  <p v-if="loaded && !animal" class="empty">Não encontramos esse peludinho.</p>
   <p v-else-if="loaded && !options.length" class="empty">
-    Nenhum modelo para {{ dog?.name }} agora. Os modelos aparecem quando o animal está para adoção,
+    Nenhum modelo para {{ animal?.name }} agora. Os modelos aparecem quando o animal está para adoção,
     desaparecido ou tem um pedido de ajuda aberto.
   </p>
 
@@ -247,15 +261,15 @@ function share() {
     <details v-if="hasPhoto" class="adjust">
       <summary>Ajustar foto</summary>
       <label>
-        <span>Zoom</span>
+        <span><PhMagnifyingGlassPlus aria-hidden="true" /> Zoom</span>
         <input v-model.number="crop.zoom" type="range" min="1" max="2.5" step="0.01" />
       </label>
       <label>
-        <span>↔ Lados</span>
+        <span><PhArrowsHorizontal aria-hidden="true" /> Lados</span>
         <input v-model.number="crop.x" type="range" min="-1" max="1" step="0.01" />
       </label>
       <label>
-        <span>↕ Altura</span>
+        <span><PhArrowsVertical aria-hidden="true" /> Altura</span>
         <input v-model.number="crop.y" type="range" min="-1" max="1" step="0.01" />
       </label>
       <button v-if="cropped" class="link" @click="Object.assign(crop, CENTERED)">Centralizar</button>
@@ -263,7 +277,7 @@ function share() {
 
     <div class="variation">
       <button class="btn small ghost" :disabled="rendering" @click="choose({ v: newSeed() })">
-        🎲 Outra versão
+        <PhDiceFive aria-hidden="true" />Outra versão
       </button>
       <button v-if="seed" class="link" :disabled="rendering" @click="choose({ v: undefined })">
         Voltar ao padrão
@@ -271,8 +285,12 @@ function share() {
     </div>
 
     <div class="actions">
-      <button class="btn orange" :disabled="!ready || rendering" @click="share">📤 Compartilhar</button>
-      <button class="btn ghost" :disabled="!ready || rendering" @click="download">⬇️ Baixar PNG</button>
+      <button class="btn orange" :disabled="!ready || rendering" @click="share">
+        <PhShareNetwork aria-hidden="true" />Compartilhar
+      </button>
+      <button class="btn ghost" :disabled="!ready || rendering" @click="download">
+        <PhDownloadSimple aria-hidden="true" />Baixar PNG
+      </button>
     </div>
     <p v-if="ready && canShareFiles" class="muted hint">
       Ao compartilhar, a legenda com o link é copiada: é só colar.
@@ -409,7 +427,7 @@ canvas {
   margin: 0.75rem auto 0;
   padding: 0.6rem 0.9rem;
   border-radius: 12px;
-  background: #fde3ea;
+  background: var(--peach);
   color: var(--brown);
   font-weight: 700;
   text-align: center;

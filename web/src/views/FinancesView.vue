@@ -1,25 +1,31 @@
 <script setup lang="ts">
+import { PhCaretLeft, PhCaretRight, PhHeart } from '@phosphor-icons/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { dateShort, money, monthName, shiftMonth, todayISO } from '@/lib/format'
+import { dateShort, money, monthName, shiftMonth, toDay, todayISO } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
 import { api } from '@/services/api'
-import { useAuthStore } from '@/stores/auth'
-import type { Dog, MonthlyReport } from '@/types/models'
+import type { Animal, MonthlyReport } from '@/types/models'
 
+/**
+ * Spending only: no income, no balance, for everyone (spec §4). Expenses come
+ * from the mock until phase 3; the month's rescues already come from the API.
+ */
 const props = defineProps<{ month?: string }>()
 const router = useRouter()
-const auth = useAuthStore()
 
-const months = ref<string[]>([])
+const expenseMonths = ref<string[]>([])
 const report = ref<MonthlyReport | null>(null)
-const dogs = ref<Map<string, Dog>>(new Map())
+const animals = ref<Animal[]>([])
 
 const defaultMonth = shiftMonth(todayISO().slice(0, 7), -1) // last closed month
 const month = computed(() => (props.month && /^\d{4}-\d{2}$/.test(props.month) ? props.month : defaultMonth))
 
-api.availableMonths().then((m) => (months.value = m))
-api.listDogs().then((d) => (dogs.value = new Map(d.map((x) => [x.id, x]))))
+api.expenseMonths().then((m) => (expenseMonths.value = m))
+api
+  .listAnimals()
+  .then((a) => (animals.value = a))
+  .catch(() => undefined)
 
 watch(
   month,
@@ -30,8 +36,14 @@ watch(
   { immediate: true },
 )
 
+// A rescue counts in the month of its rescued_at (America/Bahia).
+const rescues = computed(() => animals.value.filter((a) => toDay(a.rescued_at).startsWith(month.value)))
+const months = computed(() => [
+  ...new Set([...expenseMonths.value, ...animals.value.map((a) => toDay(a.rescued_at).slice(0, 7))]),
+])
+
 // Every month from the first record up to the current month, oldest → newest
-// (left → right), so the strip and the ‹ › arrows always move the same way.
+// (left to right), so the strip and the prev/next arrows always move the same way.
 const currentMonth = todayISO().slice(0, 7)
 const range = computed(() => {
   const first = [...months.value, month.value].sort()[0] ?? currentMonth
@@ -60,23 +72,23 @@ watch(
   { flush: 'post' },
 )
 
-const balance = computed(() => (report.value ? report.value.income_cents - report.value.expense_cents : 0))
-const expenseCats = computed(() => report.value?.by_category.filter((c) => c.kind === 'expense') ?? [])
-const pillColors = ['green', 'orange', 'pink', 'brown']
-const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.total_cents)))
+const pillColors = ['green', 'orange', '', 'brown']
+const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) => c.total_cents) ?? [])))
 </script>
 
 <template>
   <header class="head">
     <p class="kicker">Prestação de contas</p>
     <div class="month-nav">
-      <button class="nav" @click="go(-1)" aria-label="Mês anterior" :disabled="idx <= 0">‹</button>
+      <button class="nav" @click="go(-1)" aria-label="Mês anterior" :disabled="idx <= 0">
+        <PhCaretLeft aria-hidden="true" />
+      </button>
       <h1>
         <span class="script">{{ monthName(month) }}</span>
         <small>{{ month.slice(0, 4) }}</small>
       </h1>
       <button class="nav" @click="go(1)" aria-label="Próximo mês" :disabled="idx >= range.length - 1">
-        ›
+        <PhCaretRight aria-hidden="true" />
       </button>
     </div>
     <nav v-if="range.length > 1" ref="strip" class="month-strip" aria-label="Meses">
@@ -96,25 +108,16 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
 
   <p v-if="!report" class="empty">Carregando…</p>
   <template v-else>
-    <div class="totals">
-      <div class="card total in">
-        <span>Entradas</span>
-        <strong>{{ money(report.income_cents) }}</strong>
-      </div>
-      <div class="card total out">
-        <span>Saídas</span>
-        <strong>{{ money(report.expense_cents) }}</strong>
-      </div>
-      <div class="card total bal" :class="{ neg: balance < 0 }">
-        <span>Saldo do mês</span>
-        <strong>{{ money(balance) }}</strong>
-      </div>
+    <div class="card total">
+      <span>Gastos do mês</span>
+      <strong>{{ money(report.total_cents) }}</strong>
     </div>
+    <p class="muted example">Valores de exemplo: os gastos reais entram na próxima etapa.</p>
 
-    <section v-if="expenseCats.length">
+    <section v-if="report.by_category.length">
       <div class="section-title"><h2>Gastos por categoria</h2></div>
       <ul class="cats card">
-        <li v-for="(c, i) in expenseCats" :key="c.category">
+        <li v-for="(c, i) in report.by_category" :key="c.category">
           <span class="chip" :class="pillColors[i % pillColors.length]">{{ categoryLabel[c.category] }}</span>
           <div class="bar"><div :style="{ width: (c.total_cents / maxCat) * 100 + '%' }"></div></div>
           <strong>{{ money(c.total_cents) }}</strong>
@@ -122,18 +125,18 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
       </ul>
     </section>
 
-    <section v-if="report.rescues.length || report.adoptions.length" class="pets card">
+    <section v-if="rescues.length || report.adoptions.length" class="pets card">
       <h2>Resumo pet <span class="script">{{ monthName(month) }}</span></h2>
       <div class="pet-stats">
-        <div><strong>{{ report.rescues.length }}</strong> resgates</div>
+        <div><strong>{{ rescues.length }}</strong> resgates</div>
         <div><strong>{{ report.adoptions.length }}</strong> adoções</div>
       </div>
-      <p v-if="report.rescues.length">
+      <p v-if="rescues.length">
         <span class="muted">Resgatados:</span>
         <RouterLink
-          v-for="d in report.rescues"
+          v-for="d in rescues"
           :key="d.id"
-          :to="{ name: 'dog', params: { slug: d.slug } }"
+          :to="{ name: 'animal', params: { slug: d.slug } }"
           class="pet"
           >{{ d.name }}</RouterLink
         >
@@ -143,38 +146,25 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
         <RouterLink
           v-for="d in report.adoptions"
           :key="d.id"
-          :to="{ name: 'dog', params: { slug: d.slug } }"
+          :to="{ name: 'animal', params: { slug: d.slug } }"
           class="pet"
-          >{{ d.name }} 💚</RouterLink
+          ><PhHeart aria-hidden="true" />{{ d.name }}</RouterLink
         >
       </p>
     </section>
 
     <section>
-      <div class="section-title">
-        <h2>Lançamentos</h2>
-        <RouterLink v-if="auth.isAdmin" to="/admin" class="btn small">+ Lançamento</RouterLink>
-      </div>
-      <ul v-if="report.entries.length" class="entries card">
-        <li v-for="e in report.entries" :key="e.id">
+      <div class="section-title"><h2>Gastos</h2></div>
+      <ul v-if="report.expenses.length" class="entries card">
+        <li v-for="e in report.expenses" :key="e.id">
           <div>
             <strong>{{ e.description }}</strong>
-            <div class="muted meta">
-              {{ dateShort(e.date) }} · {{ categoryLabel[e.category] }}
-              <RouterLink
-                v-if="e.dog_id && dogs.get(e.dog_id)"
-                :to="{ name: 'dog', params: { slug: dogs.get(e.dog_id)!.slug } }"
-              >
-                · 🐾 {{ dogs.get(e.dog_id)!.name }}
-              </RouterLink>
-            </div>
+            <div class="muted meta">{{ dateShort(e.spent_at) }} · {{ categoryLabel[e.category] }}</div>
           </div>
-          <span class="amount" :class="e.kind"
-            >{{ e.kind === 'income' ? '+' : '−' }}{{ money(e.amount_cents) }}</span
-          >
+          <span class="amount">{{ money(e.amount_cents) }}</span>
         </li>
       </ul>
-      <p v-else class="empty">Nenhum lançamento neste mês.</p>
+      <p v-else class="empty">Nenhum gasto neste mês.</p>
     </section>
   </template>
 </template>
@@ -186,7 +176,7 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
 }
 .kicker {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--green);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -219,8 +209,9 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
   border: 2px solid var(--green);
   background: #fff;
   color: var(--green);
-  font-size: 1.5rem;
-  line-height: 1;
+  font-size: 1.4rem;
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
 .nav:disabled {
@@ -254,49 +245,26 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
   border: 1px dashed var(--line);
   color: var(--muted);
 }
-.totals {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-}
 .total {
-  padding: 0.8rem;
+  padding: 0.9rem 1rem;
   display: flex;
   flex-direction: column;
+  align-items: center;
 }
 .total span {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--muted);
 }
 .total strong {
   font-family: var(--font-head);
-  font-size: 1.35rem;
+  font-weight: 600;
+  font-size: 2rem;
 }
-.total.in strong {
-  color: var(--green);
-}
-.total.out strong {
-  color: var(--pink);
-}
-.total.bal {
-  grid-column: 1 / -1;
-  background: var(--green);
-  color: #fff;
-}
-.total.bal span {
-  color: rgba(255, 255, 255, 0.85);
-}
-.total.bal.neg {
-  background: var(--pink);
-}
-@media (min-width: 640px) {
-  .totals {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .total.bal {
-    grid-column: auto;
-  }
+.example {
+  text-align: center;
+  font-size: 0.8rem;
+  margin: 0.4rem 0 0;
 }
 .cats {
   list-style: none;
@@ -341,7 +309,7 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
 .pets {
   margin-top: 1.5rem;
   padding: 1rem;
-  background: linear-gradient(135deg, #fff, #fde3ea);
+  background: linear-gradient(135deg, #fff, var(--cream));
 }
 .pet-stats {
   display: flex;
@@ -351,7 +319,7 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
 .pet-stats strong {
   font-family: var(--font-head);
   font-size: 2rem;
-  color: var(--pink);
+  color: var(--green);
   margin-right: 0.2rem;
 }
 .pets p {
@@ -362,6 +330,9 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
   align-items: center;
 }
 .pet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   background: #fff;
   border-radius: 999px;
   padding: 0.1rem 0.6rem;
@@ -392,10 +363,7 @@ const maxCat = computed(() => Math.max(1, ...expenseCats.value.map((c) => c.tota
   text-decoration: none;
 }
 .amount {
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
-}
-.amount.income {
-  color: var(--green);
 }
 </style>

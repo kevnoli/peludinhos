@@ -3,6 +3,7 @@
  * choices within the brand. Same seed → same image, so a version can be
  * reproduced from its link (?v=<seed>).
  */
+import type { Species } from '@/types/models'
 import { C } from './draw'
 
 /** Small, fast, deterministic PRNG (mulberry32). Returns floats in [0, 1). */
@@ -17,7 +18,7 @@ export function seededRandom(seed: number): () => number {
   }
 }
 
-/** Stable 32-bit hash of a string (FNV-1a), used for each dog's default look. */
+/** Stable 32-bit hash of a string (FNV-1a), used for each animal's default look. */
 export function hashSeed(s: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < s.length; i++) {
@@ -33,7 +34,7 @@ export function newSeed(): number {
 
 export type Pattern = 'grid' | 'dots' | 'stripes' | 'plain'
 export type Frame = 'rounded' | 'polaroid'
-export type StickerKind = 'paw' | 'heart' | 'bone' | 'star'
+export type StickerKind = 'paw' | 'heart' | 'bone' | 'fish' | 'star'
 
 export interface Variation {
   rand: () => number
@@ -55,16 +56,17 @@ export interface Variation {
   stickerColors: string[]
 }
 
-export function makeVariation(seed: number): Variation {
+/** The bone sticker is only for dogs; cats get a fish in its place (spec §10). */
+export function makeVariation(seed: number, species: Species = 'dog'): Variation {
   const rand = seededRandom(seed)
   const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]
   const between = (min: number, max: number) => min + rand() * (max - min)
-  const kinds: StickerKind[] = ['paw', 'heart', 'bone', 'star']
+  const kinds: StickerKind[] = ['paw', 'heart', species === 'cat' ? 'fish' : 'bone', 'star']
   return {
     rand,
     pick,
     between,
-    paper: pick([C.cream, '#FDECF1', '#EEF4EA', '#FFF6D9']),
+    paper: pick([C.cream, '#FDE9DC', '#EEF4EA', '#FFF6D9']),
     pattern: pick(['grid', 'grid', 'dots', 'stripes', 'plain'] as const),
     patternSize: Math.round(between(42, 62)),
     tilt: between(-0.045, 0.045),
@@ -77,6 +79,6 @@ export function makeVariation(seed: number): Variation {
       .filter(() => rand() < 0.6)
       .concat(pick(kinds))
       .slice(0, 3),
-    stickerColors: [C.orange, C.green, C.pink, C.brown].filter(() => rand() < 0.75).concat(C.orange),
+    stickerColors: [C.orange, C.green, C.coral, C.brown].filter(() => rand() < 0.75).concat(C.orange),
   }
 }

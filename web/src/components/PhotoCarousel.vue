@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { Photo } from '@/types/models'
 
@@ -36,7 +37,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
 }
 
-// A new photo list (other dog, or a photo added via the timeline) resets to the first one.
+// A new photo list (other animal, or a photo added via the timeline) resets to the first one.
 watch(
   () => props.photos.map((p) => p.id).join(),
   () => nextTick(() => goTo(0, false)),
@@ -67,8 +68,12 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
       </div>
 
       <template v-if="photos.length > 1">
-        <button class="arrow prev" @click="goTo(index - 1)" aria-label="Foto anterior">‹</button>
-        <button class="arrow next" @click="goTo(index + 1)" aria-label="Próxima foto">›</button>
+        <button class="arrow prev" @click="goTo(index - 1)" aria-label="Foto anterior">
+          <PhCaretLeft aria-hidden="true" />
+        </button>
+        <button class="arrow next" @click="goTo(index + 1)" aria-label="Próxima foto">
+          <PhCaretRight aria-hidden="true" />
+        </button>
         <span class="counter" aria-hidden="true">{{ index + 1 }}/{{ photos.length }}</span>
         <div class="dots" aria-hidden="true">
           <span v-for="(p, i) in photos" :key="p.id" :class="{ on: i === index }"></span>
@@ -85,7 +90,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
         :aria-current="i === index"
         @click="goTo(i)"
       >
-        <img :src="p.url" alt="" />
+        <img :src="p.thumb_url" alt="" />
       </button>
     </div>
   </div>
@@ -118,7 +123,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   aspect-ratio: 1;
   position: relative;
   overflow: hidden;
-  background: var(--patch);
+  background: var(--peach);
 }
 /* absolute so a non-square photo can't stretch the square slide */
 .slide img {
@@ -141,10 +146,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   border: none;
   background: rgba(255, 255, 255, 0.85);
   color: var(--brown);
-  font-size: 1.6rem;
-  line-height: 1;
+  font-size: 1.3rem;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(63, 42, 31, 0.2);
+  box-shadow: 0 2px 8px rgba(62, 42, 32, 0.2);
   display: none; /* touch users swipe; arrows only with a mouse */
 }
 .prev {
@@ -163,7 +167,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   position: absolute;
   top: 10px;
   right: 10px;
-  background: rgba(63, 42, 31, 0.7);
+  background: rgba(62, 42, 32, 0.7);
   color: #fff;
   font: 600 0.8rem var(--font-head);
   padding: 0.15rem 0.55rem;
@@ -184,7 +188,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   height: 8px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 0 0 1px rgba(63, 42, 31, 0.25);
+  box-shadow: 0 0 0 1px rgba(62, 42, 32, 0.25);
   transition:
     width 0.2s,
     background 0.2s;

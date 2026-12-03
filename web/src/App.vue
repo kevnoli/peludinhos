@@ -2,10 +2,12 @@
 import AppFooter from '@/components/AppFooter.vue'
 import AppHeader from '@/components/AppHeader.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 </script>
 
 <template>
   <AppHeader />
+  <OfflineBanner />
   <main class="container page">
     <RouterView />
   </main>

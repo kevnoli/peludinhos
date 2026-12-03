@@ -1,36 +1,37 @@
 <script setup lang="ts">
+import { PhGlobe, PhLock } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
-import { todayISO } from '@/lib/format'
-import { resizeImage } from '@/lib/image'
-import { eventIcon, eventLabel, statusLabel, statusOrder } from '@/lib/labels'
 import BottomSheet from '@/components/BottomSheet.vue'
+import { todayISO } from '@/lib/format'
+import { prepareUpload } from '@/lib/image'
+import { eventIcon, eventLabel, flowStatuses, statusLabel, statusOrder } from '@/lib/labels'
 import { api } from '@/services/api'
-import type { Dog, DogStatus, TimelineEntry, TimelineEventType } from '@/types/models'
+import type { Animal, AnimalStatus, TimelineEntry, TimelineEventType } from '@/types/models'
 
-const props = defineProps<{ dog: Dog }>()
+const props = defineProps<{ animal: Animal }>()
 const emit = defineEmits<{ saved: [entry: TimelineEntry]; close: [] }>()
 
-// "Reencontrado" only makes sense for a missing dog, "Desaparecimento" for one that isn't.
-const isMissing = props.dog.status === 'missing'
+// "Adoção" and "Mudança de LT" open their own flows (phase 2), so they aren't offered here yet.
+// "Reencontrado" only makes sense for a missing animal, "Desaparecimento" for one that isn't.
+const isMissing = props.animal.status === 'missing'
 const types: TimelineEventType[] = [
   ...(isMissing ? (['found'] as const) : []),
   'vet',
   'medication',
   'update',
-  'foster_change',
-  'adoption',
   ...(isMissing ? [] : (['missing'] as const)),
   'rescue',
   'death',
 ]
-const impliedStatus: Partial<Record<TimelineEventType, DogStatus>> = {
-  adoption: 'adopted',
+// An adopted animal only leaves Adotado through devolução (phase 2) or Óbito.
+const statuses: AnimalStatus[] =
+  props.animal.status === 'adopted' ? ['deceased'] : statusOrder.filter((s) => !flowStatuses.includes(s))
+
+const impliedStatus: Partial<Record<TimelineEventType, AnimalStatus>> = {
   death: 'deceased',
-  foster_change: 'in_foster',
   rescue: 'rescued',
   missing: 'missing',
-  // Found: back to its foster home if it had one; the admin can change it.
-  found: props.dog.foster_id ? 'in_foster' : 'rescued',
+  found: 'rescued',
 }
 
 const placeholders: Partial<Record<TimelineEventType, string>> = {
@@ -41,9 +42,12 @@ const placeholders: Partial<Record<TimelineEventType, string>> = {
 const type = ref<TimelineEventType>(isMissing ? 'found' : 'update')
 const date = ref(todayISO())
 const text = ref('')
-const photoUrl = ref<string | null>(null)
+const isPublic = ref(true)
+const photo = ref<{ blob: Blob; preview: string } | null>(null)
 const changeStatus = ref(false)
-const newStatus = ref<DogStatus>(props.dog.status)
+const newStatus = ref<AnimalStatus>(
+  statuses.includes(props.animal.status) ? props.animal.status : statuses[0],
+)
 const busy = ref(false)
 const processingPhoto = ref(false)
 const error = ref('')
@@ -52,7 +56,7 @@ watch(
   type,
   (t) => {
     const s = impliedStatus[t]
-    if (s && s !== props.dog.status) {
+    if (s && s !== props.animal.status && statuses.includes(s)) {
       changeStatus.value = true
       newStatus.value = s
     }
@@ -60,33 +64,31 @@ watch(
   { immediate: true },
 )
 
-const canSave = computed(() => text.value.trim().length > 0 && !busy.value && !processingPhoto.value)
+const canSave = computed(
+  () => (text.value.trim().length > 0 || !!photo.value) && !busy.value && !processingPhoto.value,
+)
 
 async function onPhoto(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
   processingPhoto.value = true
-  try {
-    const { dataUrl } = await resizeImage(file)
-    photoUrl.value = dataUrl
-  } catch {
-    error.value = 'Não foi possível ler a foto.'
-  } finally {
-    processingPhoto.value = false
-  }
+  photo.value = await prepareUpload(file)
+  processingPhoto.value = false
 }
 
 async function save() {
   busy.value = true
   error.value = ''
   try {
+    const uploaded = photo.value ? await api.uploadPhoto(photo.value.blob, 'timeline', props.animal.id) : null
     const entry = await api.addTimelineEntry({
-      dog_id: props.dog.id,
-      date: date.value,
+      animal_id: props.animal.id,
+      occurred_at: date.value,
       type: type.value,
       text: text.value.trim(),
-      photo_url: photoUrl.value,
-      new_status: changeStatus.value && newStatus.value !== props.dog.status ? newStatus.value : null,
+      is_public: isPublic.value,
+      photo_id: uploaded?.id ?? null,
+      new_status: changeStatus.value && newStatus.value !== props.animal.status ? newStatus.value : null,
     })
     emit('saved', entry)
   } catch (e) {
@@ -99,7 +101,7 @@ async function save() {
 
 <template>
   <BottomSheet
-    :title="`Novo registro · ${dog.name}`"
+    :title="`Novo registro · ${animal.name}`"
     :can-save="canSave"
     :busy="busy"
     :error="error"
@@ -117,12 +119,38 @@ async function save() {
         :class="{ on: type === t }"
         @click="type = t"
       >
-        <span aria-hidden="true">{{ eventIcon[t] }}</span>{{ eventLabel[t] }}
+        <component :is="eventIcon[t]" aria-hidden="true" />{{ eventLabel[t] }}
+      </button>
+    </div>
+
+    <div class="seg" role="radiogroup" aria-label="Quem vê">
+      <button
+        type="button"
+        role="radio"
+        :aria-checked="isPublic"
+        :class="{ on: isPublic }"
+        @click="isPublic = true"
+      >
+        <PhGlobe aria-hidden="true" />Público
+      </button>
+      <button
+        type="button"
+        role="radio"
+        :aria-checked="!isPublic"
+        :class="{ on: !isPublic }"
+        @click="isPublic = false"
+      >
+        <PhLock aria-hidden="true" />Só admin
       </button>
     </div>
 
     <label class="field">
-      <span>O que aconteceu?</span>
+      <span>
+        O que aconteceu?
+        <span class="hint-public">{{
+          isPublic ? 'Aparece para todos, como escrito.' : 'Só admins veem.'
+        }}</span>
+      </span>
       <textarea
         v-model="text"
         rows="3"
@@ -138,18 +166,19 @@ async function save() {
       </label>
       <label class="field">
         <span>Foto (opcional)</span>
-        <input type="file" accept="image/*" @change="onPhoto" />
+        <input type="file" accept="image/*,.heic,.heif" @change="onPhoto" />
       </label>
     </div>
-    <p v-if="processingPhoto" class="muted small">Redimensionando foto…</p>
-    <img v-if="photoUrl" :src="photoUrl" alt="Prévia da foto" class="preview" />
+    <p v-if="processingPhoto" class="muted small">Preparando foto…</p>
+    <img v-if="photo?.preview" :src="photo.preview" alt="Prévia da foto" class="preview" />
+    <p v-else-if="photo" class="muted small">Foto pronta para enviar.</p>
 
     <label class="check">
       <input type="checkbox" v-model="changeStatus" />
-      <span>Atualizar status (agora: {{ statusLabel[dog.status] }})</span>
+      <span>Atualizar status (agora: {{ statusLabel[animal.status] }})</span>
     </label>
     <select v-if="changeStatus" v-model="newStatus" aria-label="Novo status">
-      <option v-for="s in statusOrder" :key="s" :value="s">{{ statusLabel[s] }}</option>
+      <option v-for="s in statuses" :key="s" :value="s">{{ statusLabel[s] }}</option>
     </select>
   </BottomSheet>
 </template>
@@ -164,6 +193,31 @@ async function save() {
   font-size: 0.8rem;
   padding: 0.5rem;
 }
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 4px;
+  margin-bottom: 0.9rem;
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  min-height: 40px;
+  font: 600 0.95rem var(--font-head);
+  color: var(--muted);
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--green);
+  color: #fff;
+}
 .preview {
   width: 100%;
   max-height: 200px;
@@ -176,7 +230,7 @@ async function save() {
   gap: 0.5rem;
   align-items: center;
   margin-bottom: 0.5rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 .check input {
   width: 22px;

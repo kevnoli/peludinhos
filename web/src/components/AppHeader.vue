@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import logo from '@/assets/logo.png'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -7,8 +6,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-function logout() {
-  auth.logout()
+async function logout() {
+  await auth.logout().catch(() => undefined)
   if (route.meta.admin) router.push('/')
 }
 </script>
@@ -17,7 +16,7 @@ function logout() {
   <header class="header">
     <div class="container inner">
       <RouterLink to="/" class="brand" aria-label="Peludinhos – início">
-        <img :src="logo" alt="" width="48" height="48" />
+        <img src="/brand/logo-192.webp" alt="" width="48" height="48" />
         <span class="words">
           <span class="name">Peludinhos</span>
           <span class="sub">Causa Animal</span>
@@ -44,7 +43,7 @@ function logout() {
   z-index: 20;
   background: var(--green);
   color: #fff;
-  box-shadow: 0 2px 12px rgba(63, 42, 31, 0.15);
+  box-shadow: 0 2px 12px rgba(62, 42, 32, 0.15);
 }
 .inner {
   display: flex;
@@ -71,13 +70,13 @@ function logout() {
 }
 .name {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.45rem;
 }
 .sub {
   font-family: var(--font-script);
   font-size: 0.85rem;
-  color: var(--patch);
+  color: var(--peach);
   margin-top: 2px;
 }
 .desktop-nav {

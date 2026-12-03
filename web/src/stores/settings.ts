@@ -8,14 +8,19 @@ export const useSettingsStore = defineStore('settings', () => {
   let loading: Promise<void> | null = null
 
   function ensure() {
-    loading ??= api.getSettings().then((s) => {
-      settings.value = s
-    })
+    loading ??= api
+      .getSettings()
+      .then((s) => {
+        settings.value = s
+      })
+      .catch(() => {
+        loading = null // offline: try again on the next page
+      })
     return loading
   }
 
-  async function save(patch: Partial<Settings>) {
-    settings.value = await api.updateSettings(patch)
+  async function save(next: Settings) {
+    settings.value = await api.updateSettings(next)
   }
 
   return { settings, ensure, save }

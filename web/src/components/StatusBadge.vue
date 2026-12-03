@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { statusShort } from '@/lib/labels'
-import type { DogStatus } from '@/types/models'
+import type { AnimalStatus } from '@/types/models'
 
-defineProps<{ status: DogStatus }>()
+defineProps<{ status: AnimalStatus }>()
 
-const colors: Record<DogStatus, string> = {
+const colors: Record<AnimalStatus, string> = {
   rescued: 'orange',
-  in_treatment: 'pink',
+  in_treatment: '',
   in_foster: 'brown',
   available: 'green',
   missing: 'missing',
@@ -26,7 +26,7 @@ const colors: Record<DogStatus, string> = {
   border: 1px solid var(--green);
 }
 .badge.missing {
-  background: #ffd23f;
+  background: var(--alert);
   color: var(--brown);
   box-shadow: 0 0 0 2px var(--brown) inset;
 }

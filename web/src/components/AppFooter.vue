@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { PhHandHeart, PhInstagramLogo, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { computed } from 'vue'
-import logo from '@/assets/logo.png'
 import { useSettingsStore } from '@/stores/settings'
 
 const store = useSettingsStore()
@@ -15,16 +15,21 @@ const instagramUrl = computed(() => {
 <template>
   <footer class="footer">
     <div class="container inner">
-      <img :src="logo" alt="" width="40" height="40" />
-      <p class="name">Peludinhos <span class="script">Causa Animal</span></p>
+      <img
+        src="/brand/logo-horizontal.webp"
+        alt="Peludinhos Causa Animal"
+        width="220"
+        height="76"
+        class="lockup"
+      />
       <nav class="links" aria-label="Redes">
         <a v-if="store.settings?.group_link" :href="store.settings.group_link" target="_blank" rel="noopener">
-          💬 Grupo no WhatsApp
+          <PhWhatsappLogo aria-hidden="true" />Grupo no WhatsApp
         </a>
         <a v-if="instagramUrl" :href="instagramUrl" target="_blank" rel="noopener">
-          📷 {{ store.settings?.instagram }}
+          <PhInstagramLogo aria-hidden="true" />{{ store.settings?.instagram }}
         </a>
-        <RouterLink to="/ajude">💸 Doar via Pix</RouterLink>
+        <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Doar via Pix</RouterLink>
       </nav>
     </div>
   </footer>
@@ -42,17 +47,11 @@ const instagramUrl = computed(() => {
     padding-bottom: 1.5rem;
   }
 }
-.inner img {
-  border-radius: 50%;
-}
-.name {
-  margin: 0.25rem 0 0.75rem;
-  font-family: var(--font-head);
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-.name .script {
-  font-size: 0.95rem;
+.lockup {
+  display: block;
+  margin: 0 auto 0.75rem;
+  width: 220px;
+  height: auto;
 }
 .links {
   display: flex;
@@ -63,6 +62,7 @@ const instagramUrl = computed(() => {
 .links a {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   min-height: 40px;
   padding: 0.3rem 0.85rem;
   border-radius: 999px;

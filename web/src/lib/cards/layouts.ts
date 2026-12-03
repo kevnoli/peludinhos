@@ -1,7 +1,6 @@
 /**
  * Card layouts, 1080×1350 (Instagram portrait). Each draws any CardContent.
  */
-import logoUrl from '@/assets/logo.png'
 import {
   C,
   H,
@@ -11,6 +10,7 @@ import {
   drawLogo,
   fitFont,
   bone,
+  fish,
   heart,
   layoutChips,
   loadImage,
@@ -27,6 +27,9 @@ import type { StickerKind, Variation } from './variation'
 
 export type LayoutId = 'poster' | 'photo'
 
+/** Generated from docs/brand by scripts/brand.mjs. */
+const LOGO_URL = '/brand/logo-512.png'
+
 export interface CardLayout {
   id: LayoutId
   label: string
@@ -42,6 +45,7 @@ function sticker(g: G, kind: StickerKind, x: number, y: number, size: number, co
   if (kind === 'paw') paw(g, x, y, size, color, rot)
   else if (kind === 'heart') heart(g, x, y, size, color)
   else if (kind === 'bone') bone(g, x, y, size, color, rot)
+  else if (kind === 'fish') fish(g, x, y, size, color, rot)
   else star(g, x, y, size, color, rot)
 }
 
@@ -88,7 +92,7 @@ const poster: CardLayout = {
   async draw(g, c, brand, v) {
     const [photo, logo, qr] = await Promise.all([
       tryImage(c.photoUrl),
-      tryImage(logoUrl),
+      tryImage(LOGO_URL),
       tryImage(c.qr?.dataUrl),
     ])
     paperBackground(g, v.paper, v.pattern, v.patternSize)
@@ -113,7 +117,7 @@ const poster: CardLayout = {
     // kicker + name
     g.textAlign = 'center'
     g.fillStyle = C.brown
-    g.font = '700 84px Fredoka, sans-serif'
+    g.font = '600 84px Fredoka, sans-serif'
     if (c.theme.accent === C.yellow) {
       // highlighter stroke behind urgent kickers ("Procura-se")
       const kw = g.measureText(c.kicker).width
@@ -155,7 +159,7 @@ const poster: CardLayout = {
     g.translate(W / 2, photoTop + ph / 2)
     g.rotate(v.tilt)
     g.translate(-W / 2, -(photoTop + ph / 2))
-    g.shadowColor = 'rgba(63,42,31,0.25)'
+    g.shadowColor = 'rgba(62, 42, 32,0.25)'
     g.shadowBlur = 30
     g.shadowOffsetY = 10
     if (polaroid) {
@@ -173,7 +177,7 @@ const poster: CardLayout = {
     g.clip()
     if (photo) drawCover(g, photo, px, photoTop, pw, ph, c.photoCrop)
     else {
-      g.fillStyle = C.patch
+      g.fillStyle = C.peach
       g.fillRect(px, photoTop, pw, ph)
     }
     g.restore()
@@ -184,7 +188,7 @@ const poster: CardLayout = {
       g.rotate(v.between(-0.12, 0.12))
       g.fillStyle = 'rgba(255,255,255,0.65)'
       g.fillRect(-95, -24, 190, 48)
-      g.strokeStyle = 'rgba(63,42,31,0.08)'
+      g.strokeStyle = 'rgba(62, 42, 32,0.08)'
       g.lineWidth = 2
       g.strokeRect(-95, -24, 190, 48)
       g.restore()
@@ -193,8 +197,8 @@ const poster: CardLayout = {
     // the two hearts on a top corner of the photo
     const right = v.rand() < 0.7
     const hx = right ? px + pw - 10 : px + 10
-    heart(g, hx, photoTop + 10, 120, v.pick([C.pink, C.orange, C.pink]))
-    heart(g, hx + (right ? 50 : -50), photoTop + 90, 60, v.pick([C.orange, C.green, C.pink]))
+    heart(g, hx, photoTop + 10, 120, v.pick([C.coral, C.orange, C.coral]))
+    heart(g, hx + (right ? 50 : -50), photoTop + 90, 60, v.pick([C.orange, C.green, C.coral]))
 
     let y = photoTop + ph + 56
     drawChips(g, chips.rows, {
@@ -220,12 +224,12 @@ const poster: CardLayout = {
     }
     if (c.progress) {
       y += 30
-      progressBar(g, 120, y, W - 240, 26, c.progress.pct, 'rgba(63,42,31,0.12)')
+      progressBar(g, 120, y, W - 240, 26, c.progress.pct, 'rgba(62, 42, 32,0.12)')
       y += 26
       g.textAlign = 'center'
       g.fillStyle = C.brown
-      g.font = '800 34px Nunito, sans-serif'
-      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, W / 2, y + 42)
+      g.font = '700 34px Nunito, sans-serif'
+      g.fillText(c.progress.label, W / 2, y + 42)
     }
 
     // footer band
@@ -241,8 +245,8 @@ const poster: CardLayout = {
     g.fillStyle = C.white
     g.font = '700 32px Nunito, sans-serif'
     g.fillText(c.contactLabel, textX, midY - 22)
-    fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 42, 26, textW)
-    g.fillStyle = C.patch
+    fitFont(g, c.contactValue, (px) => `600 ${px}px Fredoka, sans-serif`, 42, 26, textW)
+    g.fillStyle = C.peach
     g.fillText(c.contactValue, textX, midY + 26)
     g.font = '600 24px Nunito, sans-serif'
     g.fillStyle = 'rgba(255,255,255,0.85)'
@@ -267,7 +271,7 @@ const photoLayout: CardLayout = {
   async draw(g, c, brand, v) {
     const [photo, logo, qr] = await Promise.all([
       tryImage(c.photoUrl),
-      tryImage(logoUrl),
+      tryImage(LOGO_URL),
       tryImage(c.qr?.dataUrl),
     ])
     const shade = (a: number) => `rgba(${v.shade},${a})`
@@ -317,7 +321,7 @@ const photoLayout: CardLayout = {
     top.addColorStop(1, shade(0))
     g.fillStyle = top
     g.fillRect(0, 0, W, nameBottom + 140)
-    g.font = '700 36px Fredoka, sans-serif'
+    g.font = '600 36px Fredoka, sans-serif'
     const brandW = 96 + g.measureText('Peludinhos').width + 36
     const bx0 = W - 40 - brandW
     roundRect(g, bx0, 40, brandW, 88, 44)
@@ -341,7 +345,7 @@ const photoLayout: CardLayout = {
     )
 
     // kicker pill
-    g.font = '700 38px Fredoka, sans-serif'
+    g.font = '600 38px Fredoka, sans-serif'
     const kw = g.measureText(c.kicker).width + 48
     const kx = pad
     roundRect(g, kx, kickerY, kw, kickerH, kickerH / 2)
@@ -427,15 +431,15 @@ const photoLayout: CardLayout = {
       progressBar(g, pad, y, textW, 18, c.progress.pct, 'rgba(255,255,255,0.25)')
       y += 18
       g.fillStyle = C.white
-      g.font = '800 28px Nunito, sans-serif'
-      g.fillText(`${c.progress.raised} de ${c.progress.goal} · ${c.progress.pct}%`, pad, y + 35, textW)
+      g.font = '700 28px Nunito, sans-serif'
+      g.fillText(c.progress.label, pad, y + 35, textW)
       y += 40
     }
     if (info.length || c.progress) y += 22
-    g.fillStyle = C.patch
+    g.fillStyle = C.peach
     g.font = '700 26px Nunito, sans-serif'
     g.fillText(c.contactLabel, pad, y + 24)
-    fitFont(g, c.contactValue, (px) => `700 ${px}px Fredoka, sans-serif`, 38, 24, textW)
+    fitFont(g, c.contactValue, (px) => `600 ${px}px Fredoka, sans-serif`, 38, 24, textW)
     g.fillStyle = C.white
     g.fillText(c.contactValue, pad, y + 66)
     g.font = '600 22px Nunito, sans-serif'

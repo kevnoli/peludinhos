@@ -1,15 +1,23 @@
 /**
- * Domain models, shaped like the future FastAPI/SQLModel JSON responses
- * (snake_case fields, ISO dates, money as integer centavos).
+ * Domain models, shaped like the FastAPI/SQLModel Read models in `api/app/models`
+ * (snake_case fields, money as integer centavos). Kept by hand for now (spec §9).
+ *
+ * Dates: every `*_at` is an ISO 8601 timestamp with offset. Day-only fields
+ * (rescued_at, occurred_at…) are stored at 12:00 America/Bahia and are sent
+ * back to the API as `YYYY-MM-DD`.
  */
 
 export type ID = string
-/** ISO date, `YYYY-MM-DD`. */
+/** ISO date, `YYYY-MM-DD` (what date inputs and Create/Update bodies use). */
 export type ISODate = string
+/** ISO 8601 timestamp with offset. */
+export type Timestamp = string
 /** Money in integer centavos (R$ 12,50 → 1250). */
 export type Cents = number
 
-export type DogStatus =
+export type Species = 'dog' | 'cat'
+
+export type AnimalStatus =
   | 'rescued'
   | 'in_treatment'
   | 'in_foster'
@@ -20,9 +28,10 @@ export type DogStatus =
   | 'deceased'
 
 export type Sex = 'male' | 'female'
-export type DogSize = 'small' | 'medium' | 'large'
+export type AnimalSize = 'small' | 'medium' | 'large'
+export type FivFelv = 'not_tested' | 'negative' | 'positive'
 
-export interface DogTraits {
+export interface AnimalTraits {
   docile: boolean
   neutered: boolean
   dewormed: boolean
@@ -31,32 +40,80 @@ export interface DogTraits {
 
 export interface Photo {
   id: ID
+  /** 1600px WebP: `/photos/…` when public, `/api/admin/files/…` when private (admin only). */
   url: string
-  caption?: string
+  /** 480px WebP. */
+  thumb_url: string
+  width: number
+  height: number
+  caption: string
+  is_cover: boolean
+  position: number | null
 }
 
-export interface Dog {
+export type PhotoOwnerKind = 'animal' | 'timeline' | 'receipt'
+
+export interface PhotoAdmin extends Photo {
+  owner_kind: PhotoOwnerKind
+  animal_id: ID | null
+  is_public: boolean
+}
+
+export interface OpenRequest {
+  type: FundraiserType
+  title: string
+}
+
+export interface Animal {
   id: ID
   slug: string
   name: string
+  species: Species
   sex: Sex
   /** Free text, e.g. "2-3 anos", "6 meses". */
   age_estimate: string
-  size: DogSize
-  traits: DogTraits
-  found_at: string
-  rescued_on: ISODate
-  status: DogStatus
+  /** Dogs only. */
+  size: AnimalSize | null
+  /** Cats only. */
+  fiv_felv: FivFelv | null
+  traits: AnimalTraits
+  /** Where it was found ("Encontrado em"). */
+  found_location: string
+  rescued_at: Timestamp
+  status: AnimalStatus
   /** Public, coarse location (e.g. "Lar temporário – Centro"). */
   current_location: string
   description: string
+  /** Gallery photos, public ones only. */
   photos: Photo[]
-  /** Private: only returned to admins. */
-  foster_id?: ID | null
-  /** Read-only summary computed by the API: latest timeline entry ("o que está fazendo"). */
-  last_entry?: Pick<TimelineEntry, 'date' | 'type' | 'text'> | null
-  /** Read-only summary computed by the API: titles of open help requests for this dog. */
-  open_requests?: string[]
+  cover: Photo | null
+  /** Computed by the API from public data: titles of open help requests. */
+  open_requests: OpenRequest[]
+  /** Computed by the API from public data: the newest public timeline entry. */
+  last_entry: { type: TimelineEventType; occurred_at: Timestamp } | null
+  created_at: Timestamp
+  updated_at: Timestamp
+  /** Admin only. */
+  private_notes?: string
+}
+
+export interface AnimalInput {
+  name: string
+  species: Species
+  sex: Sex
+  age_estimate: string
+  size: AnimalSize | null
+  fiv_felv: FivFelv | null
+  traits: AnimalTraits
+  found_location: string
+  current_location: string
+  description: string
+  rescued_at: ISODate
+  private_notes: string
+}
+
+export interface NewAnimal extends AnimalInput {
+  status: AnimalStatus
 }
 
 export type TimelineEventType =
@@ -72,14 +129,25 @@ export type TimelineEventType =
 
 export interface TimelineEntry {
   id: ID
-  dog_id: ID
-  date: ISODate
+  animal_id: ID
+  occurred_at: Timestamp
   type: TimelineEventType
   text: string
-  photo_url?: string | null
-  /** If set, this entry changed the dog's status to this value. */
-  new_status?: DogStatus | null
-  created_at: string
+  is_public: boolean
+  photo: Photo | PhotoAdmin | null
+  /** If set, this entry changed the animal's status to this value. */
+  new_status: AnimalStatus | null
+  created_at: Timestamp
+}
+
+export interface NewTimelineEntry {
+  animal_id: ID
+  occurred_at: ISODate
+  type: TimelineEventType
+  text: string
+  is_public: boolean
+  new_status: AnimalStatus | null
+  photo_id: ID | null
 }
 
 export type FundraiserType = 'vaquinha' | 'transport' | 'foster' | 'food' | 'medication'
@@ -87,36 +155,28 @@ export type FundraiserStatus = 'open' | 'closed'
 
 export interface Fundraiser {
   id: ID
-  dog_id: ID | null
+  animal: { id: ID; slug: string; name: string } | null
   type: FundraiserType
   title: string
   description: string
-  goal_cents: Cents
-  raised_cents: Cents
+  /** null = no money goal (transport, LT…): no bar, no "Faltam". */
+  goal_cents: Cents | null
+  /** max(goal − raised, 0), or null without a goal. The amount raised is never public (spec §4). */
+  missing_cents: Cents | null
   status: FundraiserStatus
-  created_on: ISODate
+  raised_updated_at: Timestamp | null
+  closed_at: Timestamp | null
+  created_at: Timestamp
+  /** Admin only. */
+  raised_cents?: Cents | null
 }
 
-export type EntryKind = 'income' | 'expense'
-export type FinanceCategory = 'donation' | 'transport' | 'food' | 'medication' | 'foster' | 'vet' | 'other'
-
-export interface FinanceEntry {
-  id: ID
-  date: ISODate
-  kind: EntryKind
-  category: FinanceCategory
-  amount_cents: Cents
+export interface NewFundraiser {
+  animal_id: ID | null
+  type: FundraiserType
+  title: string
   description: string
-  dog_id?: ID | null
-  fundraiser_id?: ID | null
-}
-
-/** Private (admin only): volunteers and foster homes. */
-export interface Foster {
-  id: ID
-  name: string
-  phone: string
-  neighborhood: string
+  goal_cents: Cents | null
 }
 
 export interface Settings {
@@ -126,21 +186,47 @@ export interface Settings {
   pix_city: string
   adoption_contact_name: string
   adoption_contact_phone: string
+  /** v1.1 (Bazar); null = the adoption contact. */
+  bazar_whatsapp: string | null
   instagram: string
   /** WhatsApp group/community invite link (https://chat.whatsapp.com/…). Empty = hidden. */
   group_link: string
 }
 
-export interface MonthlyReport {
-  month: string // YYYY-MM
-  income_cents: Cents
-  expense_cents: Cents
-  by_category: { category: FinanceCategory; kind: EntryKind; total_cents: Cents }[]
-  entries: FinanceEntry[]
-  rescues: Pick<Dog, 'id' | 'name' | 'slug'>[]
-  adoptions: Pick<Dog, 'id' | 'name' | 'slug'>[]
+export interface User {
+  id: ID
+  email: string
+  name: string
+  role: 'admin'
 }
 
-export type NewTimelineEntry = Omit<TimelineEntry, 'id' | 'created_at'>
-export type NewFinanceEntry = Omit<FinanceEntry, 'id'>
-export type NewFundraiser = Pick<Fundraiser, 'dog_id' | 'type' | 'title' | 'description' | 'goal_cents'>
+export interface TrashItem {
+  entity: 'animal' | 'photo' | 'timeline'
+  id: ID
+  label: string
+  animal_id: ID | null
+  deleted_at: Timestamp
+}
+
+// --- Spending (phase 3; the Contas page still reads the mock) ---
+
+export type ExpenseCategory = 'vet' | 'medication' | 'food' | 'transport' | 'foster' | 'other'
+
+export interface Expense {
+  id: ID
+  spent_at: ISODate
+  category: ExpenseCategory
+  amount_cents: Cents
+  description: string
+  animal_id?: ID | null
+  fundraiser_id?: ID | null
+}
+
+export interface MonthlyReport {
+  month: string // YYYY-MM
+  total_cents: Cents
+  by_category: { category: ExpenseCategory; total_cents: Cents }[]
+  expenses: Expense[]
+  rescues: Pick<Animal, 'id' | 'name' | 'slug'>[]
+  adoptions: Pick<Animal, 'id' | 'name' | 'slug'>[]
+}

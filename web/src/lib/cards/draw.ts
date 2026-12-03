@@ -3,13 +3,15 @@
 export const W = 1080
 export const H = 1350
 
+/** Same values as the app's tokens (styles.css, spec §11). */
 export const C = {
-  green: '#4F7F52',
+  green: '#4E7D4F',
   orange: '#F28C28',
-  brown: '#3F2A1F',
-  cream: '#FFF3E6',
-  patch: '#F8D2A8',
-  pink: '#E8577A',
+  brown: '#3E2A20',
+  cream: '#FFF6E9',
+  peach: '#FBD3A8',
+  coral: '#E8576A',
+  /** Desaparecido alert, deliberately outside the palette. */
   yellow: '#FFD23F',
   white: '#FFFFFF',
 }
@@ -35,11 +37,11 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 
 export async function ensureFonts() {
   await Promise.all([
-    document.fonts.load('700 90px Fredoka'),
+    document.fonts.load('600 90px Fredoka'),
     document.fonts.load('600 40px Fredoka'),
     document.fonts.load('400 150px Pacifico'),
     document.fonts.load('700 34px Nunito'),
-    document.fonts.load('800 34px Nunito'),
+    document.fonts.load('700 34px Nunito'),
   ]).catch(() => undefined)
 }
 
@@ -93,9 +95,7 @@ export function drawCover(
   const slackX = dw - w
   const slackY = dh - h
   const dx = x - (slackX * (1 + crop.x)) / 2
-  const dy = lifting
-    ? y - slackY / 2 - crop.y * (slackY / 2 + liftPastEdge)
-    : y - (slackY * (1 + crop.y)) / 2
+  const dy = lifting ? y - slackY / 2 - crop.y * (slackY / 2 + liftPastEdge) : y - (slackY * (1 + crop.y)) / 2
   g.save()
   g.beginPath()
   g.rect(x, y, w, h)
@@ -106,8 +106,8 @@ export function drawCover(
 }
 
 /**
- * The logo PNG is a green circle on an opaque white square: clip to the circle
- * (a hair inside, so no anti-aliased white rim) so no white corners show.
+ * The logo is the circle cut out of its square (scripts/brand.mjs); clipping a
+ * hair inside the circle still avoids any anti-aliased rim.
  */
 export function drawLogo(g: G, img: HTMLImageElement, x: number, y: number, size: number) {
   g.save()
@@ -150,6 +150,28 @@ export function paw(g: G, x: number, y: number, size: number, color: string, rot
     g.ellipse(dx * s, dy * s, 1.2 * s, 1.5 * s, 0, 0, Math.PI * 2)
     g.fill()
   }
+  g.restore()
+}
+
+/** Cartoon fish (the cats' sticker): round body, forked tail, one eye. */
+export function fish(g: G, x: number, y: number, size: number, color: string, rot = 0) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(rot)
+  const s = size / 100
+  g.scale(s, s)
+  g.beginPath()
+  g.ellipse(-8, 0, 34, 22, 0, 0, Math.PI * 2)
+  g.moveTo(20, 0)
+  g.lineTo(46, -20)
+  g.quadraticCurveTo(38, 0, 46, 20)
+  g.closePath()
+  g.fillStyle = color
+  g.fill()
+  g.beginPath()
+  g.arc(-26, -5, 4.5, 0, Math.PI * 2)
+  g.fillStyle = 'rgba(255,255,255,0.85)'
+  g.fill()
   g.restore()
 }
 
@@ -212,8 +234,8 @@ export function paperBackground(
 ) {
   g.fillStyle = paper
   g.fillRect(0, 0, W, H)
-  g.strokeStyle = 'rgba(79,127,82,0.10)'
-  g.fillStyle = 'rgba(79,127,82,0.13)'
+  g.strokeStyle = 'rgba(78, 125, 79,0.10)'
+  g.fillStyle = 'rgba(78, 125, 79,0.13)'
   g.lineWidth = 2
   if (pattern === 'grid') {
     for (let i = 0; i <= W; i += size) {
