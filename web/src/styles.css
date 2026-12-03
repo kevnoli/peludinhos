@@ -127,6 +127,10 @@ svg {
 .page-back {
   margin-bottom: 0.4rem;
 }
+/* The page title sits right under Voltar, whatever wraps it. */
+.page-back + :is(h1, .section-title) {
+  margin-top: 0.4rem;
+}
 .text-action {
   display: inline-flex;
   align-items: center;

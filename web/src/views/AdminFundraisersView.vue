@@ -75,7 +75,7 @@ function onRaisedSaved(fundraiser: Fundraiser) {
 
 <template>
   <BackLink :to="{ name: 'admin' }" />
-  <div class="section-title head">
+  <div class="section-title">
     <h1>Pedidos de <span class="script">ajuda</span></h1>
     <button class="btn small" @click="adding = true">
       <PhPlus weight="regular" aria-hidden="true" />Novo pedido
@@ -118,9 +118,6 @@ function onRaisedSaved(fundraiser: Fundraiser) {
 </template>
 
 <style scoped>
-.head {
-  margin-top: 0;
-}
 .small {
   font-size: 0.85rem;
 }
