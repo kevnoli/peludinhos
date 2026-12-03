@@ -17,24 +17,14 @@ from app.crud import (
     unprocessable,
 )
 from app.db import INCLUDE_DELETED, SessionDep
-from app.models.animal import FLOW_STATUSES, Animal, AnimalStatus
+from app.models.animal import Animal, AnimalStatus
 from app.models.photo import Photo, PhotoOwnerKind
 from app.models.timeline import TimelineCreate, TimelineEntry, TimelineRead, TimelineUpdate
 from app.queries import timeline_reads
+from app.relations import check_relations, check_status_from_timeline, close_stay_on_death
 from app.routers.admin import admin_router
 
 router = admin_router("/timeline")
-
-
-def _check_status_change(animal: Animal, new_status: AnimalStatus | None) -> None:
-    """Spec §5: Adotado and Em LT have their own flows; leaving Adotado is
-    only through devolução or Óbito."""
-    if new_status is None:
-        return
-    if new_status in FLOW_STATUSES:
-        raise unprocessable("Use Registrar adoção ou Mudança de LT para esse status.")
-    if animal.status == AnimalStatus.adopted and new_status != AnimalStatus.deceased:
-        raise conflict(f"{animal.name} está adotado(a): use Registrar devolução.")
 
 
 def _attach_photo(session: Session, entry: TimelineEntry, photo_id: uuid.UUID | None) -> None:
@@ -61,14 +51,17 @@ def _entry_read(session: Session, entry: TimelineEntry) -> TimelineRead:
 @router.post("", response_model=TimelineRead, status_code=status.HTTP_201_CREATED)
 def create_entry(body: TimelineCreate, session: SessionDep):
     animal = get_or_404(session, Animal, body.animal_id, lock=True, msg="Animal não encontrado.")
-    _check_status_change(animal, body.new_status)
+    check_status_from_timeline(animal, body.new_status)
     entry = TimelineEntry.model_validate(row_values(body))
     _attach_photo(session, entry, body.photo_id)
     if body.new_status is not None:
         # The action sets the status, whatever the entry's date (spec §5).
         animal.status = body.new_status
         session.add(animal)
-        # TODO(phase 2): Óbito also closes any open foster stay.
+        if body.new_status == AnimalStatus.deceased:
+            close_stay_on_death(session, animal, entry.occurred_at)
+    session.add(entry)
+    check_relations(session, animal)
     session.add(entry)
     session.commit()
     session.refresh(entry)

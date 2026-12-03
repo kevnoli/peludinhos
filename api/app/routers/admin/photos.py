@@ -27,7 +27,7 @@ from app.routers.admin import admin_router
 router = admin_router("/photos")
 
 
-async def _read_limited(file: UploadFile) -> bytes:
+async def read_limited(file: UploadFile) -> bytes:
     data = await file.read(config.max_upload_bytes + 1)
     if len(data) > config.max_upload_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 20 MB.")
@@ -62,7 +62,7 @@ async def upload_photo(
         get_or_404(session, Animal, animal_id, lock=True, msg="Animal não encontrado.")
     elif animal_id is not None:
         raise unprocessable("Recibo não pertence a um animal.")
-    data = await _read_limited(file)
+    data = await read_limited(file)
     try:
         path, width, height = process_upload(data)
     except BadImage as e:

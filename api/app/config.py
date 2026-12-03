@@ -20,6 +20,15 @@ class Config(BaseSettings):
     # Off only for plain-HTTP local development; the cookie is then `session`
     # instead of `__Host-session`.
     cookie_secure: bool = True
+    # Master secret for CPF encryption and its blind index (spec §7). Lives on
+    # a backup=0 mount, outside the database and the container's backups.
+    secret_file: Path = Path("var/secret/master.key")
+    # Ids of erased people, kept next to the secret (spec §7).
+    erasure_list: Path = Path("var/secret/erasures.txt")
+    # Copies the erasure list off-site after each erasure, e.g.
+    # "restic backup --tag erasures". The list's path is appended. Empty: skipped
+    # (development only; production must set it).
+    erasure_upload_cmd: str = ""
     max_upload_bytes: int = 20 * 1024 * 1024
     login_attempts_per_minute: int = 5
 

@@ -66,6 +66,71 @@ def reconcile_files(_args) -> int:
     return 0
 
 
+RESTORABLE = ("animals", "photos", "timeline", "fundraisers", "adoptions", "foster_stays")
+
+
+def restore(args) -> int:
+    """Same checks as the API: parent first, one-active rules, and for
+    adoptions and stays the status both ways (spec §5, §8)."""
+    import uuid
+
+    from fastapi import HTTPException
+
+    from app.models.animal import AnimalStatus, StatusChange
+    from app.routers.admin import adoptions, animals, foster_stays, fundraisers, photos, timeline
+
+    row_id = uuid.UUID(args.id)
+    change = StatusChange(status=AnimalStatus(args.status) if args.status else None)
+    actions = {
+        "animals": lambda s: animals.restore_animal(row_id, s),
+        "photos": lambda s: photos.restore_photo(row_id, s),
+        "timeline": lambda s: timeline.restore_entry(row_id, s),
+        "fundraisers": lambda s: fundraisers.restore_fundraiser(row_id, s),
+        "adoptions": lambda s: adoptions.restore_adoption(row_id, s, change),
+        "foster_stays": lambda s: foster_stays.restore_stay(row_id, s, change),
+    }
+    with Session(engine) as session:
+        try:
+            actions[args.table](session)
+        except HTTPException as e:
+            print(f"Não restaurado: {e.detail}", file=sys.stderr)
+            return 1
+    print(f"Restaurado: {args.table} {row_id}")
+    return 0
+
+
+def replay_erasures(args) -> int:
+    """Run after every restore, with the list from the newest restic snapshot
+    tagged `erasures`, before the app is opened (spec §7)."""
+    from pathlib import Path
+
+    from app.erasure import listed_ids, replay
+
+    ids = listed_ids(Path(args.list) if args.list else None)
+    with Session(engine) as session:
+        changed = replay(session, ids)
+    print(f"Exclusões na lista: {len(ids)}; reaplicadas agora: {changed}")
+    return 0
+
+
+def generate_secret(_args) -> int:
+    import os
+    import secrets
+
+    from app.config import config
+
+    path = config.secret_file
+    if path.exists():
+        print(f"Já existe um segredo em {path}; não foi alterado.", file=sys.stderr)
+        return 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(secrets.token_hex(32) + "\n")
+    print(f"Segredo criado em {path}. Guarde uma cópia no gerenciador de senhas: sem ele, os CPFs se perdem.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -83,6 +148,21 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("reconcile-files", help="põe os arquivos de cada foto na pasta que o estado dela pede")
     p.set_defaults(func=reconcile_files)
+
+    p = sub.add_parser("restore", help="restaura um registro excluído (com as mesmas checagens da API)")
+    p.add_argument("table", choices=RESTORABLE)
+    p.add_argument("id")
+    p.add_argument("--status", help="novo status do animal, quando a adoção/LT afeta o status")
+    p.set_defaults(func=restore)
+
+    p = sub.add_parser(
+        "replay-erasures", help="reaplica a lista de exclusões LGPD (depois de restaurar um backup)"
+    )
+    p.add_argument("--list", help="arquivo da lista (padrão: PELUDINHOS_ERASURE_LIST)")
+    p.set_defaults(func=replay_erasures)
+
+    p = sub.add_parser("generate-secret", help="cria o segredo mestre dos CPFs, se ainda não existir")
+    p.set_defaults(func=generate_secret)
 
     args = parser.parse_args(argv)
     return args.func(args)

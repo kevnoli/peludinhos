@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -17,6 +18,10 @@ os.environ["PELUDINHOS_DATABASE_URL"] = (
 os.environ["PELUDINHOS_MEDIA_DIR"] = str(_media)
 os.environ["PELUDINHOS_INDEX_HTML"] = str(_media / "index.html")
 os.environ["PELUDINHOS_PUBLIC_BASE_URL"] = "https://peludinhos.test"
+os.environ["PELUDINHOS_SECRET_FILE"] = str(_media / "secret" / "master.key")
+os.environ["PELUDINHOS_ERASURE_LIST"] = str(_media / "secret" / "erasures.txt")
+(_media / "secret").mkdir()
+(_media / "secret" / "master.key").write_text("test-master-secret-" + "x" * 40)
 
 with psycopg.connect(_ADMIN_URL, autocommit=True) as conn:
     conn.execute(f"DROP DATABASE IF EXISTS {_TEST_DB} WITH (FORCE)")
@@ -48,6 +53,10 @@ def _clean():
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     login_limiter.reset()
+    (_media / "secret" / "erasures.txt").unlink(missing_ok=True)
+    for folder in ("public", "private"):
+        shutil.rmtree(_media / folder, ignore_errors=True)
+        (_media / folder).mkdir()
 
 
 @pytest.fixture

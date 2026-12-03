@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
+from app.models.person import PersonRef
 from app.models.photo import PhotoRead
 
 
@@ -128,6 +129,19 @@ class LastEntry(BaseModel):
     occurred_at: datetime
 
 
+class StatusChange(SQLModel):
+    """Body of deleting or restoring an adoption or stay the status depends on."""
+
+    status: AnimalStatus | None = None
+
+
+class AnimalRef(SQLModel):
+    id: uuid.UUID
+    slug: str
+    name: str
+    status: AnimalStatus
+
+
 class AnimalRead(AnimalBase):
     id: uuid.UUID
     slug: str
@@ -148,5 +162,15 @@ class AnimalListItem(AnimalRead):
     last_entry: LastEntry | None = None
 
 
+class RelationBrief(BaseModel):
+    """The "Adotante" or "LT atual" card on the admin animal page."""
+
+    id: uuid.UUID  # adoption or foster stay id
+    person: PersonRef
+    since: datetime
+
+
 class AnimalAdminRead(AnimalListItem):
     private_notes: str
+    active_adoption: RelationBrief | None = None
+    current_stay: RelationBrief | None = None
