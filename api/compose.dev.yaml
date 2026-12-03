@@ -1,0 +1,14 @@
+# Dev/test database only. Production Compose (db, api, web) comes with the deploy work.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: peludinhos
+      POSTGRES_PASSWORD: peludinhos
+      POSTGRES_DB: peludinhos
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
