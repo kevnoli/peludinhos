@@ -2,7 +2,7 @@ from sqlmodel import select
 
 from app.models.audit import AuditLog
 from app.models.person import Person
-from tests.helpers import ADDRESS, make_cpf, new_animal, new_person
+from tests.helpers import ADDRESS, adopt, make_cpf, new_animal, new_person
 
 CPF = make_cpf("529982247")
 
@@ -84,6 +84,35 @@ def test_list_badges(admin_client, client):
     ]
     assert people["João Lima"]["badges"] == []
     assert client.get("/api/admin/people").status_code == 401
+
+
+def test_returned_adoption_badge_stays_until_adoption_is_deleted(admin_client):
+    animal = new_animal(admin_client)
+    adopter = new_person(admin_client, adopter=True)
+    foster = new_person(admin_client, name="João Lima")
+    adoption = adopt(admin_client, animal["id"], adopter["id"], "2026-11-21").json()
+    adoption_url = f"/api/admin/adoptions/{adoption['id']}"
+    response = admin_client.post(
+        f"{adoption_url}/return",
+        json={"returned_at": "2026-11-28", "return_reason": "Mudança", "foster_person_id": foster["id"]},
+    )
+    assert response.status_code == 200, response.text
+
+    people = {p["id"]: p for p in admin_client.get("/api/admin/people").json()}
+    badges = people[adopter["id"]]["badges"]
+    assert badges == [
+        {
+            "kind": "adoption_returned",
+            "animal_id": animal["id"],
+            "animal_name": animal["name"],
+            "animal_slug": animal["slug"],
+        }
+    ]
+    assert admin_client.post("/api/admin/people/find-by-cpf", json={"cpf": CPF}).json()["badges"] == badges
+
+    assert admin_client.delete(adoption_url).status_code == 204
+    people = {p["id"]: p for p in admin_client.get("/api/admin/people").json()}
+    assert people[adopter["id"]]["badges"] == []
 
 
 def test_delete_only_without_history(admin_client, media_dir):

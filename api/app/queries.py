@@ -282,7 +282,7 @@ def person_list_items(session: Session, people: list[Person]) -> list[PersonList
         adoptions = list(
             session.exec(
                 select(Adoption)
-                .where(col(Adoption.person_id).in_(ids), Adoption.status == AdoptionStatus.active)
+                .where(col(Adoption.person_id).in_(ids))
                 .order_by(col(Adoption.adopted_at).desc())
             )
         )
@@ -290,7 +290,12 @@ def person_list_items(session: Session, people: list[Person]) -> list[PersonList
         for a in adoptions:
             if (ref := animals.get(a.animal_id)) is not None:
                 badges[a.person_id].append(
-                    PersonBadge(kind="adopted", animal_id=ref.id, animal_name=ref.name, animal_slug=ref.slug)
+                    PersonBadge(
+                        kind="adoption_returned" if a.status == AdoptionStatus.returned else "adopted",
+                        animal_id=ref.id,
+                        animal_name=ref.name,
+                        animal_slug=ref.slug,
+                    )
                 )
         for s in stays:
             if (ref := animals.get(s.animal_id)) is not None:

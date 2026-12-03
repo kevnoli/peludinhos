@@ -1,6 +1,7 @@
 import re
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import field_validator
 from sqlmodel import Field, SQLModel
@@ -113,9 +114,9 @@ class PersonRef(SQLModel):
 
 
 class PersonBadge(SQLModel):
-    """`LT: Billi` (foster_current), `Foi LT de Nina` (foster_past), `Adotou: Lili` (adopted)."""
+    """A person's adoption or foster relationship with an animal."""
 
-    kind: str
+    kind: Literal["foster_current", "foster_past", "adopted", "adoption_returned"]
     animal_id: uuid.UUID
     animal_name: str
     animal_slug: str
