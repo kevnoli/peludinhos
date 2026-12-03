@@ -102,13 +102,13 @@ const system = computed<Row[]>(() => [
 
   <div class="quick">
     <button type="button" class="tile" @click="setAddingAnimal(true)">
-      <span class="plus"><PhPlus aria-hidden="true" /></span>Novo animal
+      <span class="plus"><PhPlus weight="regular" aria-hidden="true" /></span>Novo animal
     </button>
     <button type="button" class="tile" @click="addingExpense = true">
-      <span class="plus"><PhPlus aria-hidden="true" /></span>Lançar gasto
+      <span class="plus"><PhPlus weight="regular" aria-hidden="true" /></span>Lançar gasto
     </button>
     <button type="button" class="tile" @click="addingRequest = true">
-      <span class="plus"><PhPlus aria-hidden="true" /></span>Novo pedido
+      <span class="plus"><PhPlus weight="regular" aria-hidden="true" /></span>Novo pedido
     </button>
   </div>
 

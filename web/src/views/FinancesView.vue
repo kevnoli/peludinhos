@@ -195,7 +195,7 @@ async function refresh(expense?: Expense) {
       <div class="section-title">
         <h2>Gastos</h2>
         <button v-if="auth.isAdmin" class="btn small" @click="editor = {}">
-          <PhPlus aria-hidden="true" /> Lançar gasto
+          <PhPlus weight="regular" aria-hidden="true" /> Lançar gasto
         </button>
       </div>
       <ExpenseList v-if="report.expenses.length" :expenses="report.expenses" class="card">

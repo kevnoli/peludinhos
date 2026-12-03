@@ -405,7 +405,7 @@ async function share() {
       <div class="section-title">
         <h2>Pedidos de ajuda</h2>
         <button v-if="auth.isAdmin" class="btn small" @click="addingRequest = true">
-          <PhPlus aria-hidden="true" /> Novo pedido
+          <PhPlus weight="regular" aria-hidden="true" /> Novo pedido
         </button>
       </div>
       <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
@@ -424,7 +424,7 @@ async function share() {
       <div class="section-title">
         <h2>Gastos com {{ article(animal) }} {{ animal.name }}</h2>
         <button v-if="auth.isAdmin" class="btn small" @click="expenseEditor = {}">
-          <PhPlus aria-hidden="true" /> Lançar gasto
+          <PhPlus weight="regular" aria-hidden="true" /> Lançar gasto
         </button>
       </div>
       <p v-if="spendingError" class="error" role="alert">{{ spendingError }}</p>
@@ -449,7 +449,7 @@ async function share() {
     <PixCard />
 
     <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
-      <PhPlus aria-hidden="true" />
+      <PhPlus weight="regular" aria-hidden="true" />
     </button>
     <AddTimelineEntry
       v-if="adding"

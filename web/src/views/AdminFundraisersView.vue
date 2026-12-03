@@ -68,7 +68,9 @@ function onRaisedSaved(fundraiser: Fundraiser) {
   <BackLink :to="{ name: 'admin' }" />
   <div class="section-title head">
     <h1>Pedidos de <span class="script">ajuda</span></h1>
-    <button class="btn small" @click="adding = true"><PhPlus aria-hidden="true" />Novo pedido</button>
+    <button class="btn small" @click="adding = true">
+      <PhPlus weight="regular" aria-hidden="true" />Novo pedido
+    </button>
   </div>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
