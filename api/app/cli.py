@@ -56,6 +56,16 @@ def reset_password(args) -> int:
     return 0
 
 
+def reconcile_files(_args) -> int:
+    from app.photos import ensure_dirs, reconcile
+
+    ensure_dirs()
+    with Session(engine) as session:
+        moved = reconcile(session)
+    print(f"Fotos movidas para a pasta certa: {moved}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -70,6 +80,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--email", required=True)
     p.add_argument("--password", help=argparse.SUPPRESS)
     p.set_defaults(func=reset_password)
+
+    p = sub.add_parser("reconcile-files", help="põe os arquivos de cada foto na pasta que o estado dela pede")
+    p.set_defaults(func=reconcile_files)
 
     args = parser.parse_args(argv)
     return args.func(args)

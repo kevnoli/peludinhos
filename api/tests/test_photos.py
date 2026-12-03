@@ -134,3 +134,15 @@ def test_too_large(admin_client, animal, monkeypatch):
         files={"file": ("x.jpg", image_bytes(), "image/jpeg")},
     )
     assert r.status_code == 413
+
+
+def test_reconcile_moves_misplaced_files(admin_client, animal, media_dir):
+    import shutil
+
+    from app.cli import main as cli
+
+    path = path_of(upload(admin_client, animal["id"]))
+    for name in files(media_dir, "public", path):
+        shutil.move(media_dir / "public" / name, media_dir / "private" / name)
+    assert cli(["reconcile-files"]) == 0
+    assert len(files(media_dir, "public", path)) == 3
