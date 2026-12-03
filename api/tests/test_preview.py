@@ -24,7 +24,9 @@ def index_file(media_dir):
 
 def test_animal_preview_tags(admin_client, client):
     a = new_animal(admin_client, description='Dócil & "brincalhão"')
-    html = client.get("/animais/billi").text
+    r = client.get("/animais/billi")
+    assert r.headers["cache-control"] == "no-store"
+    html = r.text
     assert '<meta property="og:title" content="Billi · Peludinhos" />' in html
     assert 'content="Dócil &amp; &quot;brincalhão&quot;"' in html
     assert 'content="https://peludinhos.test/og-logo.jpg"' in html
@@ -39,4 +41,5 @@ def test_unknown_or_deleted_slug_gets_static_index(admin_client, client):
     a = new_animal(admin_client)
     admin_client.delete(f"/api/admin/animals/{a['id']}")
     assert client.get("/animais/billi").text == INDEX
-    assert client.get("/animais/nada").text == INDEX
+    r = client.get("/animais/nada")
+    assert r.text == INDEX and r.headers["cache-control"] == "no-store"

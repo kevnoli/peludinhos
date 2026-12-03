@@ -55,7 +55,7 @@ def with_og_tags(html: str, *, title: str, description: str, image: str, url: st
 @router.get("/animais/{slug}", response_class=HTMLResponse, include_in_schema=False)
 def animal_preview(slug: str, session: SessionDep):
     html = index_html()
-    headers = {"Cache-Control": "no-cache"}
+    headers = {"Cache-Control": "no-store"}
     animal = session.exec(select(Animal).where(Animal.slug == slug)).first()
     if animal is None:
         return HTMLResponse(html, headers=headers)

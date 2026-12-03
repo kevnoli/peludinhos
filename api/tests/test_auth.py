@@ -16,6 +16,7 @@ def test_login_sets_host_only_cookie_and_me_works(client, admin):
     for part in ("HttpOnly", "Secure", "SameSite=lax", "Path=/"):
         assert part.lower() in cookie.lower()
     assert "domain" not in cookie.lower()
+    assert f"max-age={90 * 24 * 3600}" in cookie.lower()  # survives closing an installed PWA
     assert client.get("/api/auth/me").json()["name"] == "Bia"
     assert r.headers["cache-control"] == "no-store"
 

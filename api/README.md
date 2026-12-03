@@ -52,6 +52,6 @@ app/cli.py      create-admin, reset-password
 ## Fase 1: o que falta
 
 - Deploy (Compose de produção, nginx, backups).
-- Purge do Cloudflare (`pending_purges`): só faz sentido no lançamento.
+- Purge do Cloudflare por prefixo (`/photos/{uuid}`, uma chamada por foto; `pending_purges` guarda o prefixo), ao retirar e ao publicar uma foto: só faz sentido no lançamento.
 - Job noturno (reconcile-files já existe no CLI), purge da Lixeira após 30 dias e `restore <tabela> <id>` no CLI.
 - Trocar o `mockApi` do frontend pelo HTTP (e renomear Dog → Animal no `web/`).
