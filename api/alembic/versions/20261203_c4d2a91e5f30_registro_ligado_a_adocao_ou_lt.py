@@ -45,6 +45,7 @@ def upgrade() -> None:
         "adoption_id",
         f"""SELECT t.id AS tid, a.id AS rid FROM timeline t JOIN adoptions a
             ON t.animal_id = a.animal_id AND t.type = 'adoption' AND t.occurred_at = a.adopted_at
+           AND t.text IN ('Adotado!', 'Adotada!')
            AND {near.format("a.created_at")}""",
     )
     link(
@@ -54,12 +55,8 @@ def upgrade() -> None:
            AND t.text IN ('Foi para um LT', 'Mudou de LT', 'Voltou para um LT')
            AND {near.format("s.created_at")}""",
     )
-    link(
-        "foster_stay_id",
-        f"""SELECT t.id AS tid, s.id AS rid FROM timeline t JOIN foster_stays s
-            ON t.animal_id = s.animal_id AND t.type = 'foster_change' AND t.occurred_at = s.ended_at
-           AND t.text = 'Saiu do LT' AND {near.format("s.updated_at")}""",
-    )
+    # "Saiu do LT" isn't backfilled: a stay's end time isn't kept (updated_at
+    # moves on delete and restore), so there's nothing reliable to match on.
 
 
 def link(column: str, candidates: str) -> None:
