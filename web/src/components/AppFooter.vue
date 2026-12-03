@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { PhHandHeart, PhInstagramLogo, PhWhatsappLogo } from '@phosphor-icons/vue'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 
 const store = useSettingsStore()
+const titleId = useId()
 store.ensure()
 
 const instagramUrl = computed(() => {
@@ -15,7 +16,8 @@ const instagramUrl = computed(() => {
 <template>
   <footer class="footer">
     <div class="container inner">
-      <nav class="links" aria-label="Redes">
+      <h2 :id="titleId">Acompanhe e ajude</h2>
+      <nav class="links" :aria-labelledby="titleId">
         <a v-if="store.settings?.group_link" :href="store.settings.group_link" target="_blank" rel="noopener">
           <PhWhatsappLogo aria-hidden="true" />Grupo no WhatsApp
         </a>
@@ -29,6 +31,10 @@ const instagramUrl = computed(() => {
 </template>
 
 <style scoped>
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
 .footer {
   border-top: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.6);
