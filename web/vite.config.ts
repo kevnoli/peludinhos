@@ -67,7 +67,6 @@ export default defineConfig({
       workbox: {
         // woff2 isn't in the plugin's defaults; the fonts must open offline too.
         globPatterns: ['**/*.{js,css,html,woff2,svg}', 'brand/*.{png,webp}'],
-        globIgnores: ['**/tmp-real/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
         // No runtimeCaching: /api and /photos always go to the network.
