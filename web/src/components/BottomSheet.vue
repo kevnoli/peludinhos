@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { PhArrowLeft } from '@phosphor-icons/vue'
 import { ref, useId } from 'vue'
 import { useOverlay } from '@/lib/overlay'
 import { useUnsaved } from '@/lib/unsaved'
 
-/** Slide-up form sheet (centered dialog on wide screens) with Cancel / Save. */
+/** Slide-up form sheet (centered dialog on wide screens). The title and the
+ * Cancel / Save buttons stay put while the fields scroll between them. */
 const props = withDefaults(
   defineProps<{ title: string; canSave: boolean; busy?: boolean; error?: string; submitLabel?: string }>(),
   { busy: false, error: '', submitLabel: 'Salvar' },
 )
 const emit = defineEmits<{ submit: []; close: [] }>()
 const titleId = useId()
-const back = ref<HTMLButtonElement | null>(null)
+const heading = ref<HTMLHeadingElement | null>(null)
 // An open sheet counts as unsaved work: an app update waits until it closes.
 useUnsaved()
-useOverlay(back)
+useOverlay(heading)
 
 function close() {
   if (!props.busy) emit('close')
@@ -32,13 +32,12 @@ function close() {
           @submit.prevent="canSave && !busy && emit('submit')"
         >
           <header class="sheet-header">
-            <button ref="back" type="button" class="back-link" :disabled="busy" @click="close">
-              <PhArrowLeft aria-hidden="true" />Voltar
-            </button>
-            <h2 :id="titleId">{{ title }}</h2>
+            <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
           </header>
           <div class="sheet-content">
             <slot />
+          </div>
+          <footer class="sheet-footer">
             <p v-if="error" class="error" role="alert">{{ error }}</p>
             <div class="actions">
               <button type="button" class="btn ghost" :disabled="busy" @click="close">Cancelar</button>
@@ -46,7 +45,7 @@ function close() {
                 {{ busy ? 'Salvando…' : submitLabel }}
               </button>
             </div>
-          </div>
+          </footer>
         </form>
       </div>
     </div>
@@ -68,28 +67,40 @@ function close() {
   max-width: 560px;
   max-height: 92vh;
   max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top)));
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
   background: var(--paper);
   border-radius: 24px 24px 0 0;
+  overflow: hidden;
   animation: up 0.2s ease-out;
 }
-.sheet-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.sheet form {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.3rem 1rem;
-  background: var(--paper);
+  flex-direction: column;
+}
+.sheet-header {
+  padding: 0.9rem 1rem 0.7rem;
   border-bottom: 1px solid var(--line);
 }
 .sheet-header h2 {
   margin: 0;
+  text-align: center;
+  outline: none;
 }
 .sheet-content {
-  padding: 0.9rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.9rem 1rem;
+}
+.sheet-footer {
+  padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.sheet-footer .error {
+  margin: 0 0 0.6rem;
 }
 @media (min-width: 600px) {
   .backdrop {
@@ -109,6 +120,5 @@ function close() {
   display: grid;
   grid-template-columns: 1fr 2fr;
   gap: 0.6rem;
-  margin-top: 1rem;
 }
 </style>
