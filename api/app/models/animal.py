@@ -61,7 +61,6 @@ class AnimalBase(SQLModel):
     sex: Sex = Field(sa_type=String(10))
     age_estimate: str = Field(default="", max_length=40)
     size: Size | None = Field(default=None, sa_type=String(10))  # dogs only
-    traits: Traits = Field(default_factory=Traits)
     fiv_felv: FivFelv | None = Field(default=None, sa_type=String(12))  # cats only
     found_location: str = Field(default="", max_length=200)
     current_location: str = Field(default="", max_length=200)  # public, coarse
@@ -81,13 +80,14 @@ class Animal(AnimalBase, TimestampMixin, SoftDeleteMixin, table=True):
     id: uuid.UUID = uuid_pk()
     # Reserved forever, even after delete: a plain unique index plus tombstones (spec §8).
     slug: str = Field(max_length=80, unique=True)
-    traits: dict = Field(default_factory=dict, sa_type=JSONB)
+    traits: dict = Field(default_factory=dict, sa_type=JSONB)  # Traits as JSON
     status: AnimalStatus = Field(default=AnimalStatus.rescued, sa_type=String(20), index=True)
     rescued_at: datetime = ts_field(nullable=False)
     private_notes: str = Field(default="", max_length=5000)
 
 
 class AnimalCreate(AnimalBase):
+    traits: Traits = Field(default_factory=Traits)
     rescued_at: date
     # Adopted and Em LT come from their own flows, never from here.
     status: AnimalStatus = AnimalStatus.rescued
@@ -131,6 +131,7 @@ class LastEntry(BaseModel):
 class AnimalRead(AnimalBase):
     id: uuid.UUID
     slug: str
+    traits: Traits
     status: AnimalStatus
     rescued_at: datetime
     created_at: datetime

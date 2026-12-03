@@ -9,7 +9,7 @@ Create Date: 2026-12-03 08:22:38.388839
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-import sqlmodel
+import sqlmodel.sql.sqltypes
 from sqlalchemy.dialects import postgresql
 
 from alembic import op

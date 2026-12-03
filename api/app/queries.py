@@ -4,6 +4,7 @@ built from public, non-deleted rows only, even for the admin (spec §2)."""
 import uuid
 from collections import defaultdict
 
+from fastapi import HTTPException, status
 from sqlmodel import Session, col, select
 
 from app.models.animal import Animal, AnimalAdminRead, AnimalListItem, LastEntry, OpenRequest
@@ -15,6 +16,7 @@ from app.models.fundraiser import (
     FundraiserStatus,
 )
 from app.models.photo import Photo, PhotoOwnerKind
+from app.models.settings import AppSettings
 from app.models.timeline import TimelineEntry, TimelineRead
 from app.photos import photo_admin_read, photo_read, should_be_public
 
@@ -23,16 +25,24 @@ def gallery(session: Session, animal_ids: list[uuid.UUID]) -> dict[uuid.UUID, li
     rows = session.exec(
         select(Photo)
         .where(col(Photo.animal_id).in_(animal_ids), Photo.owner_kind == PhotoOwnerKind.animal)
-        .order_by(col(Photo.position).asc().nulls_last(), Photo.created_at)
+        .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
     )
     out: dict[uuid.UUID, list[Photo]] = defaultdict(list)
     for p in rows:
-        if should_be_public(p):
+        if p.animal_id is not None and should_be_public(p):
             out[p.animal_id].append(p)
     return out
 
 
-def animal_items(session: Session, animals: list[Animal], *, admin: bool = False) -> list[AnimalListItem]:
+def animal_items(session: Session, animals: list[Animal]) -> list[AnimalListItem]:
+    return _animal_items(session, animals, AnimalListItem)
+
+
+def admin_animal_items(session: Session, animals: list[Animal]) -> list[AnimalAdminRead]:
+    return _animal_items(session, animals, AnimalAdminRead)
+
+
+def _animal_items[M: AnimalListItem](session: Session, animals: list[Animal], model: type[M]) -> list[M]:
     ids = [a.id for a in animals]
     if not ids:
         return []
@@ -42,24 +52,24 @@ def animal_items(session: Session, animals: list[Animal], *, admin: bool = False
     for f in session.exec(
         select(Fundraiser)
         .where(col(Fundraiser.animal_id).in_(ids), Fundraiser.status == FundraiserStatus.open)
-        .order_by(Fundraiser.created_at)
+        .order_by(col(Fundraiser.created_at))
     ):
-        requests[f.animal_id].append(OpenRequest(type=f.type, title=f.title))
+        if f.animal_id is not None:
+            requests[f.animal_id].append(OpenRequest(type=f.type, title=f.title))
 
     last: dict[uuid.UUID, LastEntry] = {}
     for e in session.exec(
         select(TimelineEntry)
         .where(col(TimelineEntry.animal_id).in_(ids), TimelineEntry.is_public)
-        .distinct(TimelineEntry.animal_id)
+        .distinct(col(TimelineEntry.animal_id))
         .order_by(
-            TimelineEntry.animal_id,
+            col(TimelineEntry.animal_id),
             col(TimelineEntry.occurred_at).desc(),
             col(TimelineEntry.created_at).desc(),
         )
     ):
         last[e.animal_id] = LastEntry(type=e.type, occurred_at=e.occurred_at)
 
-    model = AnimalAdminRead if admin else AnimalListItem
     items = []
     for a in animals:
         gallery_photos = [photo_read(p) for p in photos.get(a.id, [])]
@@ -97,16 +107,21 @@ def timeline_reads(
     return out
 
 
-def fundraiser_reads(
-    session: Session, rows: list[Fundraiser], *, admin: bool = False
-) -> list[FundraiserRead]:
+def fundraiser_reads(session: Session, rows: list[Fundraiser]) -> list[FundraiserRead]:
+    return _fundraiser_reads(session, rows, FundraiserRead)
+
+
+def admin_fundraiser_reads(session: Session, rows: list[Fundraiser]) -> list[FundraiserAdminRead]:
+    return _fundraiser_reads(session, rows, FundraiserAdminRead)
+
+
+def _fundraiser_reads[M: FundraiserRead](session: Session, rows: list[Fundraiser], model: type[M]) -> list[M]:
     animal_ids = {f.animal_id for f in rows if f.animal_id}
     animals = (
         {a.id: a for a in session.exec(select(Animal).where(col(Animal.id).in_(animal_ids)))}
         if animal_ids
         else {}
     )
-    model = FundraiserAdminRead if admin else FundraiserRead
     out = []
     for f in rows:
         a = animals.get(f.animal_id) if f.animal_id else None
@@ -120,3 +135,20 @@ def fundraiser_reads(
             )
         )
     return out
+
+
+def animal_by_slug(session: Session, slug: str) -> Animal:
+    animal = session.exec(select(Animal).where(Animal.slug == slug)).first()
+    if animal is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Animal não encontrado.")
+    return animal
+
+
+def load_settings(session: Session) -> AppSettings:
+    row = session.get(AppSettings, 1)
+    if row is None:
+        row = AppSettings(id=1)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    return row

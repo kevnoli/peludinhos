@@ -21,6 +21,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSR
 | --- | --- |
 | `uv run pytest` | testes (usam o banco `peludinhos_test` no mesmo Postgres, recriado a cada execução, montado pelas migrações) |
 | `uv run ruff check . && uv run ruff format .` | lint e formatação |
+| `uv run ty check` | checagem de tipos |
 | `uv run alembic revision --autogenerate -m "…"` | nova migração depois de mudar um modelo; confira com `uv run alembic check` |
 | `uv run python -m app.cli reset-password --email …` | troca a senha e encerra as sessões |
 
@@ -42,7 +43,9 @@ app/db.py       engine, filtro de soft delete, carimbo de autoria e audit_log
 app/auth.py     argon2id, sessões no servidor, rate limit, require_role
 app/photos.py   processamento (Pillow) e pastas pública/privada que seguem o estado da foto
 app/queries.py  respostas montadas de várias tabelas (lista de animais, timeline, vaquinhas)
-app/routers/    public, admin, auth e preview (/animais/{slug} com og:)
+app/routers/    um arquivo por prefixo: animals, fundraisers, settings, auth e preview (/animais/{slug} com og:)
+app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, photos, files, settings, trash),
+                todos criados com admin_router(), que exige sessão de admin
 app/cli.py      create-admin, reset-password
 ```
 

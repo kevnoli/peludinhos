@@ -29,7 +29,8 @@ def login(body: LoginRequest, request: Request, response: Response, session: Ses
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitas tentativas. Espere um minuto.")
     user = session.exec(select(User).where(func.lower(User.email) == email)).first()
     identity = password_identity(session, user) if user and user.is_active else None
-    if not verify_password(identity, body.password):
+    # verify_password always hashes, so unknown users take as long as wrong passwords.
+    if not verify_password(identity, body.password) or user is None or identity is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _BAD_LOGIN)
     now = utcnow()
     user.last_login_at = now

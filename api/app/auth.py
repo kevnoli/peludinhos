@@ -13,7 +13,7 @@ from typing import Annotated
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, HTTPException, Request, Response, status
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, col, delete, select
 
 from app.config import config
 from app.db import SessionDep
@@ -65,9 +65,9 @@ def set_password(session: Session, user: User, password: str) -> None:
 
 
 def end_sessions(session: Session, user_id, *, keep: UserSession | None = None) -> None:
-    stmt = delete(UserSession).where(UserSession.user_id == user_id)
+    stmt = delete(UserSession).where(col(UserSession.user_id) == user_id)
     if keep is not None:
-        stmt = stmt.where(UserSession.id != keep.id)
+        stmt = stmt.where(col(UserSession.id) != keep.id)
     session.exec(stmt)
 
 

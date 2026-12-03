@@ -90,3 +90,19 @@ def test_audit_log_has_field_names_only(admin, session):
     assert rows and rows[0].diff["changed"]
     assert "password_hash" in rows[0].diff["changed"]
     assert all(not isinstance(v, str) or v != ADMIN_PASSWORD for v in rows[0].diff.values())
+
+
+def test_every_admin_route_requires_login(client, admin):
+    """Each admin module builds its router with admin_router(); this catches one that doesn't."""
+    from app.main import app
+
+    paths = app.openapi()["paths"]
+    admin_ops = [(m, p) for p, ops in paths.items() if p.startswith("/api/admin") for m in ops]
+    assert len(admin_ops) > 20
+    for method, path in admin_ops:
+        url = path.replace("{", "").replace("}", "")
+        url = "/".join(
+            "00000000-0000-0000-0000-000000000000" if s.endswith("_id") else s for s in url.split("/")
+        )
+        r = client.request(method.upper(), url)
+        assert r.status_code == 401, (method, path, r.status_code)

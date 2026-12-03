@@ -2,7 +2,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.photos import ensure_dirs
-from app.routers import admin, auth, preview, public
+from app.routers import animals, auth, fundraisers, preview, settings
+from app.routers.admin import animals as admin_animals
+from app.routers.admin import files as admin_files
+from app.routers.admin import fundraisers as admin_fundraisers
+from app.routers.admin import photos as admin_photos
+from app.routers.admin import settings as admin_settings
+from app.routers.admin import timeline as admin_timeline
+from app.routers.admin import trash as admin_trash
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -25,7 +32,18 @@ async def csrf_and_cache_headers(request: Request, call_next):
 
 ensure_dirs()
 
-app.include_router(auth.router)
-app.include_router(public.router)
-app.include_router(admin.router)
-app.include_router(preview.router)
+for module in (
+    auth,
+    animals,
+    fundraisers,
+    settings,
+    admin_animals,
+    admin_timeline,
+    admin_fundraisers,
+    admin_photos,
+    admin_files,
+    admin_settings,
+    admin_trash,
+    preview,
+):
+    app.include_router(module.router)

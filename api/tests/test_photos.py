@@ -9,11 +9,8 @@ def files(media_dir, folder, path):
 
 
 def path_of(photo) -> str:
-    return (
-        photo["thumb_url"].rsplit("/", 1)[-1].removesuffix("_480.webp")
-        if photo["url"].startswith("/photos/")
-        else None
-    )
+    assert photo["url"].startswith("/photos/"), "only public photos have a path in their URL"
+    return photo["url"].removeprefix("/photos/").removesuffix(".webp")
 
 
 @pytest.fixture

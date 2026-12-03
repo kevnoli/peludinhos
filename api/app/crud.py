@@ -5,13 +5,22 @@ import unicodedata
 import uuid
 from collections.abc import Iterable
 from datetime import date, datetime
+from typing import Protocol
 
 from fastapi import HTTPException, status
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, SQLModel, col, select
 
 from app.db import INCLUDE_DELETED
 from app.models.mixins import SoftDeleteMixin
 from app.timeutil import day_at_noon, utcnow
+
+RESTORE_PARENT_FIRST = "Restaure o animal primeiro."
+
+
+class HasId(Protocol):
+    """Any table with a UUID `id`."""
+
+    id: uuid.UUID
 
 
 def row_values(body: SQLModel, *, exclude_unset: bool = False, exclude: set[str] | None = None) -> dict:
@@ -26,7 +35,7 @@ def apply(obj: SQLModel, values: dict) -> None:
         setattr(obj, key, value)
 
 
-def get_or_404[T](
+def get_or_404[T: HasId](
     session: Session,
     model: type[T],
     id_: uuid.UUID,
@@ -35,7 +44,7 @@ def get_or_404[T](
     lock: bool = False,
     msg: str = "Não encontrado.",
 ) -> T:
-    stmt = select(model).where(model.id == id_)
+    stmt = select(model).where(col(model.id) == id_)
     if lock:
         stmt = stmt.with_for_update()
     if deleted:

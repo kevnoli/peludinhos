@@ -1,0 +1,142 @@
+"""Upload e edição de fotos (spec §9)."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import File, Form, HTTPException, Response, UploadFile, status
+from sqlmodel import Session, col, select
+
+from app.config import config
+from app.crud import (
+    RESTORE_PARENT_FIRST,
+    alive,
+    apply,
+    conflict,
+    get_or_404,
+    restore,
+    soft_delete,
+    unprocessable,
+)
+from app.db import INCLUDE_DELETED, SessionDep
+from app.models.animal import Animal
+from app.models.photo import Photo, PhotoAdminRead, PhotoOwnerKind, PhotoUpdate
+from app.models.timeline import TimelineEntry
+from app.photos import BadImage, photo_admin_read, process_upload
+from app.routers.admin import admin_router
+
+router = admin_router("/photos")
+
+
+async def _read_limited(file: UploadFile) -> bytes:
+    data = await file.read(config.max_upload_bytes + 1)
+    if len(data) > config.max_upload_bytes:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 20 MB.")
+    return data
+
+
+def _gallery(session: Session, animal_id: uuid.UUID | None) -> list[Photo]:
+    if animal_id is None:
+        return []
+    return list(
+        session.exec(
+            select(Photo)
+            .where(Photo.animal_id == animal_id, Photo.owner_kind == PhotoOwnerKind.animal)
+            .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
+        )
+    )
+
+
+@router.post("", response_model=PhotoAdminRead, status_code=status.HTTP_201_CREATED)
+async def upload_photo(
+    session: SessionDep,
+    file: Annotated[UploadFile, File()],
+    owner_kind: Annotated[PhotoOwnerKind, Form()],
+    animal_id: Annotated[uuid.UUID | None, Form()] = None,
+    caption: Annotated[str, Form(max_length=300)] = "",
+):
+    """Gallery photos are public at once; timeline and receipt photos stay
+    private until their entry or expense makes them public."""
+    if owner_kind in (PhotoOwnerKind.animal, PhotoOwnerKind.timeline):
+        if animal_id is None:
+            raise unprocessable("Informe o animal.")
+        get_or_404(session, Animal, animal_id, lock=True, msg="Animal não encontrado.")
+    elif animal_id is not None:
+        raise unprocessable("Recibo não pertence a um animal.")
+    data = await _read_limited(file)
+    try:
+        path, width, height = process_upload(data)
+    except BadImage as e:
+        raise unprocessable(str(e)) from e
+    photo = Photo(
+        owner_kind=owner_kind,
+        animal_id=animal_id,
+        path=path,
+        width=width,
+        height=height,
+        caption=caption,
+        is_public=owner_kind == PhotoOwnerKind.animal,
+    )
+    if owner_kind == PhotoOwnerKind.animal:
+        existing = _gallery(session, animal_id)
+        photo.position = max((p.position or 0 for p in existing), default=-1) + 1
+        photo.is_cover = not any(p.is_cover for p in existing)
+    session.add(photo)
+    session.commit()
+    session.refresh(photo)
+    return photo_admin_read(photo)
+
+
+@router.patch("/{photo_id}", response_model=PhotoAdminRead)
+def update_photo(photo_id: uuid.UUID, body: PhotoUpdate, session: SessionDep):
+    photo = get_or_404(session, Photo, photo_id, msg="Foto não encontrada.")
+    values = body.model_dump(exclude_unset=True)
+    if (values.keys() & {"position", "is_cover"}) and photo.owner_kind != PhotoOwnerKind.animal:
+        raise unprocessable("Ordem e capa são só para a galeria do animal.")
+    if values.get("is_cover") is False:
+        values.pop("is_cover")  # a cover is replaced, never just removed
+    if values.get("is_cover"):
+        for other in _gallery(session, photo.animal_id):
+            if other.is_cover and other.id != photo.id:
+                other.is_cover = False
+                session.add(other)
+    apply(photo, values)
+    session.add(photo)
+    session.commit()
+    session.refresh(photo)
+    return photo_admin_read(photo)
+
+
+@router.delete("/{photo_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+def delete_photo(photo_id: uuid.UUID, session: SessionDep):
+    photo = get_or_404(session, Photo, photo_id, msg="Foto não encontrada.")
+    soft_delete(session, photo)
+    if photo.is_cover:
+        photo.is_cover = False
+        rest = [p for p in _gallery(session, photo.animal_id) if p.id != photo.id]
+        if rest:
+            rest[0].is_cover = True
+            session.add(rest[0])
+    session.commit()
+
+
+@router.post("/{photo_id}/restore", response_model=PhotoAdminRead)
+def restore_photo(photo_id: uuid.UUID, session: SessionDep):
+    photo = get_or_404(session, Photo, photo_id, deleted=True, msg="Foto não encontrada.")
+    if photo.animal_id and not alive(session, Animal, photo.animal_id):
+        raise conflict(RESTORE_PARENT_FIRST)
+    if photo.owner_kind == PhotoOwnerKind.timeline:
+        entry = session.exec(
+            select(TimelineEntry)
+            .where(TimelineEntry.photo_id == photo.id)
+            .execution_options(**INCLUDE_DELETED)
+        ).first()
+        if entry is not None and entry.deleted_at is not None:
+            raise conflict("Restaure a atualização primeiro.")
+    restore(session, photo)
+    if photo.owner_kind == PhotoOwnerKind.animal and not any(
+        p.is_cover for p in _gallery(session, photo.animal_id)
+    ):
+        photo.is_cover = True
+    session.commit()
+    session.refresh(photo)
+    return photo_admin_read(photo)
