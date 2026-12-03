@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhPlus } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import FundraiserCard from '@/components/FundraiserCard.vue'
@@ -52,7 +53,9 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
 
   <div class="section-title requests-title">
     <h2>Pedidos de ajuda</h2>
-    <button v-if="auth.isAdmin" class="btn small" @click="adding = true">+ Novo pedido</button>
+    <button v-if="auth.isAdmin" class="btn small" aria-label="Novo pedido" @click="adding = true">
+      <PhPlus weight="regular" aria-hidden="true" />Novo
+    </button>
   </div>
 
   <div class="tabs" role="tablist">
