@@ -124,12 +124,13 @@ svg {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* Voltar keeps its 44px tap height, but the empty part of it overlaps the
+   page's top padding and the title's margin instead of adding a gap. */
 .page-back {
-  margin-bottom: 0.4rem;
+  margin: -0.6rem 0 -0.35rem;
 }
-/* The page title sits right under Voltar, whatever wraps it. */
 .page-back + :is(h1, .section-title) {
-  margin-top: 0.4rem;
+  margin-top: 0;
 }
 .text-action {
   display: inline-flex;
