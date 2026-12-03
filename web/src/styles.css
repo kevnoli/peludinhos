@@ -294,6 +294,13 @@ textarea {
   align-items: center;
   gap: 0.35em;
   margin: 0;
+  /* A long title wraps on its own line instead of pushing the button below it. */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.section-title > .btn {
+  flex: none;
 }
 
 .choices {

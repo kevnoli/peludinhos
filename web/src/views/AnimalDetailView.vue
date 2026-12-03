@@ -226,7 +226,10 @@ async function removeRelation(kind: 'adoption' | 'stay') {
   const what = kind === 'adoption' ? 'a adoção' : 'o LT'
   const ok = await ask({
     title: `Excluir ${what} de ${a.name}?`,
-    message: `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano.`,
+    message:
+      kind === 'adoption'
+        ? `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano. O registro "Adotad${article(a)}!" continua na linha do tempo: exclua-o lá também.`
+        : `Com ${rel.person.full_name}. Use isso só para corrigir um registro feito por engano.`,
     confirm: 'Excluir',
     danger: true,
   })
@@ -304,9 +307,13 @@ async function share() {
               article(animal)
             }}!</strong
           >
-          <span>
-            Visto por último: {{ animal.current_location }}. Se você viu, avise
-            {{ settings.settings.adoption_contact_name }}:
+          <span v-if="animal.current_location"
+            >Vist{{ article(animal) }} por último: {{ animal.current_location }}.</span
+          >
+          <span v-if="settings.settings.adoption_contact_phone">
+            Se você viu, avise{{
+              settings.settings.adoption_contact_name ? ` ${settings.settings.adoption_contact_name}` : ''
+            }}:
             <a :href="`tel:${settings.settings.adoption_contact_phone}`">{{
               settings.settings.adoption_contact_phone
             }}</a>
@@ -336,7 +343,7 @@ async function share() {
           <dt>Resgate</dt>
           <dd>{{ dateLong(animal.rescued_at) }}</dd>
           <template v-if="animal.current_location">
-            <dt>{{ animal.status === 'missing' ? 'Visto por último' : 'Onde está' }}</dt>
+            <dt>{{ animal.status === 'missing' ? `Vist${article(animal)} por último` : 'Onde está' }}</dt>
             <dd>{{ animal.current_location }}</dd>
           </template>
           <template v-if="animal.species === 'cat' && animal.fiv_felv">
@@ -406,8 +413,8 @@ async function share() {
     <template v-if="fundraisers.length || auth.isAdmin">
       <div class="section-title">
         <h2>Pedidos de ajuda</h2>
-        <button v-if="auth.isAdmin" class="btn small" aria-label="Novo pedido" @click="addingRequest = true">
-          <PhPlus weight="regular" aria-hidden="true" />Novo
+        <button v-if="auth.isAdmin" class="btn small" @click="addingRequest = true">
+          <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
         </button>
       </div>
       <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
@@ -425,8 +432,8 @@ async function share() {
     <template v-if="spending?.expenses.length || spendingError || auth.isAdmin">
       <div class="section-title">
         <h2>Gastos com {{ article(animal) }} {{ animal.name }}</h2>
-        <button v-if="auth.isAdmin" class="btn small" aria-label="Lançar gasto" @click="expenseEditor = {}">
-          <PhPlus weight="regular" aria-hidden="true" />Novo
+        <button v-if="auth.isAdmin" class="btn small" @click="expenseEditor = {}">
+          <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> gasto</span>
         </button>
       </div>
       <p v-if="spendingError" class="error" role="alert">{{ spendingError }}</p>
@@ -483,7 +490,7 @@ async function share() {
       v-if="statusAsk"
       ref="statusSheet"
       :title="statusAsk.title"
-      :question="`E agora ${animal.name} está…?`"
+      :question="`E agora ${article(animal)} ${animal.name} está…?`"
       :with-date="statusAsk.withDate"
       :submit-label="statusAsk.submitLabel"
       @choose="onStatusChosen"

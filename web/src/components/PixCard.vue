@@ -14,6 +14,7 @@ store.ensure()
 const showQr = ref(props.open)
 const qrUrl = ref('')
 const copied = ref<'' | 'code' | 'key'>('')
+const copyFailed = ref(false)
 
 const payload = computed(() =>
   store.settings
@@ -43,10 +44,12 @@ async function copy(what: 'code' | 'key') {
   if (!store.settings) return
   try {
     await navigator.clipboard.writeText(what === 'code' ? payload.value : store.settings.pix_key)
+    copyFailed.value = false
     copied.value = what
     setTimeout(() => (copied.value = ''), 2000)
   } catch {
-    /* clipboard blocked */
+    // Clipboard blocked (some in-app browsers): say so instead of doing nothing.
+    copyFailed.value = true
   }
 }
 </script>
@@ -64,6 +67,10 @@ async function copy(what: 'code' | 'key') {
       >
       <template v-else><PhCopy aria-hidden="true" />Copiar Pix copia e cola</template>
     </button>
+
+    <p v-if="copyFailed" class="error" role="alert">
+      Não deu para copiar aqui. Toque e segure a chave abaixo para copiar, ou use o QR code.
+    </p>
 
     <div class="key">
       <span class="muted label">Chave</span>

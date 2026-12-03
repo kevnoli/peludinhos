@@ -57,7 +57,9 @@ export interface CardTemplate {
   build(ctx: CardContext): Promise<CardContent>
 }
 
-const contact = (s: Settings) => `${s.adoption_contact_name} · ${s.adoption_contact_phone}`
+/** Name and phone; whichever is filled in (both can be empty before settings are done). */
+const contact = (s: Settings) =>
+  [s.adoption_contact_name, s.adoption_contact_phone].filter(Boolean).join(' · ')
 
 const adopt: CardTemplate = {
   id: 'adopt',
@@ -69,7 +71,7 @@ const adopt: CardTemplate = {
       name: animal.name,
       photoUrl: coverUrl(animal),
       chips: [...basicFacts(animal), ...traitList(animal)],
-      contactLabel: 'Interessados, falar com',
+      contactLabel: contact(settings) ? 'Interessados, falar com' : '',
       contactValue: contact(settings),
       theme: {
         accent: C.orange,
@@ -89,7 +91,7 @@ const missing: CardTemplate = {
     const since = timeline.find((t) => t.type === 'missing')
     const seen = animal.current_location && animal.current_location !== '—' ? animal.current_location : ''
     const info = [
-      seen && `Visto por último ${seen}.`,
+      seen && `Vist${article(animal)} por último: ${seen}.`,
       since && `Desaparecid${article(animal)} desde ${dateShort(since.occurred_at)}.`,
     ]
       .filter(Boolean)
@@ -103,7 +105,7 @@ const missing: CardTemplate = {
         ...(animal.traits.docile ? ['Dócil'] : ['Pode estar assustad' + article(animal)]),
       ],
       info: info || undefined,
-      contactLabel: 'Viu? Avise',
+      contactLabel: contact(settings) ? 'Viu? Avise' : '',
       contactValue: contact(settings),
       theme: {
         accent: C.yellow,
@@ -143,7 +145,7 @@ const help: CardTemplate = {
       info: req.description ? `${req.title}: ${req.description}` : req.title,
       progress: status ?? undefined,
       qr,
-      contactLabel: closed ? '' : isMoney ? 'Doe via Pix' : 'Pode ajudar? Fale com',
+      contactLabel: closed ? '' : isMoney ? 'Doe via Pix' : contact(settings) ? 'Pode ajudar? Fale com' : '',
       contactValue: closed ? 'Agradecemos a ajuda!' : isMoney ? settings.pix_key : contact(settings),
       theme: { accent: C.coral, onAccent: C.white, band: C.coral, chipColors: [C.brown] },
     }

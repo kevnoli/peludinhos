@@ -107,6 +107,8 @@ watch(
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
+  /* When one label wraps, the inputs still line up. */
+  align-items: end;
 }
 .seg {
   display: grid;

@@ -7,6 +7,7 @@ import {
   badgeLabel,
   fosterFields,
   normalizeWhatsapp,
+  isCpf,
   onlyDigits,
   whatsappDisplay,
   uniqueBadges,
@@ -54,7 +55,7 @@ const matches = computed(() => {
 watch(query, async (q) => {
   byCpf.value = null
   const d = onlyDigits(q)
-  if (d.length !== 11 || q.replace(/[\d.\-\s]/g, '')) return
+  if (!isCpf(d) || q.replace(/[\d.\-\s]/g, '')) return
   const p = await api.findPersonByCpf(d).catch(() => null)
   if (onlyDigits(query.value) === d && p && !p.anonymized_at) byCpf.value = p
 })

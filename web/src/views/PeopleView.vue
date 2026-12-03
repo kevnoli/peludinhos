@@ -4,7 +4,7 @@ import { PhPlus, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PersonSheet from '@/components/PersonSheet.vue'
-import { badgeLabel, onlyDigits, uniqueBadges, waLink, whatsappDisplay } from '@/lib/people'
+import { badgeLabel, isCpf, onlyDigits, uniqueBadges, waLink, whatsappDisplay } from '@/lib/people'
 import { api } from '@/services/api'
 import type { PersonListItem } from '@/types/models'
 
@@ -52,7 +52,7 @@ const shown = computed(() => {
 watch(query, async (q) => {
   byCpf.value = null
   const d = onlyDigits(q)
-  if (d.length !== 11 || q.replace(/[\d.\-\s]/g, '')) return
+  if (!isCpf(d) || q.replace(/[\d.\-\s]/g, '')) return
   const p = await api.findPersonByCpf(d).catch(() => null)
   if (onlyDigits(query.value) === d) byCpf.value = p
 })
@@ -62,8 +62,8 @@ watch(query, async (q) => {
   <BackLink :to="{ name: 'admin' }" />
   <div class="section-title">
     <h1>Pessoas</h1>
-    <button class="btn small" aria-label="Nova pessoa" @click="creating = true">
-      <PhPlus weight="regular" aria-hidden="true" />Novo
+    <button class="btn small" @click="creating = true">
+      <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> cadastro</span>
     </button>
   </div>
   <input v-model="query" type="search" placeholder="Buscar por nome, WhatsApp ou CPF" aria-label="Buscar" />

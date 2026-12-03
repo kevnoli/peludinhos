@@ -166,8 +166,14 @@ async function refresh(expense?: Expense) {
     <section v-if="report.rescues.length || report.adoptions.length" class="pets card">
       <h2>Resumo pet <span class="script">{{ monthName(month) }}</span></h2>
       <div class="pet-stats">
-        <div><strong>{{ report.rescues.length }}</strong> resgates</div>
-        <div><strong>{{ report.adoptions.length }}</strong> adoções</div>
+        <div>
+          <strong>{{ report.rescues.length }}</strong>
+          {{ report.rescues.length === 1 ? 'resgate' : 'resgates' }}
+        </div>
+        <div>
+          <strong>{{ report.adoptions.length }}</strong>
+          {{ report.adoptions.length === 1 ? 'adoção' : 'adoções' }}
+        </div>
       </div>
       <p v-if="report.rescues.length">
         <span class="muted">Resgatados:</span>
@@ -194,8 +200,8 @@ async function refresh(expense?: Expense) {
     <section>
       <div class="section-title">
         <h2>Gastos</h2>
-        <button v-if="auth.isAdmin" class="btn small" aria-label="Lançar gasto" @click="editor = {}">
-          <PhPlus weight="regular" aria-hidden="true" />Novo
+        <button v-if="auth.isAdmin" class="btn small" @click="editor = {}">
+          <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> gasto</span>
         </button>
       </div>
       <ExpenseList v-if="report.expenses.length" :expenses="report.expenses" class="card">

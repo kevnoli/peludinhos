@@ -74,7 +74,7 @@ async function remove(e: TimelineEntry) {
         </span>
         <div v-if="admin" class="admin-actions">
           <button type="button" class="link" :disabled="busy === e.id" @click="toggle(e)">
-            <template v-if="e.is_public"><PhEyeSlash aria-hidden="true" />Só admin</template>
+            <template v-if="e.is_public"><PhEyeSlash aria-hidden="true" />Tornar só admin</template>
             <template v-else><PhEye aria-hidden="true" />Tornar público</template>
           </button>
           <button type="button" class="link" :disabled="busy === e.id" @click="remove(e)">

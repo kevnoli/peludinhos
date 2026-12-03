@@ -18,6 +18,18 @@ export function normalizeWhatsapp(input: string): string {
 
 export const onlyDigits = (s: string) => s.replace(/\D/g, '')
 
+/** CPF check digits, so an 11-digit phone number isn't sent to the CPF lookup. */
+export function isCpf(input: string): boolean {
+  const d = onlyDigits(input)
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false
+  const check = (len: number) => {
+    let sum = 0
+    for (let i = 0; i < len; i++) sum += Number(d[i]) * (len + 1 - i)
+    return ((sum * 10) % 11) % 10
+  }
+  return check(9) === Number(d[9]) && check(10) === Number(d[10])
+}
+
 /** One badge per kind and animal (two past stays with Billi read as one "Foi LT de Billi"). */
 export function uniqueBadges(badges: PersonBadge[]): PersonBadge[] {
   const seen = new Set<string>()

@@ -53,8 +53,8 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
 
   <div class="section-title requests-title">
     <h2>Pedidos de ajuda</h2>
-    <button v-if="auth.isAdmin" class="btn small" aria-label="Novo pedido" @click="adding = true">
-      <PhPlus weight="regular" aria-hidden="true" />Novo
+    <button v-if="auth.isAdmin" class="btn small" @click="adding = true">
+      <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
     </button>
   </div>
 
