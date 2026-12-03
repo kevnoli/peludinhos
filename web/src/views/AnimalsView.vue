@@ -212,11 +212,11 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
   color: #fff;
 }
 .filters button.help {
-  border-color: var(--coral);
-  color: var(--coral);
+  border-color: var(--coral-strong);
+  color: var(--coral-strong);
 }
 .filters button.help.on {
-  background: var(--coral);
+  background: var(--coral-strong);
   color: #fff;
 }
 .search {

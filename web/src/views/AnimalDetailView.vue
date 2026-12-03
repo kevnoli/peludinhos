@@ -671,7 +671,7 @@ async function share() {
   border-radius: 50%;
   border: none;
   background: var(--orange);
-  color: #fff;
+  color: var(--brown);
   font-size: 2rem;
   line-height: 1;
   box-shadow: 0 6px 20px rgba(242, 140, 40, 0.5);

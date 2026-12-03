@@ -8,6 +8,9 @@
   --cream: #fff6e9;
   --peach: #fbd3a8;
   --coral: #e8576a;
+  /* Coral where it carries white text or is the text (buttons, chips): the
+     brand coral is too light for that (3.5:1); this one reads at 5:1. */
+  --coral-strong: #c63a50;
   /* Outside the brand palette on purpose: errors, and the Desaparecido alert. */
   --error: #b3261e;
   --alert: #ffd23f;
@@ -177,11 +180,16 @@ svg {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* Orange keeps the brand color with brown text (white on it is 2.45:1). */
 .btn.orange {
   background: var(--orange);
+  color: var(--brown);
+}
+.btn.orange:hover {
+  background: #e07b16;
 }
 .btn.coral {
-  background: var(--coral);
+  background: var(--coral-strong);
 }
 /* Destructive confirms (Excluir): not coral, which is for calls to action. */
 .btn.danger {
@@ -191,7 +199,7 @@ svg {
   background: #93201a;
 }
 .btn.coral:hover {
-  background: #d4475a;
+  background: #ad2f43;
 }
 .btn.ghost {
   background: transparent;
@@ -229,10 +237,10 @@ svg {
 }
 .chip.orange {
   background: var(--orange);
-  color: #fff;
+  color: var(--brown);
 }
 .chip.coral {
-  background: var(--coral);
+  background: var(--coral-strong);
   color: #fff;
 }
 .chip.brown {
