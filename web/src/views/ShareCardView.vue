@@ -22,6 +22,7 @@ import {
   type TemplateId,
 } from '@/lib/cards'
 import { api } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import type { Animal, Fundraiser, TimelineEntry } from '@/types/models'
 
@@ -72,6 +73,8 @@ function choose(patch: { t?: TemplateId; l?: LayoutId; r?: string; v?: number })
 
 onMounted(async () => {
   try {
+    // Loaded once: wait for the session check so an admin gets the admin data.
+    await useAuthStore().ensure()
     const a = await api.getAnimal(props.slug)
     if (a) {
       const [t, f] = await Promise.all([

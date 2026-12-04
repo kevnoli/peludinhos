@@ -109,8 +109,14 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
+  // Only admin pages wait for the session check. Public pages show at once
+  // (skeletons first) and pick up the admin view when the check answers.
+  if (!to.meta.admin) {
+    void auth.ensure()
+    return
+  }
   await auth.ensure()
-  if (to.meta.admin && !auth.isAdmin) {
+  if (!auth.isAdmin) {
     return { name: 'login', query: { next: to.fullPath } }
   }
 })

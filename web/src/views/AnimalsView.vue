@@ -6,9 +6,11 @@ import AnimalCard from '@/components/AnimalCard.vue'
 import GroupLink from '@/components/GroupLink.vue'
 import { speciesIcon, speciesPlural, statusShort, statusOrder } from '@/lib/labels'
 import { api } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 import type { Animal, AnimalStatus, Species } from '@/types/models'
 import AnimalGridSkeleton from '@/components/skeletons/AnimalGridSkeleton.vue'
 
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -27,6 +29,11 @@ function load() {
     .finally(() => (loading.value = false))
 }
 load()
+// The session check may answer after the first load: an admin then gets the admin list.
+watch(
+  () => auth.isAdmin,
+  (admin) => admin && load(),
+)
 // Back online: refresh (the list may be stale, or never loaded).
 onMounted(() => window.addEventListener('online', load))
 onBeforeUnmount(() => window.removeEventListener('online', load))
