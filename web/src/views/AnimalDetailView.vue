@@ -28,7 +28,7 @@ import ReturnSheet from '@/components/ReturnSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import StatusSheet from '@/components/StatusSheet.vue'
 import { ask } from '@/lib/confirm'
-import { article, traitList } from '@/lib/animal'
+import { article } from '@/lib/animal'
 import { availableTemplates } from '@/lib/cards'
 import { dateLong, money } from '@/lib/format'
 import { needsStatus } from '@/lib/people'
@@ -114,7 +114,6 @@ async function load() {
 }
 watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
 
-const traits = computed(() => (animal.value ? traitList(animal.value) : []))
 // No photo yet: the per-species drawing, so the page never has an empty frame.
 const photos = computed<Photo[]>(() => {
   const a = animal.value
@@ -341,8 +340,8 @@ async function share() {
             sizeLabel[animal.size]
           }}</span>
         </div>
-        <ul v-if="traits.length" class="traits">
-          <li v-for="t in traits" :key="t"><PhSealCheck aria-hidden="true" /> {{ t }}</li>
+        <ul v-if="animal.traits.length" class="traits">
+          <li v-for="t in animal.traits" :key="t"><PhSealCheck aria-hidden="true" /> {{ t }}</li>
         </ul>
         <p class="description">{{ animal.description }}</p>
         <dl class="facts">
@@ -562,12 +561,19 @@ async function share() {
   list-style: none;
   padding: 0;
   margin: 0.8rem 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
   font-weight: 700;
 }
+/* Each trait stays on one line with its icon; the list wraps between them. */
+.traits li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
 .traits svg {
+  flex: none;
   color: var(--green);
   font-size: 1.15em;
 }

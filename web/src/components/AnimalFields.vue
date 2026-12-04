@@ -1,12 +1,24 @@
 <script setup lang="ts">
 import { PhGlobe, PhLock } from '@phosphor-icons/vue'
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 import { todayISO } from '@/lib/format'
-import { fivFelvLabel, sexLabel, sizeLabel, speciesIcon, speciesLabel, traitLabels } from '@/lib/labels'
+import { splitTraits } from '@/lib/animal'
+import { fivFelvLabel, sexLabel, sizeLabel, speciesIcon, speciesLabel } from '@/lib/labels'
 import type { AnimalInput, FivFelv } from '@/types/models'
 
 const form = defineModel<AnimalInput>({ required: true })
 const fivOptions: FivFelv[] = ['not_tested', 'negative', 'positive']
+
+// Typed as one comma-separated line, kept as a list. The text is only rebuilt when the
+// list changes from outside (the animal loads), so a trailing ", " survives while typing.
+const traitsText = ref(form.value.traits.join(', '))
+watch(traitsText, (text) => (form.value.traits = splitTraits(text)))
+watch(
+  () => form.value.traits,
+  (traits) => {
+    if (splitTraits(traitsText.value).join('\n') !== traits.join('\n')) traitsText.value = traits.join(', ')
+  },
+)
 
 watch(
   () => form.value.species,
@@ -71,17 +83,14 @@ watch(
     </label>
   </div>
 
-  <fieldset class="traits">
-    <legend>Cuidados</legend>
-    <label v-for="(label, k) in traitLabels" :key="k" class="check">
-      <input v-model="form.traits[k]" type="checkbox" />
-      <span>{{ form.sex === 'female' && k !== 'docile' ? label.replace(/o$/, 'a') : label }}</span>
-    </label>
-  </fieldset>
-
   <p class="public-note">
     <PhGlobe aria-hidden="true" /> Os campos abaixo aparecem para todos, como escritos.
   </p>
+
+  <label class="field">
+    <span>Características <span class="hint-public">separadas por vírgula</span></span>
+    <input v-model="traitsText" maxlength="600" placeholder="Ex.: dócil, castrada, vermifugada" />
+  </label>
 
   <label class="field">
     <span>Encontrado em</span>
@@ -134,30 +143,6 @@ watch(
 .seg button.on {
   background: var(--green);
   color: #fff;
-}
-.traits {
-  border: none;
-  padding: 0;
-  margin: 0 0 0.9rem;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.3rem;
-}
-.traits legend {
-  font-weight: 700;
-  font-size: 0.9rem;
-  margin-bottom: 0.3rem;
-}
-.check {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  font-weight: 600;
-}
-.check input {
-  width: 22px;
-  min-height: 22px;
-  height: 22px;
 }
 .public-note {
   font-size: 0.85rem;

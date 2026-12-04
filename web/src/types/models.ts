@@ -31,13 +31,6 @@ export type Sex = 'male' | 'female'
 export type AnimalSize = 'small' | 'medium' | 'large'
 export type FivFelv = 'not_tested' | 'negative' | 'positive'
 
-export interface AnimalTraits {
-  docile: boolean
-  neutered: boolean
-  dewormed: boolean
-  deparasitized: boolean
-}
-
 export interface Photo {
   id: ID
   /** 1600px WebP: `/photos/…` when public, `/api/admin/files/…` when private (admin only). */
@@ -76,7 +69,7 @@ export interface Animal {
   size: AnimalSize | null
   /** Cats only. */
   fiv_felv: FivFelv | null
-  traits: AnimalTraits
+  traits: string[]
   /** Where it was found ("Encontrado em"). */
   found_location: string
   rescued_at: Timestamp
@@ -234,7 +227,7 @@ export interface AnimalInput {
   age_estimate: string
   size: AnimalSize | null
   fiv_felv: FivFelv | null
-  traits: AnimalTraits
+  traits: string[]
   found_location: string
   current_location: string
   description: string

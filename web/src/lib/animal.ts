@@ -1,5 +1,5 @@
 import { money, todayISO } from '@/lib/format'
-import { sexLabel, sizeLabel, speciesFallback, traitLabels } from '@/lib/labels'
+import { sexLabel, sizeLabel, speciesFallback } from '@/lib/labels'
 import type { Animal, AnimalInput, Fundraiser } from '@/types/models'
 
 export function emptyAnimalInput(): AnimalInput {
@@ -10,7 +10,7 @@ export function emptyAnimalInput(): AnimalInput {
     age_estimate: '',
     size: null,
     fiv_felv: null,
-    traits: { docile: false, neutered: false, dewormed: false, deparasitized: false },
+    traits: [],
     found_location: '',
     current_location: '',
     description: '',
@@ -26,12 +26,16 @@ export function basicFacts(a: Pick<Animal, 'sex' | 'age_estimate' | 'size' | 'sp
   )
 }
 
-/** Only the traits the animal has, feminine for a female (Castrada, Vermifugada). */
-export function traitList(a: Pick<Animal, 'traits' | 'sex'>): string[] {
-  return (Object.keys(traitLabels) as (keyof typeof traitLabels)[])
-    .filter((k) => a.traits[k])
-    .map((k) => (a.sex === 'female' && k !== 'docile' ? traitLabels[k].replace(/o$/, 'a') : traitLabels[k]))
-}
+/** "dócil, castrada,, medrosa" → ["dócil", "castrada", "medrosa"]. The API tidies the rest. */
+export const splitTraits = (text: string) =>
+  text
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+
+/** Whether one of the free-text traits says the animal is docile (Dócil, dócil, docil). */
+export const isDocile = (a: Pick<Animal, 'traits'>) =>
+  a.traits.some((t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase() === 'docil')
 
 export const article = (a: Pick<Animal, 'sex'>) => (a.sex === 'female' ? 'a' : 'o')
 

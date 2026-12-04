@@ -94,7 +94,7 @@ def admin_get_animal(animal_id: uuid.UUID, session: SessionDep):
 @router.post("", response_model=AnimalAdminRead, status_code=status.HTTP_201_CREATED)
 def create_animal(body: AnimalCreate, session: SessionDep):
     animal = Animal.model_validate(row_values(body), update={"slug": _unique_slug(session, body.name)})
-    animal.traits = body.traits.model_dump()
+    animal.traits = body.traits
     session.add(animal)
     try:
         session.commit()
@@ -110,7 +110,7 @@ def update_animal(animal_id: uuid.UUID, body: AnimalUpdate, session: SessionDep)
     animal = get_or_404(session, Animal, animal_id, lock=True)
     values = row_values(body, exclude_unset=True)
     if "traits" in values:
-        values["traits"] = body.traits.model_dump() if body.traits else {}
+        values["traits"] = body.traits or []
     apply(animal, values)
     try:
         check_species_fields(animal.species, animal.size, animal.fiv_felv)

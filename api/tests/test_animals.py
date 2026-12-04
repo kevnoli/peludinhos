@@ -15,7 +15,7 @@ def test_create_stores_day_at_noon_bahia_and_hides_private_fields(admin_client, 
     assert datetime.fromisoformat(a["rescued_at"]) == datetime.fromisoformat("2026-11-20T12:00:00-03:00")
     pub = client.get("/api/animals/billi").json()
     assert "private_notes" not in pub
-    assert pub["traits"] == {"docile": False, "neutered": False, "dewormed": False, "deparasitized": False}
+    assert pub["traits"] == []
 
 
 def test_slugs_stay_reserved_after_delete(admin_client, client):
@@ -51,12 +51,25 @@ def test_flow_statuses_cant_be_set_directly(admin_client):
 def test_patch_partial(admin_client):
     a = new_animal(admin_client)
     r = admin_client.patch(
-        f"/api/admin/animals/{a['id']}", json={"current_location": "Clínica", "traits": {"neutered": True}}
+        f"/api/admin/animals/{a['id']}", json={"current_location": "Clínica", "traits": ["castrado"]}
     )
     assert r.status_code == 200
     assert r.json()["current_location"] == "Clínica"
-    assert r.json()["traits"]["neutered"] is True
+    assert r.json()["traits"] == ["Castrado"]
     assert r.json()["name"] == "Billi"
+
+
+def test_traits_are_free_text(admin_client, client):
+    a = new_animal(admin_client)
+    url = f"/api/admin/animals/{a['id']}"
+    r = admin_client.patch(
+        url, json={"traits": [" dócil ", "castrada", "Dócil", "", "medrosa  com   homens"]}
+    )
+    assert r.status_code == 200
+    assert client.get("/api/animals/billi").json()["traits"] == ["Dócil", "Castrada", "Medrosa com homens"]
+    assert admin_client.patch(url, json={"traits": ["x" * 41]}).status_code == 422
+    assert admin_client.patch(url, json={"traits": [f"t{i}" for i in range(16)]}).status_code == 422
+    assert admin_client.patch(url, json={"traits": None}).json()["traits"] == []
 
 
 def test_species_filter(admin_client, client):

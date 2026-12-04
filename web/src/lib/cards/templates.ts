@@ -4,7 +4,7 @@
  * template works with every layout.
  */
 import QRCode from 'qrcode'
-import { article, basicFacts, coverUrl, progress, traitList } from '@/lib/animal'
+import { article, basicFacts, coverUrl, isDocile, progress } from '@/lib/animal'
 import { dateShort } from '@/lib/format'
 import { fundraiserTypeLabel } from '@/lib/labels'
 import { pixPayload } from '@/lib/pix'
@@ -70,7 +70,8 @@ const adopt: CardTemplate = {
       kicker: `Adote ${article(animal)}`,
       name: animal.name,
       photoUrl: coverUrl(animal),
-      chips: [...basicFacts(animal), ...traitList(animal)],
+      // The first few traits only: a long list would push the photo off the card.
+      chips: [...basicFacts(animal), ...animal.traits.slice(0, 4)],
       contactLabel: contact(settings) ? 'Interessados, falar com' : '',
       contactValue: contact(settings),
       theme: {
@@ -102,7 +103,7 @@ const missing: CardTemplate = {
       photoUrl: coverUrl(animal),
       chips: [
         ...basicFacts(animal),
-        ...(animal.traits.docile ? ['Dócil'] : ['Pode estar assustad' + article(animal)]),
+        ...(isDocile(animal) ? ['Dócil'] : ['Pode estar assustad' + article(animal)]),
       ],
       info: info || undefined,
       contactLabel: contact(settings) ? 'Viu? Avise' : '',

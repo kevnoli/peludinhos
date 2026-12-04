@@ -37,7 +37,7 @@ function fill(a: Animal) {
     age_estimate: a.age_estimate,
     size: a.size,
     fiv_felv: a.fiv_felv,
-    traits: { ...a.traits },
+    traits: [...a.traits],
     found_location: a.found_location,
     current_location: a.current_location,
     description: a.description,
@@ -82,7 +82,7 @@ const canSave = computed(() => form.value.name.trim().length > 0 && !!form.value
 async function save() {
   busy.value = true
   error.value = ''
-  const body: AnimalInput = { ...form.value, name: form.value.name.trim(), traits: { ...form.value.traits } }
+  const body: AnimalInput = { ...form.value, name: form.value.name.trim(), traits: [...form.value.traits] }
   try {
     const a = await api.updateAnimal(props.id, body)
     saved.value = JSON.stringify(form.value)

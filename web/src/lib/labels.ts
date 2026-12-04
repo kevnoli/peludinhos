@@ -74,13 +74,6 @@ export const sizeLabel: Record<AnimalSize, string> = {
   large: 'Porte G',
 }
 
-export const traitLabels = {
-  docile: 'Dócil',
-  neutered: 'Castrado',
-  deparasitized: 'Desparasitado',
-  dewormed: 'Vermifugado',
-} as const
-
 export const eventLabel: Record<TimelineEventType, string> = {
   rescue: 'Resgate',
   vet: 'Consulta / vet',

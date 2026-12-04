@@ -1,9 +1,9 @@
 import uuid
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import AfterValidator, BaseModel, model_validator
 from sqlalchemy import String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
@@ -49,11 +49,29 @@ class AnimalStatus(StrEnum):
 FLOW_STATUSES = {AnimalStatus.adopted, AnimalStatus.in_foster}
 
 
-class Traits(BaseModel):
-    docile: bool = False
-    neutered: bool = False
-    dewormed: bool = False
-    deparasitized: bool = False
+MAX_TRAITS = 15
+MAX_TRAIT_LENGTH = 40
+
+
+def clean_traits(traits: list[str]) -> list[str]:
+    """Free text (Dócil, Castrada, Medrosa…): trimmed, first letter upper case,
+    blanks and repeats (ignoring case) dropped, order kept."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in traits:
+        t = " ".join(raw.split())
+        if not t or t.casefold() in seen:
+            continue
+        if len(t) > MAX_TRAIT_LENGTH:
+            raise ValueError(f"Cada característica pode ter até {MAX_TRAIT_LENGTH} letras: “{t}”.")
+        seen.add(t.casefold())
+        out.append(t[0].upper() + t[1:])
+    if len(out) > MAX_TRAITS:
+        raise ValueError(f"Até {MAX_TRAITS} características.")
+    return out
+
+
+Traits = Annotated[list[str], AfterValidator(clean_traits)]
 
 
 class AnimalBase(SQLModel):
@@ -81,7 +99,7 @@ class Animal(AnimalBase, TimestampMixin, SoftDeleteMixin, table=True):
     id: uuid.UUID = uuid_pk()
     # Reserved forever, even after delete: a plain unique index plus tombstones (spec §8).
     slug: str = Field(max_length=80, unique=True)
-    traits: dict = Field(default_factory=dict, sa_type=JSONB)  # Traits as JSON
+    traits: list = Field(default_factory=list, sa_type=JSONB)  # list of short texts
     status: AnimalStatus = Field(default=AnimalStatus.rescued, sa_type=String(20), index=True)
     rescued_at: datetime = ts_field(nullable=False)
     private_notes: str = Field(default="", max_length=5000)
@@ -89,7 +107,7 @@ class Animal(AnimalBase, TimestampMixin, SoftDeleteMixin, table=True):
 
 
 class AnimalCreate(AnimalBase):
-    traits: Traits = Field(default_factory=Traits)
+    traits: Traits = Field(default_factory=list)
     rescued_at: date
     # Adopted and Em LT come from their own flows, never from here.
     status: AnimalStatus = AnimalStatus.rescued
@@ -146,7 +164,7 @@ class AnimalRef(SQLModel):
 class AnimalRead(AnimalBase):
     id: uuid.UUID
     slug: str
-    traits: Traits
+    traits: list[str]
     status: AnimalStatus
     rescued_at: datetime
     created_at: datetime

@@ -37,7 +37,7 @@ def _purge_rows(session: Session, now: datetime) -> tuple[int, set[str]]:
         animal.name = "Animal removido"
         animal.age_estimate = animal.found_location = animal.current_location = ""
         animal.description = animal.private_notes = ""
-        animal.traits = {}
+        animal.traits = []
         animal.size = animal.fiv_felv = None
         animal.purged_at = now
 

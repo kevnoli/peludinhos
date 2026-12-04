@@ -27,7 +27,6 @@ ANIMAL = {
     "open_requests",
     "last_entry",
 }
-TRAITS = {"docile", "neutered", "dewormed", "deparasitized"}
 OPEN_REQUEST = {"type", "title"}
 LAST_ENTRY = {"type", "occurred_at"}
 TIMELINE = {
@@ -98,7 +97,7 @@ def check_photo(p, where):
 
 def check_animal(a):
     check(a, ANIMAL, "animal")
-    check(a["traits"], TRAITS, "traits")
+    assert all(isinstance(t, str) for t in a["traits"]), "traits"
     for p in a["photos"]:
         check_photo(p, "animal.photos")
     check_photo(a["cover"], "animal.cover")
