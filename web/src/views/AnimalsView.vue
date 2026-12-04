@@ -7,6 +7,7 @@ import GroupLink from '@/components/GroupLink.vue'
 import { speciesIcon, speciesPlural, statusShort, statusOrder } from '@/lib/labels'
 import { api } from '@/services/api'
 import type { Animal, AnimalStatus, Species } from '@/types/models'
+import AnimalGridSkeleton from '@/components/skeletons/AnimalGridSkeleton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -105,7 +106,10 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
     </button>
   </div>
 
-  <div class="filters" role="tablist" aria-label="Filtrar por status">
+  <div v-if="loading" class="filters" aria-hidden="true">
+    <span v-for="i in 3" :key="i" class="sk sk-pill"></span>
+  </div>
+  <div v-else class="filters" role="tablist" aria-label="Filtrar por status">
     <button
       role="tab"
       :aria-selected="selected === 'all'"
@@ -144,7 +148,7 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
     <input v-model="q" type="search" placeholder="Buscar por nome…" />
   </label>
 
-  <p v-if="loading" class="empty">Carregando…</p>
+  <AnimalGridSkeleton v-if="loading" />
   <p v-else-if="error" class="empty">{{ error }}</p>
   <div v-else-if="animals.length" class="grid">
     <AnimalCard v-for="a in animals" :key="a.id" :animal="a" />

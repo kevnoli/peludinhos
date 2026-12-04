@@ -12,6 +12,7 @@ import { ask, useLeaveGuard } from '@/lib/confirm'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Animal, AnimalInput, PhotoAdmin } from '@/types/models'
+import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -164,7 +165,7 @@ const back = computed(() =>
   <BackLink :to="back" />
   <h1>Editar <span class="script">{{ animal?.name ?? '' }}</span></h1>
 
-  <p v-if="loading" class="empty">Carregando…</p>
+  <FormSkeleton v-if="loading" :fields="6" />
   <p v-else-if="!animal" class="empty">{{ error }}</p>
   <template v-else>
     <section class="card box">

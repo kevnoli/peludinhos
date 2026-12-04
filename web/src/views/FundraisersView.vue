@@ -9,6 +9,7 @@ import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import type { Fundraiser } from '@/types/models'
+import CardsSkeleton from '@/components/skeletons/CardsSkeleton.vue'
 
 const auth = useAuthStore()
 const items = ref<Fundraiser[]>([])
@@ -77,7 +78,7 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   <div class="stack">
     <FundraiserCard v-for="f in visible" :key="f.id" :fundraiser="f" @updated="onUpdated" />
     <p v-if="error" class="empty">{{ error }}</p>
-    <p v-else-if="!loaded" class="empty" role="status">Carregando…</p>
+    <CardsSkeleton v-else-if="!loaded" />
     <p v-else-if="!visible.length" class="empty">Nada por aqui.</p>
   </div>
 

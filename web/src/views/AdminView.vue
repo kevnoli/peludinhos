@@ -9,7 +9,7 @@ import {
   PhTrash,
   PhUsers,
 } from '@phosphor-icons/vue'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import ExpenseSheet from '@/components/ExpenseSheet.vue'
@@ -52,14 +52,15 @@ function setAddingAnimal(open: boolean) {
 }
 
 // Each summary loads on its own: a failure only blanks its row's subtitle.
+const failed = reactive({ fundraisers: false, trash: false })
 function load() {
   api.listFundraisers().then(
     (f) => (fundraisers.value = f),
-    () => {},
+    () => (failed.fundraisers = true),
   )
   api.listTrash().then(
     (t) => (trashCount.value = t.length),
-    () => {},
+    () => (failed.trash = true),
   )
 }
 load()
@@ -82,6 +83,8 @@ interface Row {
   sub?: string
   badge?: string
   warn?: boolean
+  /** Its summary is still loading. */
+  pending?: boolean
 }
 
 const management = computed<Row[]>(() => [
@@ -92,6 +95,7 @@ const management = computed<Row[]>(() => [
     title: 'Pedidos de ajuda',
     sub: fundraisers.value ? openRequests.value.map((f) => f.title).join(', ') || 'Nenhum aberto' : undefined,
     badge: openRequests.value.length ? plural(openRequests.value.length, 'aberto', 'abertos') : undefined,
+    pending: !fundraisers.value && !failed.fundraisers,
   },
 ])
 
@@ -113,6 +117,7 @@ const system = computed<Row[]>(() => [
         : trashCount.value
           ? `${plural(trashCount.value, 'item', 'itens')} · guardados por 30 dias`
           : 'Vazia',
+    pending: trashCount.value === null && !failed.trash,
   },
   { to: { name: 'account' }, icon: PhPassword, title: 'Trocar senha' },
 ])
@@ -147,6 +152,7 @@ const system = computed<Row[]>(() => [
         <span class="text">
           <strong>{{ row.title }}</strong>
           <span v-if="row.sub" class="sub" :class="{ warn: row.warn }">{{ row.sub }}</span>
+          <span v-else-if="row.pending" class="sk sk-line pending" aria-hidden="true"></span>
         </span>
         <span v-if="row.badge" class="badge">{{ row.badge }}</span>
         <PhCaretRight class="caret" aria-hidden="true" />
@@ -268,6 +274,12 @@ const system = computed<Row[]>(() => [
   font-size: 0.85rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.pending {
+  width: 10rem;
+  max-width: 100%;
+  height: 0.75rem;
+  margin: 0.3rem 0 0.1rem;
 }
 .sub.warn {
   color: var(--error);

@@ -7,6 +7,7 @@ import PersonSheet from '@/components/PersonSheet.vue'
 import { badgeLabel, isCpf, onlyDigits, uniqueBadges, waLink, whatsappDisplay } from '@/lib/people'
 import { api } from '@/services/api'
 import type { PersonListItem } from '@/types/models'
+import ListSkeleton from '@/components/skeletons/ListSkeleton.vue'
 
 /** Pessoas (spec §5): one list for adopters and foster homes, roles derived. */
 const router = useRouter()
@@ -83,7 +84,7 @@ watch(query, async (q) => {
   </div>
 
   <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <p v-else-if="loading" class="empty">Carregando…</p>
+  <ListSkeleton v-else-if="loading" :rows="6" />
   <template v-else>
     <RouterLink v-if="byCpf" :to="{ name: 'person', params: { id: byCpf.id } }" class="card cpf-hit">
       <strong>{{ byCpf.full_name }}</strong> <span class="muted small">CPF {{ byCpf.cpf_masked }}</span>

@@ -17,6 +17,7 @@ import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import AdoptionSheet from '@/components/AdoptionSheet.vue'
 import AnimalTimeline from '@/components/AnimalTimeline.vue'
 import BackLink from '@/components/BackLink.vue'
+import AnimalDetailSkeleton from '@/components/skeletons/AnimalDetailSkeleton.vue'
 import ExpenseList from '@/components/ExpenseList.vue'
 import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import FosterSheet from '@/components/FosterSheet.vue'
@@ -283,7 +284,7 @@ async function share() {
 
 <template>
   <BackLink :to="{ name: 'animals' }" />
-  <p v-if="loading && !animal" class="empty">Carregando…</p>
+  <AnimalDetailSkeleton v-if="loading && !animal" />
   <p v-else-if="error && !animal" class="empty">{{ error }}</p>
   <div v-else-if="!animal" class="empty">
     <PhPawPrint class="empty-icon" aria-hidden="true" />

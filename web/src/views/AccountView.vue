@@ -17,7 +17,7 @@ const done = ref(false)
 useLeaveGuard(() => !!(current.value || next.value || confirmNext.value))
 
 const mismatch = computed(() => !!confirmNext.value && next.value !== confirmNext.value)
-const canSave = computed(() => !!current.value && next.value.length >= 10 && next.value === confirmNext.value)
+const canSave = computed(() => !!current.value && next.value.length >= 8 && next.value === confirmNext.value)
 
 async function save() {
   busy.value = true
@@ -46,8 +46,8 @@ async function save() {
       <input v-model="current" type="password" autocomplete="current-password" required />
     </label>
     <label class="field">
-      <span>Nova senha <span class="hint-public">pelo menos 10 caracteres</span></span>
-      <input v-model="next" type="password" autocomplete="new-password" minlength="10" required />
+      <span>Nova senha <span class="hint-public">pelo menos 8 caracteres</span></span>
+      <input v-model="next" type="password" autocomplete="new-password" minlength="8" required />
     </label>
     <label class="field">
       <span>Repita a nova senha</span>

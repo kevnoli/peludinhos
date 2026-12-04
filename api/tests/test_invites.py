@@ -74,3 +74,11 @@ def test_register_needs_the_csrf_header(session):
     bare = TestClient(app, base_url="https://testserver")
     body = {"token": token, "name": "Ana", "email": "ana@example.com", "password": "senha-da-ana"}
     assert bare.post("/api/auth/register", json=body).status_code == 403
+
+
+def test_password_needs_8_characters(session):
+    token = new_token(session)
+    body = {"token": token, "name": "Ana", "email": "ana@example.com", "password": "1234567"}
+    assert make_client().post("/api/auth/register", json=body).status_code == 422
+    body["password"] = "12345678"
+    assert make_client().post("/api/auth/register", json=body).status_code == 201

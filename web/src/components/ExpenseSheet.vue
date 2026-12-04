@@ -8,6 +8,7 @@ import { moneyInput, parseMoney, toDay, todayISO } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
 import { api } from '@/services/api'
 import type { Animal, ExpenseAdmin, ExpenseCategory, Fundraiser, ID, NewExpense } from '@/types/models'
+import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
 
 const props = defineProps<{ expenseId?: ID; animalId?: ID }>()
 const emit = defineEmits<{ close: []; saved: [expense: ExpenseAdmin]; deleted: [] }>()
@@ -177,7 +178,7 @@ async function remove() {
     @submit="save"
     @close="close"
   >
-    <p v-if="loading" class="muted" role="status">Carregando…</p>
+    <FormSkeleton v-if="loading" :fields="4" />
     <button v-else-if="!ready" type="button" class="btn ghost" @click="load">Tentar de novo</button>
     <fieldset v-else :disabled="busy">
       <div class="row">

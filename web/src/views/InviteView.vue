@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
+import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
 
 /** Invite link (python -m app.cli invite): creates an admin account. The
  * link works once, for 24 hours. */
@@ -41,7 +42,7 @@ async function submit() {
   <div class="invite card">
     <img src="/brand/logo-192.webp" alt="" width="96" height="96" />
     <h1>Criar conta de <span class="script">admin</span></h1>
-    <p v-if="checking" class="muted" role="status">Carregando…</p>
+    <FormSkeleton v-if="checking" :fields="3" />
     <template v-else-if="invalid">
       <p role="alert">{{ invalid }}</p>
       <RouterLink :to="{ name: 'login' }" class="btn ghost block">Já tenho conta</RouterLink>
@@ -57,8 +58,8 @@ async function submit() {
       </label>
       <label class="field">
         <span>Senha</span>
-        <input v-model="password" type="password" autocomplete="new-password" minlength="10" required />
-        <small class="muted">Pelo menos 10 caracteres.</small>
+        <input v-model="password" type="password" autocomplete="new-password" minlength="8" required />
+        <small class="muted">Pelo menos 8 caracteres.</small>
       </label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn block" :disabled="busy">{{ busy ? 'Criando…' : 'Criar conta' }}</button>

@@ -81,7 +81,7 @@ class InviteRegister(SQLModel):
     token: str = Field(max_length=100)
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
 
 
 class LoginRequest(SQLModel):
@@ -91,4 +91,4 @@ class LoginRequest(SQLModel):
 
 class PasswordChange(SQLModel):
     current_password: str = Field(max_length=200)
-    new_password: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)

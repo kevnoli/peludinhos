@@ -20,6 +20,9 @@
   --line: rgba(62, 42, 32, 0.12);
   --card: #ffffff;
   --radius: 18px;
+  /* Skeleton loaders: two creams the shimmer moves between. */
+  --sk-base: #f3e7d5;
+  --sk-shine: #fbf4ea;
   --shadow: 0 2px 0 rgba(62, 42, 32, 0.08), 0 8px 24px rgba(62, 42, 32, 0.08);
   --font-head: 'Fredoka', system-ui, sans-serif;
   --font-script: 'Pacifico', cursive;
@@ -412,4 +415,44 @@ textarea {
   font-size: 0.8rem;
   color: var(--muted);
   font-weight: 400;
+}
+
+/* Skeleton loaders: the shape of what's coming, in place of "Carregando…". */
+.sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--sk-base) 25%, var(--sk-shine) 37%, var(--sk-base) 63%);
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.4s ease infinite;
+}
+.sk-line {
+  height: 0.85rem;
+  margin: 0.4rem 0;
+}
+.sk-title {
+  height: 1.3rem;
+  margin: 0.3rem 0 0.6rem;
+}
+.sk-pill {
+  display: inline-block;
+  height: 1.6rem;
+  width: 4.5rem;
+  border-radius: 999px;
+}
+.sk-input {
+  height: 44px;
+  border-radius: 12px;
+}
+@keyframes sk-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
 }

@@ -11,6 +11,7 @@ import { waLink, whatsappDisplay } from '@/lib/people'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Person } from '@/types/models'
+import ListSkeleton from '@/components/skeletons/ListSkeleton.vue'
 
 /** Person page (spec §5): contact, then adoptions and foster stays. Admin only. */
 const props = defineProps<{ id: string }>()
@@ -101,7 +102,11 @@ function onSaved(p: Person) {
 
 <template>
   <BackLink :to="{ name: 'people' }" />
-  <p v-if="loading && !person" class="empty">Carregando…</p>
+  <div v-if="loading && !person">
+    <span class="sk" style="height: 2rem; width: 55%; margin: 0.5rem 0 1rem"></span>
+    <ListSkeleton :rows="3" />
+    <ListSkeleton :rows="2" />
+  </div>
   <p v-else-if="error && !person" class="empty">{{ error }}</p>
   <article v-else-if="person">
     <div class="title">

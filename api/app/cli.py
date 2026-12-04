@@ -15,8 +15,8 @@ from app.models.user import Role, User
 def _ask_password() -> str:
     while True:
         first = getpass.getpass("Senha: ")
-        if len(first) < 10:
-            print("Use pelo menos 10 caracteres.")
+        if len(first) < 8:
+            print("Use pelo menos 8 caracteres.")
             continue
         if getpass.getpass("Repita a senha: ") != first:
             print("As senhas não conferem.")

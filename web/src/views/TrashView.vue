@@ -6,6 +6,7 @@ import { dateShort } from '@/lib/format'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { TrashItem } from '@/types/models'
+import ListSkeleton from '@/components/skeletons/ListSkeleton.vue'
 
 const items = ref<TrashItem[] | null>(null)
 const error = ref('')
@@ -56,6 +57,7 @@ async function restore(item: TrashItem) {
     </li>
   </ul>
   <p v-else-if="items" class="muted">A lixeira está vazia.</p>
+  <ListSkeleton v-else-if="!error" :rows="3" />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 

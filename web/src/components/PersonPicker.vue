@@ -212,7 +212,10 @@ defineExpose({ resolve, markMissing })
       <button type="button" class="icon" aria-label="Cancelar nova pessoa" @click="clear"><PhX /></button>
     </div>
 
-    <p v-if="loadingPerson" class="muted small">Carregando…</p>
+    <div v-if="loadingPerson" role="status" aria-label="Carregando">
+      <span class="sk sk-line" style="width: 60%" aria-hidden="true"></span>
+      <span class="sk sk-input" aria-hidden="true"></span>
+    </div>
     <p v-if="note" class="muted small">{{ note }}</p>
     <p v-if="selected && shown.length" class="muted small">
       Para registrar a adoção, complete os dados de {{ selected.full_name }}:

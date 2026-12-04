@@ -10,6 +10,7 @@ import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import type { Expense, ID, MonthlyReport } from '@/types/models'
+import ListSkeleton from '@/components/skeletons/ListSkeleton.vue'
 
 const props = defineProps<{ month?: string }>()
 const router = useRouter()
@@ -146,7 +147,10 @@ async function refresh(expense?: Expense) {
     <p class="error" role="alert">{{ reportError }}</p>
     <button class="btn small ghost" @click="revision++">Recarregar gastos</button>
   </div>
-  <p v-else-if="!report" class="empty" role="status">Carregando…</p>
+  <div v-else-if="!report">
+    <span class="sk" style="height: 5.5rem; border-radius: var(--radius); margin-bottom: 1rem"></span>
+    <ListSkeleton :rows="5" />
+  </div>
   <template v-else>
     <div class="card total">
       <span>Gastos do mês</span>

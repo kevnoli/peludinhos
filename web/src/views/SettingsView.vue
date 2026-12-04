@@ -5,6 +5,7 @@ import { useToast } from '@/lib/toast'
 import { useLeaveGuard } from '@/lib/confirm'
 import { useSettingsStore } from '@/stores/settings'
 import type { Settings } from '@/types/models'
+import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
 
 const store = useSettingsStore()
 const { toast, flash } = useToast()
@@ -53,7 +54,8 @@ async function save() {
     Preencha a chave Pix e o contato: sem eles, o Pix não aparece no site.
   </p>
 
-  <form v-if="loaded" class="card form" @submit.prevent="dirty && !busy && save()">
+  <FormSkeleton v-if="!loaded" card :fields="6" />
+  <form v-else class="card form" @submit.prevent="dirty && !busy && save()">
     <p class="hint-public">Tudo aqui aparece para todos no site.</p>
     <label class="field"><span>Chave Pix</span><input v-model="form.pix_key" required /></label>
     <div class="row">

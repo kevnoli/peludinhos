@@ -9,6 +9,7 @@ import { ask } from '@/lib/confirm'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Fundraiser } from '@/types/models'
+import ListSkeleton from '@/components/skeletons/ListSkeleton.vue'
 
 const fundraisers = ref<Fundraiser[] | null>(null)
 const error = ref('')
@@ -82,6 +83,7 @@ function onRaisedSaved(fundraiser: Fundraiser) {
     </button>
   </div>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <ListSkeleton v-else-if="!fundraisers" :rows="4" />
 
   <section v-for="g in groups" :key="g.animal?.id ?? 'none'">
     <h2 class="group">
