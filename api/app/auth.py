@@ -71,7 +71,7 @@ def end_sessions(session: Session, user_id, *, keep: UserSession | None = None) 
     session.exec(stmt)
 
 
-def _token_hash(token: str) -> str:
+def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -80,7 +80,7 @@ def start_session(session: Session, user: User, request: Request, response: Resp
     now = utcnow()
     row = UserSession(
         user_id=user.id,
-        token_hash=_token_hash(token),
+        token_hash=token_hash(token),
         last_used_at=now,
         expires_at=now + IDLE_TIMEOUT,
         user_agent=(request.headers.get("user-agent") or "")[:400],
@@ -112,7 +112,7 @@ def _current_session(request: Request, session: Session) -> UserSession | None:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         return None
-    row = session.exec(select(UserSession).where(UserSession.token_hash == _token_hash(token))).first()
+    row = session.exec(select(UserSession).where(UserSession.token_hash == token_hash(token))).first()
     if row is None:
         return None
     now = utcnow()

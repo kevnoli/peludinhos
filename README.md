@@ -40,7 +40,7 @@ O endereço de testes é **https://peludinhos-teste.example.com**. O [runbook](d
 
 ### Login admin
 
-Crie a conta no CLI da API com `python -m app.cli create-admin`. Entre com o e-mail e a senha cadastrados. Como admin você pode:
+Gere um convite no CLI da API com `python -m app.cli invite` e envie o link: quem abrir cria a própria conta de admin (nome, e-mail e senha). O link vale por 24 horas e para uma conta só. Depois, entre com o e-mail e a senha cadastrados. Como admin você pode:
 
 - adicionar registros na linha do tempo (botão laranja `+` na página do animal, ou "Registro rápido" no Admin), com foto opcional redimensionada no navegador (~1600px) e mudança de status;
 - registrar despesas, concluir ou reabrir vaquinhas, ver os LTs (dados privados) e editar a chave Pix e o contato de adoção.

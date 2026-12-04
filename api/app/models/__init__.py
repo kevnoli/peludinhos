@@ -12,9 +12,10 @@ from app.models.photo import Photo
 from app.models.private_file import PrivateFile
 from app.models.settings import AppSettings
 from app.models.timeline import TimelineEntry
-from app.models.user import User, UserIdentity, UserSession
+from app.models.user import AdminInvite, User, UserIdentity, UserSession
 
 __all__ = [
+    "AdminInvite",
     "Adoption",
     "Animal",
     "AppSettings",

@@ -27,7 +27,7 @@ Gere uma senha do banco com `openssl rand -hex 32`, pois ela também faz parte d
 docker compose build api web
 docker compose run --rm --no-deps api python -m app.cli generate-secret
 bash deploy/ops.sh deploy
-docker compose exec api python -m app.cli create-admin --email EMAIL --name Ana
+docker compose exec api python -m app.cli invite   # envie o link: vale 24 h, para uma conta
 ```
 
 O deploy aplica as migrações antes de trocar os serviços e mantém os arquivos com hash do build anterior. A cópia do `index.html` para o preview de links é feita no mesmo build. A partir do checkout de deploy, `pnpm deploy:site` em `web/` executa o mesmo comando.

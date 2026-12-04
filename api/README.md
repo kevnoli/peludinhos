@@ -10,7 +10,7 @@ docker compose -f compose.dev.yaml up -d     # Postgres de dev em 127.0.0.1:5433
 uv sync
 uv run alembic upgrade head
 uv run python -m app.cli generate-secret    # segredo mestre dos CPFs em var/secret/master.key
-uv run python -m app.cli create-admin --email admin@exemplo.com --name Ana   # pede a senha
+uv run python -m app.cli invite    # link de convite para criar uma conta de admin (24 h, uso único)
 PELUDINHOS_COOKIE_SECURE=false uv run uvicorn app.main:app --reload
 ```
 
@@ -68,7 +68,8 @@ app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, expenses
 app/relations.py  regras de status entre animal, adoções e LTs (spec §5)
 app/cpf.py      CPF: dígitos, AES-GCM e índice cego (HMAC), chaves via HKDF
 app/erasure.py  exclusão LGPD e lista de exclusões
-app/cli.py      create-admin, reset-password, restore, replay-erasures, reconcile-files, generate-secret
+app/invites.py  convites de admin (link de uso único, 24 h)
+app/cli.py      invite, create-admin, reset-password, restore, replay-erasures, reconcile-files, generate-secret
 ```
 
 ## O que falta

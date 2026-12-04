@@ -73,6 +73,12 @@ export const useAuthStore = defineStore('auth', () => {
     setPendingLogout(false)
   }
 
+  /** Creates an admin account from an invite link; the new admin is logged in. */
+  async function register(token: string, name: string, email: string, password: string) {
+    set(await api.register({ token, name, email, password }))
+    setPendingLogout(false)
+  }
+
   /** Logs out here at once; offline, the server is told once there's a connection. */
   async function logout() {
     setPendingLogout(true)
@@ -85,5 +91,5 @@ export const useAuthStore = defineStore('auth', () => {
     set(null)
   }
 
-  return { user, isAdmin, name, ensure, login, logout, expired }
+  return { user, isAdmin, name, ensure, login, register, logout, expired }
 })

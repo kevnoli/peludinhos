@@ -43,6 +43,19 @@ def create_admin(args) -> int:
     return 0
 
 
+def invite(_args) -> int:
+    from app.config import config
+    from app.invites import INVITE_TTL, create_invite
+
+    with Session(engine) as session:
+        token, _ = create_invite(session)
+        session.commit()
+    hours = int(INVITE_TTL.total_seconds() // 3600)
+    print(f"{config.public_base_url.rstrip('/')}/convite/{token}")
+    print(f"Vale por {hours} horas e para uma conta só. Envie só para quem vai ser admin.", file=sys.stderr)
+    return 0
+
+
 def reset_password(args) -> int:
     with Session(engine) as session:
         user = _find_user(session, args.email)
@@ -158,7 +171,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("create-admin", help="cria a conta de admin (pede a senha)")
+    p = sub.add_parser(
+        "invite", help="gera um link de convite para criar uma conta de admin (24 h, uso único)"
+    )
+    p.set_defaults(func=invite)
+
+    p = sub.add_parser("create-admin", help="cria a conta de admin direto (pede a senha)")
     p.add_argument("--email", required=True)
     p.add_argument("--name", required=True)
     p.add_argument("--password", help=argparse.SUPPRESS)  # tests/scripts only

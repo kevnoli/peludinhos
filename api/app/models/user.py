@@ -63,6 +63,27 @@ class UserSession(TimestampMixin, table=True):
     ip: str = Field(default="", max_length=64)
 
 
+class AdminInvite(TimestampMixin, table=True):
+    """A single-use link to create an admin account; only the token's hash
+    is stored. Made by `python -m app.cli invite` (an admin screen can reuse
+    app.invites later)."""
+
+    __tablename__ = "admin_invites"
+
+    id: uuid.UUID = uuid_pk()
+    token_hash: str = Field(max_length=64, unique=True)
+    expires_at: datetime = ts_field(nullable=False)
+    used_at: datetime | None = ts_field(default=None)
+    used_by: uuid.UUID | None = Field(default=None, foreign_key="users.id", ondelete="SET NULL")
+
+
+class InviteRegister(SQLModel):
+    token: str = Field(max_length=100)
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=200)
+
+
 class LoginRequest(SQLModel):
     email: EmailStr
     password: str = Field(max_length=200)

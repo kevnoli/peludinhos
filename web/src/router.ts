@@ -42,6 +42,13 @@ export const router = createRouter({
       meta: { title: 'Entrar', hideFooter: true },
     },
     {
+      path: '/convite/:token',
+      name: 'invite',
+      component: () => import('@/views/InviteView.vue'),
+      props: true,
+      meta: { title: 'Convite', hideFooter: true },
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('@/views/AdminView.vue'),

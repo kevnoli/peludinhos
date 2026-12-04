@@ -14,12 +14,14 @@ from app.auth import (
     verify_password,
 )
 from app.db import SessionDep
-from app.models.user import LoginRequest, PasswordChange, User, UserRead
+from app.invites import claim_invite, usable_invite
+from app.models.user import InviteRegister, LoginRequest, PasswordChange, Role, User, UserRead
 from app.timeutil import utcnow
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _BAD_LOGIN = "E-mail ou senha incorretos."
+_BAD_INVITE = "Este convite não vale mais: ele expira em 24 horas e só pode ser usado uma vez. Peça um novo."
 
 
 @router.post("/login", response_model=UserRead)
@@ -61,3 +63,36 @@ def change_password(body: PasswordChange, user: CurrentUser, row: UserSessionDep
     set_password(session, user, body.new_password)
     end_sessions(session, user.id, keep=row)
     session.commit()
+
+
+@router.get("/invites/{token}", status_code=status.HTTP_204_NO_CONTENT)
+def check_invite(token: str, request: Request, session: SessionDep):
+    """Whether an invite link still works, before showing the form."""
+    if not login_limiter.hit(f"ip:{client_ip(request)}"):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitas tentativas. Espere um minuto.")
+    if usable_invite(session, token) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _BAD_INVITE)
+
+
+@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def register(body: InviteRegister, request: Request, response: Response, session: SessionDep):
+    """Creates an admin from an invite link and logs them in. The invite is
+    used up in the same transaction (spec §3)."""
+    if not login_limiter.hit(f"ip:{client_ip(request)}"):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitas tentativas. Espere um minuto.")
+    email = body.email.strip().lower()
+    if usable_invite(session, body.token) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _BAD_INVITE)
+    if session.exec(select(User).where(func.lower(User.email) == email)).first() is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Já existe uma conta com esse e-mail. Use Entrar.")
+    user = User(email=email, name=body.name.strip(), role=Role.admin, last_login_at=utcnow())
+    session.add(user)
+    session.flush()
+    if not claim_invite(session, body.token, user.id):
+        session.rollback()
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _BAD_INVITE)
+    set_password(session, user, body.password)
+    start_session(session, user, request, response)
+    session.commit()
+    session.refresh(user)
+    return user
