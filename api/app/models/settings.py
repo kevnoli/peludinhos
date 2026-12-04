@@ -1,3 +1,6 @@
+import re
+
+from pydantic import field_validator
 from sqlmodel import Field, SQLModel
 
 from app.models.mixins import TimestampMixin
@@ -26,5 +29,18 @@ class SettingsRead(SettingsBase):
     pass
 
 
+# A group invite: the code, plus the optional query WhatsApp adds when sharing.
+# Anything else (a link pasted twice, a timestamp copied along) is refused.
+GROUP_LINK = re.compile(r"https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}(\?[A-Za-z0-9_=&.-]*)?")
+
+
 class SettingsUpdate(SettingsBase):
-    pass
+    @field_validator("group_link", mode="before")
+    @classmethod
+    def _group_link(cls, v):
+        if not isinstance(v, str):
+            return v
+        v = v.strip()
+        if v and not GROUP_LINK.fullmatch(v):
+            raise ValueError("Cole só o link do grupo, no formato https://chat.whatsapp.com/…")
+        return v

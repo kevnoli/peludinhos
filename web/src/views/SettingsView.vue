@@ -34,6 +34,10 @@ const dirty = computed(() => loaded.value && JSON.stringify(form) !== JSON.strin
 useLeaveGuard(() => dirty.value)
 
 async function save() {
+  if (!dirty.value) {
+    flash('Nada para salvar: nada mudou.')
+    return
+  }
   busy.value = true
   error.value = ''
   try {
@@ -55,7 +59,7 @@ async function save() {
   </p>
 
   <FormSkeleton v-if="!loaded" card :fields="6" />
-  <form v-else class="card form" @submit.prevent="dirty && !busy && save()">
+  <form v-else class="card form" @submit.prevent="busy || save()">
     <p class="hint-public">Tudo aqui aparece para todos no site.</p>
     <label class="field"><span>Chave Pix</span><input v-model="form.pix_key" required /></label>
     <div class="row">
@@ -76,10 +80,16 @@ async function save() {
     <label class="field"><span>Instagram</span><input v-model="form.instagram" /></label>
     <label class="field"
       ><span>Link do grupo (WhatsApp)</span
-      ><input v-model="form.group_link" type="url" inputmode="url" placeholder="https://chat.whatsapp.com/…"
+      ><input
+        v-model.trim="form.group_link"
+        type="url"
+        inputmode="url"
+        placeholder="https://chat.whatsapp.com/…"
+        pattern="https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}(\?[A-Za-z0-9_=&.\-]*)?"
+        title="Só o link do grupo, no formato https://chat.whatsapp.com/…"
     /></label>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <button class="btn block" :disabled="!dirty || busy">{{ busy ? 'Salvando…' : 'Salvar' }}</button>
+    <button class="btn block" :disabled="busy">{{ busy ? 'Salvando…' : 'Salvar' }}</button>
   </form>
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>

@@ -46,3 +46,24 @@ def test_settings(admin_client, client):
     assert admin_client.put("/api/admin/settings", json=body).status_code == 200
     assert client.get("/api/settings/public").json()["pix_key"] == "pix@peludinhos.org"
     assert client.put("/api/admin/settings", json=body).status_code == 401
+
+
+def test_settings_group_link(admin_client, client):
+    body = client.get("/api/settings/public").json()
+    link = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"
+    for bad in [
+        f"{link}22:46{link}22:46",
+        f"{link}22:46",
+        "https://example.com/x",
+        "chat.whatsapp.com/AbCdEfGhIj",
+    ]:
+        r = admin_client.put("/api/admin/settings", json=body | {"group_link": bad})
+        assert r.status_code == 422, bad
+        assert "chat.whatsapp.com" in r.text
+    for good, saved in [
+        (f" {link} ", link),
+        (f"{link}?mode=ems_copy_t", f"{link}?mode=ems_copy_t"),
+        ("", ""),
+    ]:
+        assert admin_client.put("/api/admin/settings", json=body | {"group_link": good}).status_code == 200
+        assert client.get("/api/settings/public").json()["group_link"] == saved
