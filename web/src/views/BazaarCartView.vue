@@ -103,9 +103,11 @@ const groups = computed(() => {
 
       <p class="total">
         <span>Total</span>
-        <strong>{{ g.total ? money(g.total) : 'A combinar' }}</strong>
+        <span class="amount">
+          <strong>{{ g.total ? money(g.total) : 'A combinar' }}</strong>
+          <small v-if="g.total && g.anyOpen">+ itens a combinar</small>
+        </span>
       </p>
-      <p v-if="g.total && g.anyOpen" class="muted small">+ itens com preço a combinar</p>
       <p v-if="g.held" class="muted small">Itens reservados não vão na mensagem.</p>
 
       <a v-if="g.href" :href="g.href" class="btn block" target="_blank" rel="noopener">
@@ -192,6 +194,17 @@ const groups = computed(() => {
   align-items: baseline;
   margin: 0;
   font: 600 1.1rem var(--font-head);
+}
+.amount {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 0.4rem;
+}
+.amount small {
+  font: 400 0.85rem var(--font-body);
+  color: var(--muted);
 }
 .total strong {
   font-size: 1.5rem;
