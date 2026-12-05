@@ -34,21 +34,25 @@ api
   .catch((e: Error) => (error.value = e.message))
 
 const items = computed(() => (shop.value ?? []).filter((i) => cart.has(i.id)))
-const ready = computed(() => items.value.filter((i) => i.status === 'available'))
-const total = computed(() => ready.value.reduce((sum, i) => sum + (i.price_cents ?? 0), 0))
-const anyOpen = computed(() => ready.value.some((i) => !i.price_cents))
-// Items can have their own WhatsApp: one message per number, each with its items.
+// Items can have their own WhatsApp: one section per number, each with its items
+// and its own message. Reserved items stay in their section but not in the message.
 const groups = computed(() => {
   const byPhone = new Map<string, BazaarItem[]>()
-  for (const i of ready.value) {
+  for (const i of items.value) {
     const phone = itemWhatsapp(settings.settings, i)
-    if (phone) byPhone.set(phone, [...(byPhone.get(phone) ?? []), i])
+    byPhone.set(phone, [...(byPhone.get(phone) ?? []), i])
   }
-  return [...byPhone].map(([phone, list]) => ({
-    phone,
-    names: list.map((i) => i.name).join(', '),
-    href: cartLink(phone, list),
-  }))
+  return [...byPhone].map(([phone, list]) => {
+    const ready = list.filter((i) => i.status === 'available')
+    return {
+      phone,
+      items: list,
+      total: ready.reduce((sum, i) => sum + (i.price_cents ?? 0), 0),
+      anyOpen: ready.some((i) => !i.price_cents),
+      held: ready.length < list.length,
+      href: phone && ready.length ? cartLink(phone, ready) : '',
+    }
+  })
 })
 </script>
 
@@ -72,54 +76,43 @@ const groups = computed(() => {
     <RouterLink :to="{ name: 'bazaar' }" class="btn">Ver o bazar</RouterLink>
   </div>
   <template v-else>
-    <ul class="card list">
-      <li v-for="item in items" :key="item.id" :class="{ off: item.status !== 'available' }">
-        <RouterLink :to="{ name: 'bazaar-item', params: { slug: item.slug } }" class="item">
-          <span class="thumb"><BazaarPhoto :key="item.cover?.id" :item="item" /></span>
-          <span class="text">
-            <strong>{{ item.name }}</strong>
-            <span class="muted">{{ priceLabel(item) }}</span>
-          </span>
-        </RouterLink>
-        <BazaarStatusBadge v-if="item.status !== 'available'" :status="item.status" />
-        <button
-          type="button"
-          class="remove"
-          :aria-label="`Tirar ${item.name} da sacola`"
-          @click="cart.remove(item.id)"
-        >
-          <PhX aria-hidden="true" />
-        </button>
-      </li>
-    </ul>
-
-    <p class="total">
-      <span>Total</span>
-      <strong>{{ total ? money(total) : 'A combinar' }}</strong>
+    <p v-if="groups.length > 1" class="split">
+      Estes itens são de contatos diferentes. Envie uma mensagem para cada um.
     </p>
-    <p v-if="total && anyOpen" class="muted small">+ itens com preço a combinar</p>
-    <p v-if="ready.length < items.length" class="muted small">Itens reservados não vão na mensagem.</p>
+    <section v-for="g in groups" :key="g.phone" class="group">
+      <ul class="card list">
+        <li v-for="item in g.items" :key="item.id" :class="{ off: item.status !== 'available' }">
+          <RouterLink :to="{ name: 'bazaar-item', params: { slug: item.slug } }" class="item">
+            <span class="thumb"><BazaarPhoto :key="item.cover?.id" :item="item" /></span>
+            <span class="text">
+              <strong>{{ item.name }}</strong>
+              <span class="muted">{{ priceLabel(item) }}</span>
+            </span>
+          </RouterLink>
+          <BazaarStatusBadge v-if="item.status !== 'available'" :status="item.status" />
+          <button
+            type="button"
+            class="remove"
+            :aria-label="`Tirar ${item.name} da sacola`"
+            @click="cart.remove(item.id)"
+          >
+            <PhX aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
 
-    <a v-if="groups.length === 1" :href="groups[0]!.href" class="btn block" target="_blank" rel="noopener">
-      <PhWhatsappLogo aria-hidden="true" />Enviar pelo WhatsApp
-    </a>
-    <template v-else-if="groups.length > 1">
-      <p class="split">Estes itens são de contatos diferentes. Envie uma mensagem para cada um:</p>
-      <a
-        v-for="g in groups"
-        :key="g.phone"
-        :href="g.href"
-        class="btn block ghost group"
-        target="_blank"
-        rel="noopener"
-      >
+      <p class="total">
+        <span>Total</span>
+        <strong>{{ g.total ? money(g.total) : 'A combinar' }}</strong>
+      </p>
+      <p v-if="g.total && g.anyOpen" class="muted small">+ itens com preço a combinar</p>
+      <p v-if="g.held" class="muted small">Itens reservados não vão na mensagem.</p>
+
+      <a v-if="g.href" :href="g.href" class="btn block" target="_blank" rel="noopener">
         <PhWhatsappLogo aria-hidden="true" />
-        <span>
-          {{ whatsappDisplay(g.phone) }}
-          <small>{{ g.names }}</small>
-        </span>
+        {{ groups.length > 1 ? `Enviar para ${whatsappDisplay(g.phone)}` : 'Enviar pelo WhatsApp' }}
       </a>
-    </template>
+    </section>
   </template>
 </template>
 
@@ -212,27 +205,13 @@ const groups = computed(() => {
   margin-top: 1rem;
 }
 .split {
-  margin: 1rem 0 0;
+  margin: 0 0 1rem;
   font-weight: 700;
 }
-.btn.group {
-  margin-top: 0.5rem;
-  height: auto;
-  padding-block: 0.5rem;
-}
-.btn.group span {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-.btn.group small {
-  font-weight: 400;
-  font-size: 0.8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
+.group + .group {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 2px dashed var(--line);
 }
 .empty-icon {
   font-size: 2.5rem;
