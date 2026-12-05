@@ -12,7 +12,7 @@ Monte o diretório de segredos a partir do Proxmox com `backup=0` e deixe o UID 
 PELUDINHOS_DATA_DIR=/srv/peludinhos
 PELUDINHOS_SECRET_DIR=/run/peludinhos-secrets
 PELUDINHOS_DB_PASSWORD=SUBSTITUIR_POR_HEX_ALEATORIO
-PELUDINHOS_PUBLIC_BASE_URL=https://peludinhos-teste.example.com
+PELUDINHOS_PUBLIC_BASE_URL=https://peludinhos.myaddr.io
 PELUDINHOS_LISTEN_IP=IP_DO_SERVIDOR
 PELUDINHOS_HTTP_PORT=8080
 PELUDINHOS_EDGE_IP=IP_DO_OPENRESTY
@@ -32,7 +32,7 @@ docker compose exec api python -m app.cli invite   # envie o link: vale 24 h, pa
 
 O deploy aplica as migrações antes de trocar os serviços e mantém os arquivos com hash do build anterior. A cópia do `index.html` para o preview de links é feita no mesmo build. A partir do checkout de deploy, `pnpm deploy:site` em `web/` executa o mesmo comando.
 
-Configure o vhost de teste do OpenResty com [openresty-location.conf](openresty-location.conf). A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx no servidor confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
+Configure o vhost do OpenResty com [openresty-location.conf](openresty-location.conf). O vhost do endereço antigo usa [openresty-redirect.conf](openresty-redirect.conf). A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx no servidor confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
 
 ## Backups e restauração
 
@@ -49,6 +49,8 @@ Agende `bash deploy/ops.sh nightly` no cron do CT. O comando faz o dump, captura
 Para ensaiar a restauração, use outro CT ou um projeto Compose separado, com volume de banco novo e pastas de mídia vazias. Monte a chave mestre guardada à parte, construa as imagens e rode `bash deploy/ops.sh restore [snapshot]`. O comando carrega a base e a mídia, reaplica o snapshot de exclusões mais recente, invalida as sessões e reconcilia os arquivos. Revise com a administradora as fotos retiradas desde o snapshot e suba o serviço para o ensaio. Verifique CPF mascarado e revelação autorizada, um termo assinado, fotos públicas e privadas, e a ausência de pessoas apagadas.
 
 ## Publicar no próprio domínio
+
+Hoje a produção roda em `peludinhos.myaddr.io`, sem Cloudflare, com as variáveis da Cloudflare vazias. Ao mudar de domínio, mantenha o endereço atual com o redirecionamento 301 de [openresty-redirect.conf](openresty-redirect.conf), apontando para o novo domínio, por pelo menos um ano. Links compartilhados no Instagram e no WhatsApp continuam funcionando. O PWA instalado e a sessão ficam presos à origem, então a administradora precisa reinstalar o app e entrar de novo.
 
 Configure `PELUDINHOS_PUBLIC_BASE_URL` para o domínio do grupo e forneça `PELUDINHOS_CLOUDFLARE_ZONE_ID` e `PELUDINHOS_CLOUDFLARE_API_TOKEN` com permissão Cache Purge. Na Cloudflare, habilite cache longo para fotos públicas, sem distinguir a query string, e ignore o cache para `/api/*`, `/animais/*`, `/bazar/*` e os arquivos de controle do PWA. Mantenha o cache de navegador das fotos em uma hora. O app retira o arquivo do nginx e solicita [purge por prefixo](https://developers.cloudflare.com/cache/how-to/purge-cache/purge_by_prefix/) para todas as variantes da foto.
 

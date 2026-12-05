@@ -36,7 +36,7 @@ Notas sobre o toolchain:
 
 ### Publicação
 
-O endereço de testes é **https://peludinhos-teste.example.com**. O [runbook](deploy/README.md) descreve a configuração do Compose no servidor atrás do OpenResty, os backups e os critérios de publicação no próprio domínio.
+O app está em **https://peludinhos.myaddr.io** até o grupo escolher um domínio próprio. O endereço de testes antigo, `peludinhos-teste.example.com`, redireciona para ele. O [runbook](deploy/README.md) descreve a configuração do Compose no servidor atrás do OpenResty, os backups e a mudança para o próprio domínio.
 
 ### Login admin
 
