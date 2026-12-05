@@ -8,7 +8,7 @@ A administradora recebeu do Kevin, por um link do Bitwarden Send, um texto com:
 
 - **master.key**: a chave que decifra os CPFs. Sem ela, os CPFs guardados se perdem.
 - **restic password**: a senha que abre os backups. Sem ela, os backups não servem para nada.
-- **Chave B2 somente leitura** (keyID e applicationKey) do bucket `NOME_DO_BUCKET` no Backblaze B2 (endpoint `ENDPOINT_DO_BUCKET`). Ela lê os backups, mas não consegue apagar nada.
+- **Chave B2 somente leitura** (keyID e applicationKey) com o nome do bucket no Backblaze B2 e o seu endpoint. Ela lê os backups, mas não consegue apagar nada.
 
 Guarde o kit num gerenciador de senhas ou impresso em lugar seguro, com o mesmo cuidado de uma senha de banco. Com ele, qualquer pessoa lê os CPFs e endereços dos adotantes. Nunca o envie por WhatsApp ou e-mail.
 
@@ -21,7 +21,7 @@ Todo dia de madrugada, o servidor envia ao B2 uma cópia criptografada do banco 
 
 ## Como restaurar (para a pessoa de TI)
 
-O código está no GitHub em `kevnoli/peludinhos` (repositório privado; a administradora precisa ter acesso ou uma cópia). O passo a passo completo está em [deploy/README.md](README.md). O resumo:
+O código está no GitHub em `kevnoli/peludinhos`. O passo a passo completo está em [deploy/README.md](README.md). O resumo:
 
 1. Prepare um servidor Linux com Docker Compose v2, Bash, `flock`, `rsync` e `restic` 0.18 ou mais novo. Clone o repositório.
 2. **Baixe o bucket inteiro para o disco local.** A chave do kit é somente leitura, e o restic não restaura direto do B2 com ela, porque precisa gravar um arquivo de trava. Por exemplo, com o [rclone](https://rclone.org), criando um remote `b2kit` do tipo `b2` com o keyID e a applicationKey do kit:

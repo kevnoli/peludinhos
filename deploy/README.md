@@ -4,9 +4,9 @@ O Compose executa Postgres, FastAPI e nginx. API e banco ficam na rede interna. 
 
 ## Preparar o servidor
 
-Reserve cerca de 1 GB de RAM e 10 GB de disco mais espaço para as fotos. Habilite `nesting=1,keyctl=1` para Docker no CT. Use Docker Compose v2, Bash, `flock`, `rsync` e `restic` no host. Os comandos abaixo rodam como root no CT, na raiz do checkout.
+Reserve cerca de 1 GB de RAM e 10 GB de disco mais espaço para as fotos. Num contêiner LXC do Proxmox, habilite `nesting=1,keyctl=1` para o Docker. Use Docker Compose v2, Bash, `flock`, `rsync` e `restic` no host. Os comandos abaixo rodam como root no servidor, na raiz do checkout.
 
-Monte o diretório de segredos a partir do Proxmox com `backup=0` e deixe o UID 10001 gravar nele. Monte a cópia local em `backup-local` e restrinja o seu acesso ao operador. No arquivo `.env` da raiz (modo `0600`), use atribuições de shell adequadas também ao Compose:
+Monte o diretório de segredos de fora do servidor (no Proxmox, um mount point com `backup=0`) e deixe o UID 10001 gravar nele. Monte um disco para a cópia local dos backups e restrinja o seu acesso ao operador. No arquivo `.env` da raiz (modo `0600`), use atribuições de shell adequadas também ao Compose:
 
 ```sh
 PELUDINHOS_DATA_DIR=/srv/peludinhos
@@ -32,7 +32,7 @@ docker compose exec api python -m app.cli invite   # envie o link: vale 24 h, pa
 
 O deploy aplica as migrações antes de trocar os serviços e mantém os arquivos com hash do build anterior. A cópia do `index.html` para o preview de links é feita no mesmo build. A partir do checkout de deploy, `pnpm deploy:site` em `web/` executa o mesmo comando.
 
-Configure o vhost do OpenResty com [openresty-location.conf](openresty-location.conf). O vhost do endereço antigo usa [openresty-redirect.conf](openresty-redirect.conf). A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx no servidor confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
+Configure o vhost do proxy reverso (OpenResty ou nginx) com [openresty-location.conf](openresty-location.conf). Um endereço antigo usa [openresty-redirect.conf](openresty-redirect.conf). Com um nome do [myaddr](https://myaddr.tools), agende a atualização do IP: o myaddr desativa um IP sem atualização por 90 dias e libera o nome após 120. A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx do Compose confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
 
 ## Backups e restauração
 
@@ -46,9 +46,9 @@ No arquivo de ambiente da API, acrescente:
 PELUDINHOS_ERASURE_UPLOAD_CMD="restic backup --host peludinhos --tag erasures"
 ```
 
-Agende `bash deploy/ops.sh nightly` no cron do CT. O comando faz o dump, captura as duas pastas de mídia, envia a cópia criptografada ao B2 e roda a manutenção. A cópia local e os snapshots expiram após 30 dias, com o último snapshot `erasures` preservado. Configure também 30 dias de retenção para o vzdump. Confira que o primeiro ciclo cria os snapshots `nightly` e `erasures`.
+Agende `bash deploy/ops.sh nightly` no cron do servidor. O comando faz o dump, captura as duas pastas de mídia, envia a cópia criptografada ao B2 e roda a manutenção. A cópia local e os snapshots expiram após 30 dias, com o último snapshot `erasures` preservado. Configure também 30 dias de retenção para o vzdump. Confira que o primeiro ciclo cria os snapshots `nightly` e `erasures`.
 
-Para ensaiar a restauração, use outro CT ou um projeto Compose separado, com volume de banco novo e pastas de mídia vazias. Monte a chave mestre guardada à parte, construa as imagens e rode `bash deploy/ops.sh restore [snapshot]`. O comando carrega a base e a mídia, reaplica o snapshot de exclusões mais recente, invalida as sessões e reconcilia os arquivos. Revise com a administradora as fotos retiradas desde o snapshot e suba o serviço para o ensaio. Verifique CPF mascarado e revelação autorizada, um termo assinado, fotos públicas e privadas, e a ausência de pessoas apagadas.
+Para ensaiar a restauração, use outro servidor ou um projeto Compose separado, com volume de banco novo e pastas de mídia vazias. Monte a chave mestre guardada à parte, construa as imagens e rode `bash deploy/ops.sh restore [snapshot]`. O comando carrega a base e a mídia, reaplica o snapshot de exclusões mais recente, invalida as sessões e reconcilia os arquivos. Revise com a administradora as fotos retiradas desde o snapshot e suba o serviço para o ensaio. Verifique CPF mascarado e revelação autorizada, um termo assinado, fotos públicas e privadas, e a ausência de pessoas apagadas.
 
 ## Publicar no próprio domínio
 
@@ -58,7 +58,7 @@ Configure `PELUDINHOS_PUBLIC_BASE_URL` para o domínio do grupo e forneça `PELU
 
 Antes de trocar o DNS público, confira:
 
-- Suíte de privacidade da API e restauração do B2 em um CT novo.
+- Suíte de privacidade da API e restauração do B2 em um servidor novo.
 - Login por senha e sessões persistentes. Confira dois IPs de clientes reais e o descarte de um cabeçalho de IP informado por um cliente direto.
 - Instalação e atualização em Chrome para Android e Safari no iPhone, com o nome e ícone certos. A administradora precisa conseguir reabrir o app ainda logada, acessar termo privado e foto privada e sair nos dois aparelhos.
 - Retire uma foto pública e confira que WebP, miniatura e JPEG deixam de ser servidos na origem e em uma sessão nova via Cloudflare.

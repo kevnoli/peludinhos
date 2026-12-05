@@ -1,6 +1,6 @@
 # Peludinhos API
 
-FastAPI + SQLModel + Alembic, Python 3.13, Postgres 17. O que a API faz e por quê está em [`docs/spec.md`](../docs/spec.md).
+FastAPI + SQLModel + Alembic, Python 3.13, Postgres 17.
 
 ## Rodando
 
@@ -74,6 +74,6 @@ app/cli.py      invite, create-admin, reset-password, restore, replay-erasures, 
 
 ## O que falta
 
-- O [runbook de deploy](../deploy/README.md) cobre servidor, Cloudflare, backups e ensaio de restauração.
+- O [runbook de deploy](../deploy/README.md) cobre o servidor, Cloudflare, backups e ensaio de restauração.
 - Integrar a prestação de contas, os gastos e a atualização do progresso das vaquinhas no frontend.
 - Notas de acompanhamento pós-adoção (`adoption_notes`): dependem da pergunta 3 para a administradora.
