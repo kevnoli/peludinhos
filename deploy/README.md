@@ -36,6 +36,8 @@ Configure o vhost do OpenResty com [openresty-location.conf](openresty-location.
 
 ## Backups e restauração
 
+Para uma emergência sem o Kevin, veja [RECUPERACAO.md](RECUPERACAO.md) e o kit de recuperação entregue à administradora.
+
 Configure repositórios B2 do restic separados para o backup noturno e a lista de exclusões. O arquivo de operação do host indica `RESTIC_REPOSITORY`, `RESTIC_ERASURE_REPOSITORY`, `RESTIC_PASSWORD_FILE` e as credenciais B2 que permitem retenção e exclusão. No ambiente da API, aponte `RESTIC_REPOSITORY` para o repositório de exclusões via S3 e use a mesma senha de repositório. Restrinja a chave da API ao prefixo das exclusões e omita `deleteFiles`. A API S3 permite remover os locks por nome sem permissão para excluir as versões dos objetos. Configure a expiração de versões ocultas no bucket e verifique a retenção no primeiro ensaio B2. [Permissões B2 e S3](https://www.backblaze.com/docs/cloud-storage-map-iam-policies-and-s3-acls-to-backblaze-b2-access-controls)
 
 No arquivo de ambiente da API, acrescente:
