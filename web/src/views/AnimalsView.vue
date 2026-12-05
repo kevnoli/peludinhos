@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { PhHeart, PhMagnifyingGlass, PhPlus } from '@phosphor-icons/vue'
+import { PhHeart, PhMagnifyingGlass } from '@phosphor-icons/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AdminFab from '@/components/AdminFab.vue'
 import AnimalCard from '@/components/AnimalCard.vue'
 import GroupLink from '@/components/GroupLink.vue'
 import { speciesIcon, speciesPlural, statusShort, statusOrder } from '@/lib/labels'
@@ -93,12 +94,8 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
 </script>
 
 <template>
-  <div class="section-title">
-    <h1>Nossos <span class="script">peludinhos</span></h1>
-    <RouterLink v-if="auth.isAdmin" :to="{ name: 'animal-new' }" class="btn small">
-      <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> animal</span>
-    </RouterLink>
-  </div>
+  <h1>Nossos <span class="script">peludinhos</span></h1>
+  <AdminFab v-if="auth.isAdmin" :to="{ name: 'animal-new' }" label="Novo animal" />
 
   <GroupLink compact class="group-banner" />
 
