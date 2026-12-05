@@ -1,22 +1,9 @@
 <script setup lang="ts">
-import { useRoute, useRouter } from 'vue-router'
-import { ask } from '@/lib/confirm'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
-const router = useRouter()
-
-async function logout() {
-  const ok = await ask({
-    title: 'Sair da conta?',
-    message: 'Para voltar, você vai precisar da senha.',
-    confirm: 'Sair',
-  })
-  if (!ok) return
-  await auth.logout().catch(() => undefined)
-  if (route.meta.admin) router.push('/')
-}
 </script>
 
 <template>
@@ -35,10 +22,9 @@ async function logout() {
         <RouterLink to="/bazar">Bazar</RouterLink>
         <RouterLink to="/prestacao-de-contas">Prestação de contas</RouterLink>
       </nav>
-      <template v-if="auth.isAdmin">
-        <RouterLink to="/admin" class="login-link">Admin</RouterLink>
-        <button type="button" class="login-link" @click="logout">Sair</button>
-      </template>
+      <RouterLink v-if="auth.isAdmin" to="/admin" class="login-link" :class="{ active: route.meta.admin }">
+        Admin
+      </RouterLink>
       <RouterLink v-else to="/entrar" class="login-link">Entrar</RouterLink>
     </div>
   </header>
@@ -120,16 +106,20 @@ async function logout() {
   border: 2px solid rgba(255, 255, 255, 0.6);
   font-size: 0.9rem;
 }
-/* On phones the bottom nav already has Entrar / Admin / Sair; these are only for wide screens. */
-.login-link {
-  display: none;
+.login-link.active {
+  background: #fff;
+  color: var(--green);
+}
+@media (width < 760px) {
+  .login-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 @media (min-width: 760px) {
   .desktop-nav {
     display: flex;
-  }
-  .login-link {
-    display: inline-block;
   }
 }
 </style>
