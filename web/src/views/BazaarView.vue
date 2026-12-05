@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { PhBag, PhStorefront } from '@phosphor-icons/vue'
+import { PhBag, PhPlus, PhStorefront } from '@phosphor-icons/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import BazaarCard from '@/components/bazaar/BazaarCard.vue'
 import AnimalGridSkeleton from '@/components/skeletons/AnimalGridSkeleton.vue'
 import { api } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 import { useBazaarCartStore } from '@/stores/bazaarCart'
 import type { BazaarItem } from '@/types/models'
 
+const auth = useAuthStore()
 const cart = useBazaarCartStore()
 const items = ref<BazaarItem[] | null>(null)
 const error = ref('')
@@ -26,9 +28,14 @@ onBeforeUnmount(() => window.removeEventListener('online', load))
 <template>
   <div class="section-title">
     <h1>Nosso <span class="script">bazar</span></h1>
-    <RouterLink v-if="cart.count" :to="{ name: 'bazaar-cart' }" class="btn small">
-      <PhBag aria-hidden="true" />Sacola ({{ cart.count }})
-    </RouterLink>
+    <div class="title-actions">
+      <RouterLink v-if="auth.isAdmin" :to="{ name: 'bazaar-new' }" class="btn small">
+        <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> item</span>
+      </RouterLink>
+      <RouterLink v-if="cart.count" :to="{ name: 'bazaar-cart' }" class="btn small ghost">
+        <PhBag aria-hidden="true" />Sacola ({{ cart.count }})
+      </RouterLink>
+    </div>
   </div>
 
   <p v-if="error && !items" class="empty">{{ error }}</p>
@@ -43,6 +50,19 @@ onBeforeUnmount(() => window.removeEventListener('online', load))
 </template>
 
 <style scoped>
+/* With "Novo" and "Sacola" side by side, the buttons drop below the title on a phone. */
+.section-title {
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+}
+.section-title h1 {
+  flex: none;
+  white-space: nowrap;
+}
+.title-actions {
+  display: flex;
+  gap: 0.4rem;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
