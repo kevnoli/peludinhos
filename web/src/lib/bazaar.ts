@@ -29,21 +29,22 @@ export const bazaarItemUrl = (item: Pick<BazaarItem, 'slug'>) => `${location.ori
 /** wa.me link with a ready message naming the item, so the admin knows which one it is. */
 export function interestLink(phone: string, item: Pick<BazaarItem, 'name' | 'slug' | 'price_cents'>): string {
   const price = item.price_cents ? money(item.price_cents) : 'preço a combinar'
-  const text = `Oi! Tenho interesse no item *${item.name}* (${price}) do bazar dos Peludinhos: ${bazaarItemUrl(item)}`
+  const text = `Oi! Tenho interesse no item *${item.name}* (${price}) do bazar dos Peludinhos:\n${bazaarItemUrl(item)}`
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
 }
 
 /** One wa.me message listing every item in the bag, with the total of the priced ones. */
 export function cartLink(phone: string, items: Pick<BazaarItem, 'name' | 'slug' | 'price_cents'>[]): string {
-  const lines = items.map(
+  // The address on its own line, under the name: WhatsApp turns it into a link.
+  const blocks = items.map(
     (i) =>
-      `• *${i.name}* (${i.price_cents ? money(i.price_cents) : 'preço a combinar'}): ${bazaarItemUrl(i)}`,
+      `• *${i.name}* (${i.price_cents ? money(i.price_cents) : 'preço a combinar'})\n${bazaarItemUrl(i)}`,
   )
   const total = items.reduce((sum, i) => sum + (i.price_cents ?? 0), 0)
   const open = items.some((i) => !i.price_cents)
   const totalLine = total ? `Total: ${money(total)}${open ? ' + itens a combinar' : ''}` : 'Total: a combinar'
-  const text = ['Oi! Tenho interesse nestes itens do bazar dos Peludinhos:', ...lines, '', totalLine].join(
-    '\n',
+  const text = ['Oi! Tenho interesse nestes itens do bazar dos Peludinhos:', ...blocks, totalLine].join(
+    '\n\n',
   )
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
 }
