@@ -44,11 +44,12 @@ export interface Photo {
   position: number | null
 }
 
-export type PhotoOwnerKind = 'animal' | 'timeline' | 'receipt'
+export type PhotoOwnerKind = 'animal' | 'timeline' | 'receipt' | 'bazaar'
 
 export interface PhotoAdmin extends Photo {
   owner_kind: PhotoOwnerKind
   animal_id: ID | null
+  bazaar_item_id: ID | null
   is_public: boolean
 }
 
@@ -310,7 +311,7 @@ export interface Settings {
   pix_city: string
   adoption_contact_name: string
   adoption_contact_phone: string
-  /** v1.1 (Bazar); null = the adoption contact. */
+  /** Digits with the country code; null = the adoption contact's phone (spec §6). */
   bazar_whatsapp: string | null
   instagram: string
   /** WhatsApp group/community invite link (https://chat.whatsapp.com/…). Empty = hidden. */
@@ -325,7 +326,7 @@ export interface User {
 }
 
 export interface TrashItem {
-  entity: 'animal' | 'photo' | 'timeline' | 'expense'
+  entity: 'animal' | 'bazaar' | 'photo' | 'timeline' | 'expense'
   id: ID
   label: string
   animal_id: ID | null
@@ -376,4 +377,30 @@ export interface MonthlyReport {
   expenses: Expense[]
   rescues: Pick<Animal, 'id' | 'name' | 'slug'>[]
   adoptions: Pick<Animal, 'id' | 'name' | 'slug'>[]
+}
+
+// --- Bazar (spec §6) ---
+
+export type BazaarStatus = 'available' | 'reserved' | 'sold'
+
+export interface BazaarItemInput {
+  name: string
+  description: string
+  /** Size, condition… (free text). */
+  details: string
+  /** null = "A combinar". */
+  price_cents: Cents | null
+  /** This item's WhatsApp (digits with country code). null = the bazar's default. */
+  whatsapp: string | null
+}
+
+export interface BazaarItem extends BazaarItemInput {
+  id: ID
+  slug: string
+  status: BazaarStatus
+  sold_at: Timestamp | null
+  created_at: Timestamp
+  updated_at: Timestamp
+  photos: Photo[]
+  cover: Photo | null
 }

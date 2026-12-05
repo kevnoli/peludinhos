@@ -20,8 +20,9 @@ from app.crud import (
 )
 from app.db import INCLUDE_DELETED, SessionDep
 from app.models.animal import Animal
+from app.models.bazaar import MAX_BAZAAR_PHOTOS, BazaarItem
 from app.models.expense import Expense
-from app.models.photo import Photo, PhotoAdminRead, PhotoOwnerKind, PhotoUpdate
+from app.models.photo import GALLERY_KINDS, Photo, PhotoAdminRead, PhotoOwnerKind, PhotoUpdate
 from app.models.timeline import TimelineEntry
 from app.photos import BadImage, photo_admin_read, process_upload
 from app.routers.admin import admin_router
@@ -36,13 +37,18 @@ async def read_limited(file: UploadFile) -> bytes:
     return data
 
 
-def _gallery(session: Session, animal_id: uuid.UUID | None) -> list[Photo]:
-    if animal_id is None:
+def _gallery(session: Session, photo: Photo) -> list[Photo]:
+    """The live gallery the photo belongs to (animal or bazaar item), in order."""
+    if photo.owner_kind == PhotoOwnerKind.animal and photo.animal_id is not None:
+        owner = Photo.animal_id == photo.animal_id
+    elif photo.owner_kind == PhotoOwnerKind.bazaar and photo.bazaar_item_id is not None:
+        owner = Photo.bazaar_item_id == photo.bazaar_item_id
+    else:
         return []
     return list(
         session.exec(
             select(Photo)
-            .where(Photo.animal_id == animal_id, Photo.owner_kind == PhotoOwnerKind.animal)
+            .where(owner, Photo.owner_kind == photo.owner_kind)
             .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
         )
     )
@@ -64,38 +70,53 @@ async def upload_photo(
     file: Annotated[UploadFile, File()],
     owner_kind: Annotated[PhotoOwnerKind, Form()],
     animal_id: Annotated[uuid.UUID | None, Form()] = None,
+    bazaar_item_id: Annotated[uuid.UUID | None, Form()] = None,
     caption: Annotated[str, Form(max_length=300)] = "",
 ):
-    """Gallery photos are public at once; timeline and receipt photos stay
-    private until their entry or expense makes them public."""
+    """Gallery photos (animal or bazaar item) are public at once; timeline and
+    receipt photos stay private until their entry or expense makes them public."""
     data = await read_limited(file)
-    return await run_in_threadpool(_save_photo, session, data, owner_kind, animal_id, caption)
+    return await run_in_threadpool(_save_photo, session, data, owner_kind, animal_id, bazaar_item_id, caption)
 
 
 def _save_photo(
-    session: Session, data: bytes, owner_kind: PhotoOwnerKind, animal_id: uuid.UUID | None, caption: str
+    session: Session,
+    data: bytes,
+    owner_kind: PhotoOwnerKind,
+    animal_id: uuid.UUID | None,
+    bazaar_item_id: uuid.UUID | None,
+    caption: str,
 ) -> PhotoAdminRead:
-    if owner_kind in (PhotoOwnerKind.animal, PhotoOwnerKind.timeline):
+    if owner_kind == PhotoOwnerKind.bazaar:
+        if bazaar_item_id is None or animal_id is not None:
+            raise unprocessable("Informe o item do bazar.")
+        get_or_404(session, BazaarItem, bazaar_item_id, lock=True, msg="Item não encontrado.")
+    elif bazaar_item_id is not None:
+        raise unprocessable("Só fotos do bazar pertencem a um item do bazar.")
+    elif owner_kind in (PhotoOwnerKind.animal, PhotoOwnerKind.timeline):
         if animal_id is None:
             raise unprocessable("Informe o animal.")
         get_or_404(session, Animal, animal_id, lock=True, msg="Animal não encontrado.")
     elif animal_id is not None:
         raise unprocessable("Recibo não pertence a um animal.")
-    try:
-        path, width, height = process_upload(data)
-    except BadImage as e:
-        raise unprocessable(str(e)) from e
     photo = Photo(
         owner_kind=owner_kind,
         animal_id=animal_id,
-        path=path,
-        width=width,
-        height=height,
+        bazaar_item_id=bazaar_item_id,
+        path="",
+        width=0,
+        height=0,
         caption=caption,
-        is_public=owner_kind == PhotoOwnerKind.animal,
+        is_public=owner_kind in GALLERY_KINDS,
     )
-    if owner_kind == PhotoOwnerKind.animal:
-        existing = _gallery(session, animal_id)
+    existing = _gallery(session, photo)
+    if owner_kind == PhotoOwnerKind.bazaar and len(existing) >= MAX_BAZAAR_PHOTOS:
+        raise unprocessable(f"Cada item do bazar tem até {MAX_BAZAAR_PHOTOS} fotos.")
+    try:
+        photo.path, photo.width, photo.height = process_upload(data)
+    except BadImage as e:
+        raise unprocessable(str(e)) from e
+    if owner_kind in GALLERY_KINDS:
         photo.position = max((p.position or 0 for p in existing), default=-1) + 1
         photo.is_cover = not any(p.is_cover for p in existing)
     session.add(photo)
@@ -108,12 +129,12 @@ def _save_photo(
 def update_photo(photo_id: uuid.UUID, body: PhotoUpdate, session: SessionDep):
     photo = _photo_for_write(session, photo_id)
     values = body.model_dump(exclude_unset=True)
-    if (values.keys() & {"position", "is_cover"}) and photo.owner_kind != PhotoOwnerKind.animal:
-        raise unprocessable("Ordem e capa são só para a galeria do animal.")
+    if (values.keys() & {"position", "is_cover"}) and photo.owner_kind not in GALLERY_KINDS:
+        raise unprocessable("Ordem e capa são só para galerias (animal ou bazar).")
     if values.get("is_cover") is False:
         values.pop("is_cover")  # a cover is replaced, never just removed
     if values.get("is_cover"):
-        for other in _gallery(session, photo.animal_id):
+        for other in _gallery(session, photo):
             if other.is_cover and other.id != photo.id:
                 other.is_cover = False
                 session.add(other)
@@ -130,7 +151,7 @@ def delete_photo(photo_id: uuid.UUID, session: SessionDep):
     soft_delete(session, photo)
     if photo.is_cover:
         photo.is_cover = False
-        rest = [p for p in _gallery(session, photo.animal_id) if p.id != photo.id]
+        rest = [p for p in _gallery(session, photo) if p.id != photo.id]
         if rest:
             rest[0].is_cover = True
             session.add(rest[0])
@@ -142,6 +163,10 @@ def restore_photo(photo_id: uuid.UUID, session: SessionDep):
     photo = _photo_for_write(session, photo_id, deleted=True)
     if photo.animal_id and not alive(session, Animal, photo.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
+    if photo.bazaar_item_id and not alive(session, BazaarItem, photo.bazaar_item_id):
+        raise conflict("Restaure o item do bazar primeiro.")
+    if photo.owner_kind == PhotoOwnerKind.bazaar and len(_gallery(session, photo)) >= MAX_BAZAAR_PHOTOS:
+        raise conflict(f"O item já tem {MAX_BAZAAR_PHOTOS} fotos. Exclua uma antes de restaurar.")
     if photo.owner_kind == PhotoOwnerKind.timeline:
         entry = session.exec(
             select(TimelineEntry)
@@ -158,9 +183,7 @@ def restore_photo(photo_id: uuid.UUID, session: SessionDep):
             raise conflict("Restaure o gasto primeiro.")
         photo.is_public = expense.receipt_public if expense is not None else False
     restore(session, photo)
-    if photo.owner_kind == PhotoOwnerKind.animal and not any(
-        p.is_cover for p in _gallery(session, photo.animal_id)
-    ):
+    if photo.owner_kind in GALLERY_KINDS and not any(p.is_cover for p in _gallery(session, photo)):
         photo.is_cover = True
     session.commit()
     session.refresh(photo)

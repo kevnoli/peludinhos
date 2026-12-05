@@ -43,3 +43,18 @@ def test_unknown_or_deleted_slug_gets_static_index(admin_client, client):
     assert client.get("/animais/billi").text == INDEX
     r = client.get("/animais/nada")
     assert r.text == INDEX and r.headers["cache-control"] == "no-store"
+
+
+def test_bazaar_preview_tags(admin_client, client):
+    item = admin_client.post(
+        "/api/admin/bazaar", json={"name": "Coleira", "price_cents": 123456, "description": "Couro"}
+    ).json()
+    html = client.get("/bazar/coleira").text
+    assert '<meta property="og:title" content="Coleira · Bazar dos Peludinhos" />' in html
+    assert 'content="R$ 1.234,56 · Couro"' in html
+    assert 'content="https://peludinhos.test/og-logo.jpg"' in html
+    assert 'content="https://peludinhos.test/bazar/coleira"' in html
+    admin_client.patch(f"/api/admin/bazaar/{item['id']}", json={"status": "sold"})
+    assert 'content="Vendido · Couro"' in client.get("/bazar/coleira").text
+    admin_client.delete(f"/api/admin/bazaar/{item['id']}")
+    assert client.get("/bazar/coleira").text == INDEX

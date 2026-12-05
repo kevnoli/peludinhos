@@ -6,6 +6,7 @@ import {
   PhPassword,
   PhPlus,
   PhSignOut,
+  PhStorefront,
   PhTrash,
   PhUsers,
 } from '@phosphor-icons/vue'
@@ -19,7 +20,7 @@ import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
-import type { Fundraiser } from '@/types/models'
+import type { BazaarItem, Fundraiser } from '@/types/models'
 
 const auth = useAuthStore()
 const settingsStore = useSettingsStore()
@@ -29,6 +30,7 @@ const { toast, flash } = useToast()
 
 const fundraisers = ref<Fundraiser[] | null>(null)
 const trashCount = ref<number | null>(null)
+const bazaar = ref<BazaarItem[] | null>(null)
 const addingRequest = ref(false)
 const addingExpense = ref(false)
 const addingAnimal = computed(() => route.query.novo === 'animal')
@@ -52,11 +54,15 @@ function setAddingAnimal(open: boolean) {
 }
 
 // Each summary loads on its own: a failure only blanks its row's subtitle.
-const failed = reactive({ fundraisers: false, trash: false })
+const failed = reactive({ fundraisers: false, trash: false, bazaar: false })
 function load() {
   api.listFundraisers().then(
     (f) => (fundraisers.value = f),
     () => (failed.fundraisers = true),
+  )
+  api.adminListBazaar().then(
+    (b) => (bazaar.value = b),
+    () => (failed.bazaar = true),
   )
   api.listTrash().then(
     (t) => (trashCount.value = t.length),
@@ -97,7 +103,24 @@ const management = computed<Row[]>(() => [
     badge: openRequests.value.length ? plural(openRequests.value.length, 'aberto', 'abertos') : undefined,
     pending: !fundraisers.value && !failed.fundraisers,
   },
+  {
+    to: { name: 'admin-bazaar' },
+    icon: PhStorefront,
+    title: 'Bazar',
+    sub: bazaar.value ? bazaarSummary(bazaar.value) : undefined,
+    pending: !bazaar.value && !failed.bazaar,
+  },
 ])
+
+function bazaarSummary(items: BazaarItem[]): string {
+  const forSale = items.filter((i) => i.status === 'available').length
+  const reserved = items.filter((i) => i.status === 'reserved').length
+  const parts = [
+    forSale ? plural(forSale, 'à venda', 'à venda') : '',
+    reserved ? plural(reserved, 'reservado', 'reservados') : '',
+  ].filter(Boolean)
+  return parts.join(' · ') || 'Nenhum item à venda'
+}
 
 const system = computed<Row[]>(() => [
   {

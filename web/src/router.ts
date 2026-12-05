@@ -29,6 +29,26 @@ export const router = createRouter({
       meta: { title: 'Ajude' },
     },
     {
+      path: '/bazar',
+      name: 'bazaar',
+      component: () => import('@/views/BazaarView.vue'),
+      meta: { title: 'Bazar' },
+    },
+    {
+      // Not under /bazar/: that path is an item's link (and its link preview).
+      path: '/sacola',
+      name: 'bazaar-cart',
+      component: () => import('@/views/BazaarCartView.vue'),
+      meta: { title: 'Sacola' },
+    },
+    {
+      path: '/bazar/:slug',
+      name: 'bazaar-item',
+      component: () => import('@/views/BazaarItemView.vue'),
+      props: true,
+      meta: { title: 'Bazar' },
+    },
+    {
       path: '/prestacao-de-contas/:month?',
       name: 'finances',
       component: () => import('@/views/FinancesView.vue'),
@@ -84,6 +104,25 @@ export const router = createRouter({
       name: 'admin-fundraisers',
       component: () => import('@/views/AdminFundraisersView.vue'),
       meta: { title: 'Pedidos de ajuda', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/bazar',
+      name: 'admin-bazaar',
+      component: () => import('@/views/AdminBazaarView.vue'),
+      meta: { title: 'Bazar', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/bazar/novo',
+      name: 'bazaar-new',
+      component: () => import('@/views/BazaarItemFormView.vue'),
+      meta: { title: 'Novo item', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/bazar/:id',
+      name: 'bazaar-edit',
+      component: () => import('@/views/BazaarItemFormView.vue'),
+      props: true,
+      meta: { title: 'Editar item', admin: true, hideFooter: true },
     },
     {
       path: '/admin/configuracoes',

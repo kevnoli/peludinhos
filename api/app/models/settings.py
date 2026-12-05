@@ -4,6 +4,7 @@ from pydantic import field_validator
 from sqlmodel import Field, SQLModel
 
 from app.models.mixins import TimestampMixin
+from app.models.person import normalize_whatsapp
 
 
 class SettingsBase(SQLModel):
@@ -12,7 +13,7 @@ class SettingsBase(SQLModel):
     pix_city: str = Field(default="VITORIA DA CONQ", max_length=15)  # BR Code limit
     adoption_contact_name: str = Field(default="", max_length=80)
     adoption_contact_phone: str = Field(default="", max_length=20)
-    bazar_whatsapp: str | None = Field(default=None, max_length=20)  # null = adoption contact (v1.1)
+    bazar_whatsapp: str | None = Field(default=None, max_length=20)  # null = adoption contact (spec §6)
     instagram: str = Field(default="", max_length=60)
     group_link: str = Field(default="", max_length=200)
 
@@ -35,6 +36,15 @@ GROUP_LINK = re.compile(r"https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}(\?[A-Za
 
 
 class SettingsUpdate(SettingsBase):
+    @field_validator("bazar_whatsapp", mode="before")
+    @classmethod
+    def _bazar_whatsapp(cls, v):
+        """Empty means the adoption contact's number. Stored as digits with the
+        country code, ready for wa.me links."""
+        if not isinstance(v, str):
+            return v
+        return normalize_whatsapp(v) or None
+
     @field_validator("group_link", mode="before")
     @classmethod
     def _group_link(cls, v):

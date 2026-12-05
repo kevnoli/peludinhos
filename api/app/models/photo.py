@@ -11,7 +11,11 @@ class PhotoOwnerKind(StrEnum):
     animal = "animal"  # the animal's gallery
     timeline = "timeline"  # attached to a timeline entry (doesn't join the gallery)
     receipt = "receipt"  # linked from expenses.receipt_photo_id (phase 3)
-    # 'bazaar' arrives with v1.1
+    bazaar = "bazaar"  # a bazaar item's gallery
+
+
+# Kinds with an ordered gallery and a cover.
+GALLERY_KINDS = (PhotoOwnerKind.animal, PhotoOwnerKind.bazaar)
 
 
 class PhotoBase(SQLModel):
@@ -30,7 +34,11 @@ class Photo(PhotoBase, TimestampMixin, SoftDeleteMixin, table=True):
             name="photos_owner_fk_matches_kind",
         ),
         CheckConstraint(
-            "owner_kind = 'animal' OR (position IS NULL AND NOT is_cover)",
+            "(owner_kind = 'bazaar') = (bazaar_item_id IS NOT NULL)",
+            name="photos_bazaar_fk_matches_kind",
+        ),
+        CheckConstraint(
+            "owner_kind IN ('animal', 'bazaar') OR (position IS NULL AND NOT is_cover)",
             name="photos_gallery_fields_only_for_gallery",
         ),
     )
@@ -38,6 +46,7 @@ class Photo(PhotoBase, TimestampMixin, SoftDeleteMixin, table=True):
     id: uuid.UUID = uuid_pk()
     owner_kind: PhotoOwnerKind = Field(sa_type=String(20))
     animal_id: uuid.UUID | None = Field(default=None, foreign_key="animals.id", index=True)
+    bazaar_item_id: uuid.UUID | None = Field(default=None, foreign_key="bazaar_items.id", index=True)
     path: str = Field(max_length=64, unique=True)
     width: int
     height: int
@@ -59,6 +68,7 @@ class PhotoRead(PhotoBase):
 class PhotoAdminRead(PhotoRead):
     owner_kind: PhotoOwnerKind
     animal_id: uuid.UUID | None
+    bazaar_item_id: uuid.UUID | None
     is_public: bool
 
 

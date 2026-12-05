@@ -29,7 +29,7 @@ server {
     proxy_set_header X-Forwarded-Proto $peludinhos_scheme;
 
     # Link previews need an absolute og:image, and the built index.html can't
-    # know the domain (WhatsApp ignores relative URLs). /animais/{slug} gets its
+    # know the domain (WhatsApp ignores relative URLs). /animais/{slug} and /bazar/{slug} get their
     # own tags from the API instead.
     sub_filter 'content="/og-logo.jpg"' 'content="$peludinhos_scheme://$host/og-logo.jpg"';
     sub_filter_once on;
@@ -39,7 +39,7 @@ server {
         proxy_pass $api;
     }
 
-    location ~ ^/animais/[^/]+$ {
+    location ~ ^/(?:animais|bazar)/[^/]+$ {
         proxy_pass $api;
     }
 

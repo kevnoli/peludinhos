@@ -269,6 +269,7 @@ def photo_admin_read(photo: Photo) -> PhotoAdminRead:
         position=photo.position,
         owner_kind=photo.owner_kind,
         animal_id=photo.animal_id,
+        bazaar_item_id=photo.bazaar_item_id,
         is_public=photo.is_public,
     )
 

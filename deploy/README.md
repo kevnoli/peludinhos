@@ -50,7 +50,7 @@ Para ensaiar a restauração, use outro CT ou um projeto Compose separado, com v
 
 ## Publicar no próprio domínio
 
-Configure `PELUDINHOS_PUBLIC_BASE_URL` para o domínio do grupo e forneça `PELUDINHOS_CLOUDFLARE_ZONE_ID` e `PELUDINHOS_CLOUDFLARE_API_TOKEN` com permissão Cache Purge. Na Cloudflare, habilite cache longo para fotos públicas, sem distinguir a query string, e ignore o cache para `/api/*`, `/animais/*` e os arquivos de controle do PWA. Mantenha o cache de navegador das fotos em uma hora. O app retira o arquivo do nginx e solicita [purge por prefixo](https://developers.cloudflare.com/cache/how-to/purge-cache/purge_by_prefix/) para todas as variantes da foto.
+Configure `PELUDINHOS_PUBLIC_BASE_URL` para o domínio do grupo e forneça `PELUDINHOS_CLOUDFLARE_ZONE_ID` e `PELUDINHOS_CLOUDFLARE_API_TOKEN` com permissão Cache Purge. Na Cloudflare, habilite cache longo para fotos públicas, sem distinguir a query string, e ignore o cache para `/api/*`, `/animais/*`, `/bazar/*` e os arquivos de controle do PWA. Mantenha o cache de navegador das fotos em uma hora. O app retira o arquivo do nginx e solicita [purge por prefixo](https://developers.cloudflare.com/cache/how-to/purge-cache/purge_by_prefix/) para todas as variantes da foto.
 
 Antes de trocar o DNS público, confira:
 

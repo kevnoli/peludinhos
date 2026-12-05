@@ -13,6 +13,7 @@ const error = ref('')
 const { toast, flash } = useToast()
 const kind: Record<TrashItem['entity'], string> = {
   animal: 'Animal',
+  bazaar: 'Item do bazar',
   photo: 'Foto',
   timeline: 'Registro',
   expense: 'Gasto',

@@ -291,6 +291,14 @@ textarea:focus {
 textarea {
   resize: vertical;
 }
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--sk-base);
+  border-style: dashed;
+  color: var(--muted);
+  cursor: not-allowed;
+}
 
 /* Only vertical padding: `.container` provides the 16px side gutter. */
 .page {

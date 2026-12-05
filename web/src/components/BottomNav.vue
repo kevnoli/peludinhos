@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhChartBar, PhHandHeart, PhKey, PhPawPrint, PhUser } from '@phosphor-icons/vue'
+import { PhChartBar, PhHandHeart, PhKey, PhPawPrint, PhStorefront, PhUser } from '@phosphor-icons/vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -11,6 +11,9 @@ const auth = useAuthStore()
       <PhPawPrint aria-hidden="true" />Animais
     </RouterLink>
     <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Ajude</RouterLink>
+    <RouterLink to="/bazar" :class="{ on: $route.name === 'bazaar' || $route.name === 'bazaar-item' }">
+      <PhStorefront aria-hidden="true" />Bazar
+    </RouterLink>
     <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
       <PhChartBar aria-hidden="true" />Contas
     </RouterLink>
@@ -30,7 +33,7 @@ const auth = useAuthStore()
   z-index: 20;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr; /* 4 items: Entrar becomes Admin when logged in */
+  grid-auto-columns: 1fr; /* 5 items: Entrar becomes Admin when logged in */
   background: #fff;
   border-top: 1px solid var(--line);
   padding-bottom: max(0.25rem, env(safe-area-inset-bottom));

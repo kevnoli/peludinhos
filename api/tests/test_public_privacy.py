@@ -68,6 +68,21 @@ EXPENSE = {
     "created_at",
     "updated_at",
 }
+BAZAAR_ITEM = {
+    "id",
+    "whatsapp",  # the item's public contact for "Tenho interesse", like the adoption contact
+    "slug",
+    "name",
+    "description",
+    "details",
+    "price_cents",
+    "status",
+    "sold_at",
+    "created_at",
+    "updated_at",
+    "photos",
+    "cover",
+}
 REPORT = {"month", "total_cents", "by_category", "expenses", "rescues", "adoptions"}
 SETTINGS = {
     "pix_key",
@@ -196,7 +211,30 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
         check_expense(e)
     check(client.get("/api/settings/public").json(), SETTINGS, "settings")
 
-    responses = [animals, detail, timeline, client.get("/api/fundraisers").json(), report, spending]
+    item = admin_client.post("/api/admin/bazaar", json={"name": "Coleira", "price_cents": 2500}).json()
+    admin_client.post(
+        "/api/admin/photos",
+        data={"owner_kind": "bazaar", "bazaar_item_id": item["id"], "caption": "ok"},
+        files={"file": ("x.jpg", image_bytes(size=(100, 100)), "image/jpeg")},
+    )
+    bazaar = client.get("/api/bazaar").json()
+    bazaar_item = client.get(f"/api/bazaar/{item['slug']}").json()
+    for entry in [*bazaar, bazaar_item]:
+        check(entry, BAZAAR_ITEM, "bazaar item")
+        for p in entry["photos"]:
+            check_photo(p, "bazaar.photos")
+        check_photo(entry["cover"], "bazaar.cover")
+
+    responses = [
+        animals,
+        detail,
+        timeline,
+        client.get("/api/fundraisers").json(),
+        report,
+        spending,
+        bazaar,
+        bazaar_item,
+    ]
     assert SECRET not in str(responses)
     assert "/api/admin/files" not in str(responses)
     assert "raised_cents" not in str(responses)
@@ -217,6 +255,8 @@ def test_every_public_route_is_covered():
         "/api/animals/{slug}",
         "/api/animals/{slug}/expenses",
         "/api/animals/{slug}/timeline",
+        "/api/bazaar",
+        "/api/bazaar/{slug}",
         "/api/fundraisers",
         "/api/reports",
         "/api/reports/{month}",

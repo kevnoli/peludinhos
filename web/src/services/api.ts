@@ -5,6 +5,9 @@ import type {
   AnimalExpenses,
   AnimalStatus,
   AnimalInput,
+  BazaarItem,
+  BazaarItemInput,
+  BazaarStatus,
   ExpenseAdmin,
   Fundraiser,
   FundraiserStatus,
@@ -94,11 +97,12 @@ export const api = {
 
   // --- photos ---
   listAnimalPhotos: (animalId: ID) => http<PhotoAdmin[]>('GET', `/api/admin/animals/${animalId}/photos`),
-  uploadPhoto(file: Blob, ownerKind: PhotoOwnerKind, animalId: ID | null, caption = '') {
+  /** `ownerId` is the animal (gallery, timeline) or the bazaar item; none for receipts. */
+  uploadPhoto(file: Blob, ownerKind: PhotoOwnerKind, ownerId: ID | null, caption = '') {
     const form = new FormData()
     form.append('file', file, file instanceof File ? file.name : 'foto.jpg')
     form.append('owner_kind', ownerKind)
-    if (animalId) form.append('animal_id', animalId)
+    if (ownerId) form.append(ownerKind === 'bazaar' ? 'bazaar_item_id' : 'animal_id', ownerId)
     if (caption) form.append('caption', caption)
     return http<PhotoAdmin>('POST', '/api/admin/photos', form)
   },
@@ -124,6 +128,20 @@ export const api = {
     http<Fundraiser>('PATCH', `/api/admin/fundraisers/${id}`, { raised_cents }),
   closeFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/close`),
   reopenFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/reopen`),
+
+  // --- bazar (spec §6) ---
+  /** The public showcase: sold items left out. */
+  listBazaar: () => http<BazaarItem[]>('GET', '/api/bazaar'),
+  /** Admin: every item, sold ones included. */
+  adminListBazaar: () => http<BazaarItem[]>('GET', '/api/admin/bazaar'),
+  /** Sold ones too: a shared link keeps working. */
+  getBazaarItem: (slug: string) => orNull(http<BazaarItem>('GET', `/api/bazaar/${enc(slug)}`)),
+  getBazaarItemById: (id: ID) => http<BazaarItem>('GET', `/api/admin/bazaar/${id}`),
+  createBazaarItem: (body: BazaarItemInput & { status?: BazaarStatus }) =>
+    http<BazaarItem>('POST', '/api/admin/bazaar', body),
+  updateBazaarItem: (id: ID, patch: Partial<BazaarItemInput> & { status?: BazaarStatus }) =>
+    http<BazaarItem>('PATCH', `/api/admin/bazaar/${id}`, patch),
+  deleteBazaarItem: (id: ID) => http<void>('DELETE', `/api/admin/bazaar/${id}`),
 
   // --- settings ---
   getSettings: () => http<Settings>('GET', '/api/settings/public'),
@@ -168,9 +186,13 @@ export const api = {
   // --- Lixeira ---
   listTrash: () => http<TrashItem[]>('GET', '/api/admin/trash'),
   restore(item: Pick<TrashItem, 'entity' | 'id'>) {
-    const base = { animal: 'animals', photo: 'photos', timeline: 'timeline', expense: 'expenses' }[
-      item.entity
-    ]
+    const base = {
+      animal: 'animals',
+      bazaar: 'bazaar',
+      photo: 'photos',
+      timeline: 'timeline',
+      expense: 'expenses',
+    }[item.entity]
     return http<unknown>('POST', `/api/admin/${base}/${item.id}/restore`)
   },
 

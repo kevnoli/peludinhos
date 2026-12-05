@@ -3,6 +3,7 @@
 from app.models.adoption import Adoption
 from app.models.animal import Animal
 from app.models.audit import AuditLog
+from app.models.bazaar import BazaarItem
 from app.models.expense import Expense
 from app.models.foster_stay import FosterStay
 from app.models.fundraiser import Fundraiser
@@ -20,6 +21,7 @@ __all__ = [
     "Animal",
     "AppSettings",
     "AuditLog",
+    "BazaarItem",
     "Expense",
     "FosterStay",
     "Fundraiser",

@@ -19,6 +19,7 @@ from app.models.animal import (
     OpenRequest,
     RelationBrief,
 )
+from app.models.bazaar import BazaarItem, BazaarItemRead
 from app.models.expense import (
     AnimalExpenses,
     CategoryTotal,
@@ -469,3 +470,33 @@ def animal_expenses(session: Session, animal: Animal) -> AnimalExpenses:
     return AnimalExpenses(
         total_cents=sum(e.amount_cents for e in rows), expenses=expense_reads(session, rows)
     )
+
+
+# --- bazaar (spec §6) -----------------------------------------------------------
+
+
+def bazaar_item_reads(session: Session, items: list[BazaarItem]) -> list[BazaarItemRead]:
+    ids = [i.id for i in items]
+    if not ids:
+        return []
+    photos: dict[uuid.UUID, list[Photo]] = defaultdict(list)
+    for p in session.exec(
+        select(Photo)
+        .where(col(Photo.bazaar_item_id).in_(ids), Photo.owner_kind == PhotoOwnerKind.bazaar)
+        .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
+    ):
+        if p.bazaar_item_id is not None and should_be_public(p):
+            photos[p.bazaar_item_id].append(p)
+    out = []
+    for item in items:
+        gallery_photos = [photo_read(p) for p in photos.get(item.id, [])]
+        cover = next((p for p in gallery_photos if p.is_cover), gallery_photos[0] if gallery_photos else None)
+        out.append(BazaarItemRead.model_validate(item, update={"photos": gallery_photos, "cover": cover}))
+    return out
+
+
+def bazaar_item_by_slug(session: Session, slug: str) -> BazaarItem:
+    item = session.exec(select(BazaarItem).where(BazaarItem.slug == slug)).first()
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item não encontrado.")
+    return item

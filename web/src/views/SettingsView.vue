@@ -3,6 +3,7 @@ import { computed, reactive, ref, watchEffect } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import { useToast } from '@/lib/toast'
 import { useLeaveGuard } from '@/lib/confirm'
+import { normalizeWhatsapp, whatsappDisplay } from '@/lib/people'
 import { useSettingsStore } from '@/stores/settings'
 import type { Settings } from '@/types/models'
 import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
@@ -19,6 +20,9 @@ const form = reactive<Settings>({
   instagram: '',
   group_link: '',
 })
+// Typed as the person writes it; stored as digits with the country code (empty = adoption contact).
+const bazarPhone = ref('')
+const bazarDigits = () => normalizeWhatsapp(bazarPhone.value) || null
 const loaded = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -26,11 +30,17 @@ const error = ref('')
 store.ensure()
 watchEffect(() => {
   if (store.settings && !loaded.value) {
-    Object.assign(form, store.settings)
+    fill()
     loaded.value = true
   }
 })
-const dirty = computed(() => loaded.value && JSON.stringify(form) !== JSON.stringify(store.settings))
+function fill() {
+  if (!store.settings) return
+  Object.assign(form, store.settings)
+  bazarPhone.value = store.settings.bazar_whatsapp ? whatsappDisplay(store.settings.bazar_whatsapp) : ''
+}
+const current = (): Settings => ({ ...form, bazar_whatsapp: bazarDigits() })
+const dirty = computed(() => loaded.value && JSON.stringify(current()) !== JSON.stringify(store.settings))
 useLeaveGuard(() => dirty.value)
 
 async function save() {
@@ -41,7 +51,8 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    await store.save({ ...form })
+    await store.save({ ...current(), bazar_whatsapp: bazarPhone.value.trim() || null })
+    fill()
     flash('Configurações salvas!')
   } catch (e) {
     error.value = (e as Error).message
@@ -77,6 +88,16 @@ async function save() {
         ><span>Telefone</span><input v-model="form.adoption_contact_phone" inputmode="tel"
       /></label>
     </div>
+    <label class="field"
+      ><span>WhatsApp padrão do bazar (opcional)</span
+      ><input
+        v-model="bazarPhone"
+        inputmode="tel"
+        :placeholder="form.adoption_contact_phone || '(77) 99999-0000'"
+    /></label>
+    <p class="muted small">
+      Cada item pode ter o seu. Vazio: o "Tenho interesse" vai para o telefone do contato de adoção.
+    </p>
     <label class="field"><span>Instagram</span><input v-model="form.instagram" /></label>
     <label class="field"
       ><span>Link do grupo (WhatsApp)</span

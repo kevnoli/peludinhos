@@ -12,6 +12,7 @@ from app.erasure import ErasureError, replay, uploaded_ids
 from app.media_lock import media_lock
 from app.models.adoption import Adoption
 from app.models.animal import Animal
+from app.models.bazaar import BazaarItem
 from app.models.expense import Expense
 from app.models.foster_stay import FosterStay
 from app.models.fundraiser import Fundraiser
@@ -41,7 +42,20 @@ def _purge_rows(session: Session, now: datetime) -> tuple[int, set[str]]:
         animal.size = animal.fiv_felv = None
         animal.purged_at = now
 
-    count = len(animals)
+    # Bazaar items stay as tombstones too, so their slugs stay taken (spec §8).
+    items = session.exec(
+        select(BazaarItem)
+        .where(col(BazaarItem.deleted_at) < cutoff, col(BazaarItem.purged_at).is_(None))
+        .with_for_update()
+        .execution_options(**INCLUDE_DELETED)
+    ).all()
+    for item in items:
+        item.name = "Item removido"
+        item.description = item.details = ""
+        item.price_cents = item.whatsapp = None
+        item.purged_at = now
+
+    count = len(animals) + len(items)
     retired_files: set[str] = set()
     for model in _SOFT_DELETED:
         rows = session.exec(

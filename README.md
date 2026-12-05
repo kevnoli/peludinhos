@@ -51,6 +51,7 @@ Gere um convite no CLI da API com `python -m app.cli invite` e envie o link: que
 | --- | --- |
 | `/` | Lista de animais com filtro por status (`?status=available` etc.) e busca |
 | `/animais/:slug` | Detalhe: fotos, características, linha do tempo, pedidos de ajuda, gastos com o animal, Pix |
+| `/bazar` · `/bazar/:slug` | Bazar: itens à venda e página do item com "Tenho interesse" (WhatsApp) |
 | `/animais/:slug/card` | Card "Adote o/a …" 1080×1350 gerado em canvas, com baixar/compartilhar |
 | `/ajude` | Vaquinhas e pedidos (transporte, LT, ração, medicação), abertos/concluídos |
 | `/prestacao-de-contas/:mes?` | Prestação de contas mensal: totais, gastos por categoria, resumo pet, lançamentos |
