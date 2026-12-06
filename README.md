@@ -72,3 +72,7 @@ components/, views/  UI (mobile-first)
 Paleta: verde `#4F7F52`, laranja `#F28C28`, marrom `#3F2A1F`, creme `#FFF3E6`, mancha `#F8D2A8`, rosa `#E8577A`. Fontes (Google Fonts): Fredoka (títulos), Pacifico (destaques), Nunito (texto). Logo em `web/src/assets/logo.png` (256px; troque pelo original de 640px quando quiser) e favicon em `web/public/favicon.png`.
 
 As fotos dos animais no mock são retratos cartoon gerados em canvas; nomes vêm dos posts, o resto (datas, valores, telefones, chave Pix) é inventado.
+
+## Licença
+
+[MIT](LICENSE).
