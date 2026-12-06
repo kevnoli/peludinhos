@@ -75,4 +75,6 @@ As fotos dos animais no mock são retratos cartoon gerados em canvas; nomes vêm
 
 ## Licença
 
-[MIT](LICENSE).
+O código está sob a licença [MIT](LICENSE).
+
+A marca não está: o nome Peludinhos, os logos em `docs/brand/` e a identidade visual em `docs/identidade-visual.png` pertencem ao grupo Peludinhos, com todos os direitos reservados. Eles estão aqui com permissão do grupo, só para que o app rode como está. Se for usar o código em outro projeto, troque o nome e os logos pelos seus.
