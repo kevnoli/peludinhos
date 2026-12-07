@@ -13,7 +13,7 @@ import {
   PhMagnifyingGlassPlus,
   PhShareNetwork,
 } from '@phosphor-icons/vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   CENTERED,
@@ -189,8 +189,10 @@ watch(
     () => ({ ...crop }),
   ],
   redraw,
-  { flush: 'post', immediate: true },
+  { flush: 'post' },
 )
+// The first draw: an immediate watcher would run during setup, before the canvas exists.
+onMounted(redraw)
 
 function download() {
   if (!cardFile) return
