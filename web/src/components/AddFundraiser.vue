@@ -310,14 +310,15 @@ async function remove() {
     </template>
 
     <div v-if="editing" class="status-action">
+      <!-- Delete first: the farthest from the thumb, away from Salvar. -->
+      <button type="button" class="btn ghost block" :disabled="busy" @click="remove">
+        <PhTrash aria-hidden="true" />Excluir pedido
+      </button>
       <button type="button" class="btn ghost block" :disabled="busy" @click="toggleStatus">
         <template v-if="editing.status === 'open'"
           ><PhCheckCircle aria-hidden="true" />Concluir pedido</template
         >
         <template v-else><PhArrowCounterClockwise aria-hidden="true" />Reabrir pedido</template>
-      </button>
-      <button type="button" class="btn small ghost delete" :disabled="busy" @click="remove">
-        <PhTrash aria-hidden="true" />Excluir pedido
       </button>
     </div>
   </BottomSheet>
@@ -330,12 +331,11 @@ async function remove() {
   gap: 0.6rem;
 }
 .status-action {
+  display: grid;
+  gap: 0.6rem;
   margin-top: 1rem;
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
-}
-.delete {
-  margin-top: 0.6rem;
 }
 .bad {
   color: var(--error);
