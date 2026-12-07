@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
+import { moneyTypes } from '@/lib/animal'
 import { money, parseMoney } from '@/lib/format'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
+import { whatsappDisplay } from '@/lib/people'
 import { api } from '@/services/api'
+import { useSettingsStore } from '@/stores/settings'
 import type { Animal, Fundraiser, FundraiserType } from '@/types/models'
 
 /** With `animal`, the request is tied to it; otherwise the admin can pick one or leave it general. */
@@ -11,8 +14,7 @@ const props = defineProps<{ animal?: Animal | null }>()
 const emit = defineEmits<{ saved: [fundraiser: Fundraiser]; close: [] }>()
 
 const types: FundraiserType[] = ['vaquinha', 'medication', 'food', 'transport', 'foster']
-// Transport and foster requests are usually for a person/car/home, not money.
-const moneyTypes: FundraiserType[] = ['vaquinha', 'medication', 'food']
+const settings = useSettingsStore()
 
 const type = ref<FundraiserType>('vaquinha')
 const animalId = ref<string>(props.animal?.id ?? '')
@@ -20,6 +22,8 @@ const title = ref('')
 const titleEdited = ref(false)
 const description = ref('')
 const goal = ref('')
+const contactName = ref('')
+const contactPhone = ref('')
 const busy = ref(false)
 const error = ref('')
 
@@ -64,6 +68,12 @@ const goalCents = computed<number | null | undefined>(() => {
   const c = parseMoney(goal.value)
   return c && c > 0 ? c : undefined
 })
+// Requests that aren't money name who answers for them; empty = the adoption contact.
+const defaultName = computed(() => settings.settings?.adoption_contact_name || 'Ana')
+const defaultPhone = computed(() => {
+  const p = settings.settings?.adoption_contact_phone
+  return p ? whatsappDisplay(p) : '(77) 99999-0000'
+})
 const canSave = computed(() => title.value.trim().length > 0 && goalCents.value !== undefined)
 
 async function save() {
@@ -76,6 +86,8 @@ async function save() {
       title: title.value.trim(),
       description: description.value.trim(),
       goal_cents: goalCents.value ?? null,
+      contact_name: showGoal.value ? '' : contactName.value.trim(),
+      contact_whatsapp: showGoal.value ? null : contactPhone.value.trim() || null,
     })
     emit('saved', created)
   } catch (e) {
@@ -145,6 +157,24 @@ async function save() {
       <small v-if="goalCents === undefined" class="bad">Valor inválido</small>
       <small v-else-if="goalCents" class="muted">Mostra quanto falta para {{ money(goalCents) }}</small>
     </label>
+
+    <template v-else>
+      <label class="field">
+        <span>Quem combina a ajuda (opcional) <span class="hint-public">Aparece para todos.</span></span>
+        <input v-model="contactName" maxlength="80" autocomplete="off" :placeholder="defaultName" />
+      </label>
+      <label class="field">
+        <span>WhatsApp (opcional)</span>
+        <input
+          v-model="contactPhone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="off"
+          :placeholder="defaultPhone"
+        />
+        <small class="muted">Vazio: o contato de adoção das configurações.</small>
+      </label>
+    </template>
   </BottomSheet>
 </template>
 

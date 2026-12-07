@@ -67,3 +67,24 @@ def test_settings_group_link(admin_client, client):
     ]:
         assert admin_client.put("/api/admin/settings", json=body | {"group_link": good}).status_code == 200
         assert client.get("/api/settings/public").json()["group_link"] == saved
+
+
+def test_request_contact(admin_client, client):
+    body = {
+        "type": "transport",
+        "title": "Carona",
+        "contact_name": " Ana ",
+        "contact_whatsapp": "(77) 99999-0000",
+    }
+    f = admin_client.post("/api/admin/fundraisers", json=body).json()
+    assert (f["contact_name"], f["contact_whatsapp"]) == ("Ana", "5577999990000")
+    pub = client.get("/api/fundraisers").json()[0]
+    assert (pub["contact_name"], pub["contact_whatsapp"]) == ("Ana", "5577999990000")
+    bad = admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"contact_whatsapp": "123"})
+    assert bad.status_code == 422
+    r = admin_client.patch(
+        f"/api/admin/fundraisers/{f['id']}", json={"contact_name": None, "contact_whatsapp": ""}
+    )
+    assert (r.json()["contact_name"], r.json()["contact_whatsapp"]) == ("", None)
+    plain = admin_client.post("/api/admin/fundraisers", json={"type": "foster", "title": "LT"}).json()
+    assert (plain["contact_name"], plain["contact_whatsapp"]) == ("", None)

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { PhCheck, PhConfetti, PhPawPrint } from '@phosphor-icons/vue'
+import { PhCheck, PhConfetti, PhPawPrint, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import ExpenseList from '@/components/ExpenseList.vue'
 import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
-import { progress } from '@/lib/animal'
+import { isMoneyRequest, progress } from '@/lib/animal'
 import { dateShort } from '@/lib/format'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
+import { waLink } from '@/lib/people'
 import { useAuthStore } from '@/stores/auth'
 import type { Fundraiser } from '@/types/models'
 
@@ -16,6 +17,13 @@ const auth = useAuthStore()
 const p = computed(() => progress(props.fundraiser))
 const closed = computed(() => props.fundraiser.status === 'closed')
 const updating = ref(false)
+// Requests that aren't money link to whoever answers for them, when one is set.
+const helperHref = computed(() => {
+  const f = props.fundraiser
+  if (closed.value || isMoneyRequest(f) || !f.contact_whatsapp) return ''
+  const text = `Oi! Posso ajudar com o pedido *${f.title}* dos Peludinhos.`
+  return `${waLink(f.contact_whatsapp)}?text=${encodeURIComponent(text)}`
+})
 
 function onSaved(fundraiser: Fundraiser) {
   updating.value = false
@@ -55,6 +63,11 @@ function onSaved(fundraiser: Fundraiser) {
         atualizado em {{ dateShort(fundraiser.raised_updated_at) }}
       </p>
     </template>
+    <a v-if="helperHref" :href="helperHref" class="btn small helper" target="_blank" rel="noopener">
+      <PhWhatsappLogo aria-hidden="true" />{{
+        fundraiser.contact_name ? `Falar com ${fundraiser.contact_name}` : 'Posso ajudar'
+      }}
+    </a>
     <section v-if="closed && fundraiser.expenses?.length" class="spending">
       <h4>O que foi feito com a ajuda</h4>
       <ExpenseList :expenses="fundraiser.expenses" :hide-animal="hideAnimal" />
@@ -98,6 +111,7 @@ h3 {
   border: 1px solid var(--line);
 }
 .spending,
+.helper,
 .update {
   margin-top: 0.75rem;
 }

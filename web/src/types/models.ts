@@ -285,6 +285,10 @@ export interface Fundraiser {
   description: string
   /** null = no money goal (transport, LT…): no bar, no "Faltam". */
   goal_cents: Cents | null
+  /** Who answers for a request that isn't money. Empty = the adoption contact. Public. */
+  contact_name: string
+  /** Digits with the country code, or null = the adoption contact. Public. */
+  contact_whatsapp: string | null
   /** max(goal − raised, 0), or null without a goal. The amount raised is never public (spec §4). */
   missing_cents: Cents | null
   status: FundraiserStatus
@@ -302,6 +306,9 @@ export interface NewFundraiser {
   title: string
   description: string
   goal_cents: Cents | null
+  contact_name: string
+  /** Any format: the API normalizes it (DDD → country code). */
+  contact_whatsapp: string | null
 }
 
 export interface Settings {
