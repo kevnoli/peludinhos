@@ -49,6 +49,13 @@ export const router = createRouter({
       meta: { title: 'Bazar' },
     },
     {
+      path: '/bazar/:slug/card',
+      name: 'bazaar-card',
+      component: () => import('@/views/BazaarCardView.vue'),
+      props: true,
+      meta: { title: 'Criar imagem' },
+    },
+    {
       path: '/prestacao-de-contas/:month?',
       name: 'finances',
       component: () => import('@/views/FinancesView.vue'),

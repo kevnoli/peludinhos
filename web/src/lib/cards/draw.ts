@@ -236,6 +236,61 @@ export function star(g: G, x: number, y: number, size: number, color: string, ro
   g.restore()
 }
 
+/** Size of a price tag (priceTag) for this text, at `px` font size. */
+export function priceTagSize(g: G, text: string, px: number) {
+  g.font = `600 ${px}px Fredoka, sans-serif`
+  const h = Math.round(px * 1.5)
+  // the pointed end (h/2), the hole, the text and the padding on the right
+  return { w: Math.round(h / 2 + px * 0.55 + g.measureText(text).width + px * 0.5), h }
+}
+
+/**
+ * A shop price tag: pointed on the left with a hole, the text on the body. (x, y) is the
+ * top-left of its box; it turns `rot` radians around its center.
+ */
+export function priceTag(
+  g: G,
+  text: string,
+  x: number,
+  y: number,
+  px: number,
+  colors: { bg: string; fg: string },
+  rot = 0,
+) {
+  const { w, h } = priceTagSize(g, text, px)
+  const tip = h / 2
+  const r = h * 0.18
+  g.save()
+  g.translate(x + w / 2, y + h / 2)
+  g.rotate(rot)
+  g.translate(-w / 2, -h / 2)
+  g.shadowColor = 'rgba(0,0,0,0.25)'
+  g.shadowBlur = 16
+  g.shadowOffsetY = 4
+  g.beginPath()
+  g.moveTo(0, h / 2)
+  g.lineTo(tip, 0)
+  g.arcTo(w, 0, w, h, r)
+  g.arcTo(w, h, tip, h, r)
+  g.lineTo(tip, h)
+  g.closePath()
+  g.fillStyle = colors.bg
+  g.fill()
+  g.shadowColor = 'transparent'
+  g.beginPath()
+  g.arc(tip * 0.62, h / 2, h * 0.09, 0, Math.PI * 2)
+  g.fillStyle = 'rgba(255,255,255,0.9)'
+  g.fill()
+  g.fillStyle = colors.fg
+  g.textAlign = 'left'
+  g.textBaseline = 'middle'
+  g.font = `600 ${px}px Fredoka, sans-serif`
+  g.fillText(text, tip + px * 0.55, h / 2 + px * 0.06)
+  g.textBaseline = 'alphabetic'
+  g.restore()
+  return { w, h }
+}
+
 /** Paper background: solid color plus an optional light pattern. */
 export function paperBackground(
   g: G,
