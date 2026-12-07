@@ -12,11 +12,14 @@ import { useRoute, useRouter } from 'vue-router'
 import BackLink from '@/components/BackLink.vue'
 import {
   CENTERED,
+  COLLAGE_MAX,
+  FORMATS,
   availableTemplates,
   canvasToBlob,
   layouts,
   newSeed,
   renderCard,
+  type CardFormat,
   type LayoutId,
   type PhotoCrop,
   type TemplateId,
@@ -48,12 +51,43 @@ const options = computed(() =>
   animal.value ? availableTemplates({ animal: animal.value, requests: requests.value }) : [],
 )
 
-// Choices live in the URL (?t=help&l=photo&r=<request id>) so a specific card can be linked.
+// Choices live in the URL (?t=help&l=photo&s=story&f=<photo id>&r=<request id>) so a
+// specific card can be linked.
 const template = computed<TemplateId | undefined>(() => {
   const t = route.query.t as string | undefined
   return options.value.find((o) => o.id === t)?.id ?? options.value[0]?.id
 })
-const layout = computed<LayoutId>(() => (route.query.l === 'photo' ? 'photo' : 'poster'))
+const layout = computed<LayoutId>(() => layouts.find((l) => l.id === route.query.l)?.id ?? 'poster')
+const format = computed<CardFormat>(() => (route.query.s === 'story' ? 'story' : 'feed'))
+const formats = Object.entries(FORMATS).map(([id, f]) => ({ id: id as CardFormat, label: f.label }))
+const photos = computed(() => animal.value?.photos ?? [])
+// ?f=<photo id>: the featured photo (first in a collage); absent = the cover.
+const photoId = computed(() => {
+  const f = route.query.f as string | undefined
+  const a = animal.value
+  return photos.value.find((p) => p.id === f)?.id ?? a?.cover?.id ?? photos.value[0]?.id
+})
+const collage = computed(() => layout.value === 'collage')
+// ?c=<id>,<id>…: the collage's photos, in grid order; absent = the featured photo, then the
+// next ones. Separate from ?f so switching designs keeps both choices.
+const collageIds = computed(() => {
+  const ids = String(route.query.c ?? '')
+    .split(',')
+    .filter((id) => photos.value.some((p) => p.id === id))
+  if (ids.length) return [...new Set(ids)].slice(0, COLLAGE_MAX)
+  const first = photoId.value
+  return [first, ...photos.value.map((p) => p.id).filter((id) => id !== first)]
+    .filter((id): id is string => !!id)
+    .slice(0, COLLAGE_MAX)
+})
+const collageFull = computed(() => collageIds.value.length >= COLLAGE_MAX)
+/** Collage: tap adds the photo to the end of the grid, or takes it out (never the last one). */
+function toggleCollage(id: string) {
+  const ids = collageIds.value
+  if (ids.includes(id)) {
+    if (ids.length > 1) choose({ c: ids.filter((x) => x !== id).join(',') })
+  } else if (!collageFull.value) choose({ c: [...ids, id].join(',') })
+}
 const requestId = computed(() => {
   const r = route.query.r as string | undefined
   return (
@@ -67,7 +101,15 @@ const seed = computed(() => {
   const v = Number(route.query.v)
   return Number.isInteger(v) && v > 0 ? v : undefined
 })
-function choose(patch: { t?: TemplateId; l?: LayoutId; r?: string; v?: number }) {
+function choose(patch: {
+  t?: TemplateId
+  l?: LayoutId
+  s?: CardFormat
+  f?: string
+  c?: string
+  r?: string
+  v?: number
+}) {
   router.replace({ query: { ...route.query, ...patch } })
 }
 
@@ -96,7 +138,9 @@ onMounted(async () => {
 // Where the photo sits in its frame. Kept local (not in the URL) since sliders fire constantly.
 const crop = reactive<PhotoCrop>({ ...CENTERED })
 const cropped = computed(() => crop.x !== 0 || crop.y !== 0 || crop.zoom !== 1)
-const hasPhoto = computed(() => !!animal.value?.photos.length)
+const hasPhoto = computed(() => photos.value.length > 0)
+// The framing was set for the previous photo.
+watch(photoId, () => Object.assign(crop, CENTERED))
 
 // One render at a time; changes made meanwhile collapse into a single follow-up render,
 // so dragging a slider never queues up dozens of redraws.
@@ -125,6 +169,7 @@ async function renderOnce() {
   const settings = settingsStore.settings
   if (!animal.value || !t || !settings || !canvas.value) return
   const l = layout.value
+  const s = format.value
   // Draw off-screen, then swap in, so quick taps on the pickers never show a half-drawn card.
   const off = document.createElement('canvas')
   await renderCard(
@@ -138,8 +183,13 @@ async function renderOnce() {
       requests: requests.value,
       requestId: requestId.value,
     },
-    seed.value,
-    { ...crop },
+    {
+      seed: seed.value,
+      photoCrop: { ...crop },
+      photoId: photoId.value,
+      collageIds: collageIds.value,
+      format: s,
+    },
   )
   if (!canvas.value) return
   canvas.value.width = off.width
@@ -147,16 +197,28 @@ async function renderOnce() {
   canvas.value.getContext('2d')!.drawImage(off, 0, 0)
   ready.value = true
   if (again) return // stale already: skip encoding, the next pass will
-  const file = new File([await canvasToBlob(off)], fileName(t, l), { type: 'image/png' })
+  const file = new File([await canvasToBlob(off)], fileName(t, l, s), { type: 'image/png' })
   cardFile = file
   canShareFiles.value = !!navigator.canShare?.({ files: [file] })
 }
 
-watch([template, layout, requestId, seed, () => settingsStore.settings, () => ({ ...crop })], redraw, {
-  flush: 'post',
-})
+watch(
+  [
+    template,
+    layout,
+    format,
+    photoId,
+    collageIds,
+    requestId,
+    seed,
+    () => settingsStore.settings,
+    () => ({ ...crop }),
+  ],
+  redraw,
+  { flush: 'post' },
+)
 
-const fileName = (t: string, l: string) => `${t}-${props.slug}-${l}.png`
+const fileName = (t: string, l: string, s: string) => `${t}-${props.slug}-${l}-${s}.png`
 const pageUrl = () => `${location.origin}/animais/${props.slug}`
 function caption(): string {
   const name = animal.value?.name ?? ''
@@ -256,6 +318,48 @@ function share() {
           {{ l.label }}
         </button>
       </div>
+      <div class="seg" role="radiogroup" aria-label="Formato">
+        <button
+          v-for="f in formats"
+          :key="f.id"
+          role="radio"
+          :aria-checked="format === f.id"
+          :class="{ on: format === f.id }"
+          @click="choose({ s: f.id })"
+        >
+          {{ f.label }}
+        </button>
+      </div>
+      <div v-if="photos.length > 1 && collage" class="photos" role="group" aria-label="Fotos da colagem">
+        <button
+          v-for="(p, i) in photos"
+          :key="p.id"
+          role="checkbox"
+          :aria-checked="collageIds.includes(p.id)"
+          :aria-label="`Foto ${i + 1}`"
+          :class="{ on: collageIds.includes(p.id) }"
+          :disabled="collageFull && !collageIds.includes(p.id)"
+          @click="toggleCollage(p.id)"
+        >
+          <img :src="p.thumb_url" alt="" loading="lazy" />
+          <span v-if="collageIds.includes(p.id)" class="order" aria-hidden="true">
+            {{ collageIds.indexOf(p.id) + 1 }}
+          </span>
+        </button>
+      </div>
+      <div v-else-if="photos.length > 1" class="photos" role="radiogroup" aria-label="Foto">
+        <button
+          v-for="(p, i) in photos"
+          :key="p.id"
+          role="radio"
+          :aria-checked="photoId === p.id"
+          :aria-label="`Foto ${i + 1}`"
+          :class="{ on: photoId === p.id }"
+          @click="choose({ f: p.id })"
+        >
+          <img :src="p.thumb_url" alt="" loading="lazy" />
+        </button>
+      </div>
       <label v-if="template === 'help' && requests.length > 1" class="field request">
         <span class="visually-hidden">Pedido</span>
         <select :value="requestId" @change="choose({ r: ($event.target as HTMLSelectElement).value })">
@@ -266,12 +370,16 @@ function share() {
       </label>
     </div>
 
-    <div class="frame card" :class="{ ready, busy: rendering }">
+    <div
+      class="frame card"
+      :class="{ ready, busy: rendering, story: format === 'story' }"
+      :style="{ aspectRatio: `1080 / ${FORMATS[format].h}` }"
+    >
       <canvas ref="canvas" aria-label="Prévia da imagem"></canvas>
       <p v-if="!ready" class="loading">Desenhando…</p>
     </div>
 
-    <details v-if="hasPhoto" class="adjust">
+    <details v-if="hasPhoto && !collage" class="adjust">
       <summary>Ajustar foto</summary>
       <label>
         <span><PhMagnifyingGlassPlus aria-hidden="true" /> Zoom</span>
@@ -348,7 +456,53 @@ function share() {
   max-width: 480px;
   margin: 1rem auto;
   padding: 8px;
-  aspect-ratio: 1080 / 1350;
+}
+.frame.story {
+  max-width: 360px;
+}
+.photos {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 2px;
+}
+.photos button {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.photos button.on {
+  border-color: var(--green);
+}
+.photos button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.order {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font: 600 0.75rem/20px var(--font-head);
+  text-align: center;
+}
+.photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 10px;
 }
 canvas {
   width: 100%;

@@ -1,7 +1,18 @@
 /** Canvas drawing primitives shared by all card layouts. */
 
 export const W = 1080
-export const H = 1350
+
+export type CardFormat = 'feed' | 'story'
+
+/**
+ * Canvas height per format (the width is always 1080). `safeTop`/`safeBottom` keep
+ * text and photos clear of what Instagram draws over stories (profile bar, reply box).
+ */
+export const FORMATS: Record<CardFormat, { label: string; h: number; safeTop: number; safeBottom: number }> =
+  {
+    feed: { label: 'Feed 3:4', h: 1440, safeTop: 0, safeBottom: 0 },
+    story: { label: 'Stories 9:16', h: 1920, safeTop: 210, safeBottom: 250 },
+  }
 
 /** Same values as the app's tokens (styles.css, spec §11). */
 export const C = {
@@ -232,6 +243,7 @@ export function paperBackground(
   pattern: 'grid' | 'dots' | 'stripes' | 'plain' = 'grid',
   size = 54,
 ) {
+  const H = g.canvas.height
   g.fillStyle = paper
   g.fillRect(0, 0, W, H)
   g.strokeStyle = 'rgba(78, 125, 79,0.10)'

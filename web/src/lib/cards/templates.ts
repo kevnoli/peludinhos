@@ -28,6 +28,8 @@ export interface CardContent {
   name: string
   photoUrl?: string
   photoCrop?: PhotoCrop
+  /** Every photo, the chosen one first (collage layout). */
+  photoUrls?: string[]
   chips: string[]
   /** Short paragraph (last seen, request details…). */
   info?: string
@@ -37,6 +39,10 @@ export interface CardContent {
   qr?: { dataUrl: string; caption: string }
   contactLabel: string
   contactValue: string
+  /** Collage layout: a short line under the name and the big word under it ("Adoção"). */
+  headline: { lead: string; word: string }
+  /** Collage layout: the one thing to call or copy (phone, Pix key), in a pill. */
+  callout: string
   theme: CardTheme
 }
 
@@ -74,6 +80,8 @@ const adopt: CardTemplate = {
       chips: [...basicFacts(animal), ...animal.traits.slice(0, 4)],
       contactLabel: contact(settings) ? 'Interessados, falar com' : '',
       contactValue: contact(settings),
+      headline: { lead: 'Disponível para', word: 'Adoção' },
+      callout: settings.adoption_contact_phone || contact(settings),
       theme: {
         accent: C.orange,
         onAccent: C.white,
@@ -108,6 +116,11 @@ const missing: CardTemplate = {
       info: info || undefined,
       contactLabel: contact(settings) ? 'Viu? Avise' : '',
       contactValue: contact(settings),
+      headline: {
+        lead: since ? `Desde ${dateShort(since.occurred_at)}` : `Desaparecid${article(animal)}`,
+        word: 'Procura-se',
+      },
+      callout: settings.adoption_contact_phone || contact(settings),
       theme: {
         accent: C.yellow,
         onAccent: C.brown,
@@ -148,6 +161,12 @@ const help: CardTemplate = {
       qr,
       contactLabel: closed ? '' : isMoney ? 'Doe via Pix' : contact(settings) ? 'Pode ajudar? Fale com' : '',
       contactValue: closed ? 'Agradecemos a ajuda!' : isMoney ? settings.pix_key : contact(settings),
+      headline: { lead: req.title, word: closed ? 'Concluída' : 'Ajude' },
+      callout: closed
+        ? ''
+        : isMoney
+          ? `Pix: ${settings.pix_key}`
+          : settings.adoption_contact_phone || contact(settings),
       theme: { accent: C.coral, onAccent: C.white, band: C.coral, chipColors: [C.brown] },
     }
   },
