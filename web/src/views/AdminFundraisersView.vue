@@ -50,6 +50,12 @@ function onEdited(_: Fundraiser, message: string) {
   flash(message)
   load() // the animal or status may have changed, which moves it within the list
 }
+
+function onDeleted() {
+  editing.value = null
+  flash('Pedido excluído.')
+  load()
+}
 </script>
 
 <template>
@@ -89,7 +95,13 @@ function onEdited(_: Fundraiser, message: string) {
   <p v-if="fundraisers && !fundraisers.length" class="muted">Nenhum pedido ainda.</p>
 
   <AddFundraiser v-if="adding" @close="adding = false" @saved="onCreated" />
-  <AddFundraiser v-if="editing" :fundraiser="editing" @close="editing = null" @saved="onEdited" />
+  <AddFundraiser
+    v-if="editing"
+    :fundraiser="editing"
+    @close="editing = null"
+    @saved="onEdited"
+    @deleted="onDeleted"
+  />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 

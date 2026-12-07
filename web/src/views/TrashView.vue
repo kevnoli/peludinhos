@@ -14,6 +14,7 @@ const { toast, flash } = useToast()
 const kind: Record<TrashItem['entity'], string> = {
   animal: 'Animal',
   bazaar: 'Item do bazar',
+  fundraiser: 'Pedido de ajuda',
   photo: 'Foto',
   timeline: 'Registro',
   expense: 'Gasto',

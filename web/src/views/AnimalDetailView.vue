@@ -148,6 +148,11 @@ async function onRequestSaved() {
   flash('Pedido publicado!')
 }
 
+function onRequestDeleted(fundraiser: Fundraiser) {
+  fundraisers.value = fundraisers.value.filter((item) => item.id !== fundraiser.id)
+  flash('Pedido excluído.')
+}
+
 function onRequestUpdated(fundraiser: Fundraiser, message: string) {
   // An edit can move the request to another animal: then it leaves this page.
   fundraisers.value = fundraisers.value
@@ -439,6 +444,7 @@ async function share() {
           :fundraiser="f"
           hide-animal
           @updated="onRequestUpdated"
+          @deleted="onRequestDeleted"
         />
       </div>
     </template>

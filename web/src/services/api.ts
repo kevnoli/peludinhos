@@ -130,6 +130,7 @@ export const api = {
     http<Fundraiser>('PATCH', `/api/admin/fundraisers/${id}`, body),
   closeFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/close`),
   reopenFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/reopen`),
+  deleteFundraiser: (id: ID) => http<void>('DELETE', `/api/admin/fundraisers/${id}`),
 
   // --- bazar (spec §6) ---
   /** The public showcase: sold items left out. */
@@ -191,6 +192,7 @@ export const api = {
     const base = {
       animal: 'animals',
       bazaar: 'bazaar',
+      fundraiser: 'fundraisers',
       photo: 'photos',
       timeline: 'timeline',
       expense: 'expenses',

@@ -14,6 +14,7 @@ from app.models.animal import Animal
 from app.models.bazaar import BazaarItem
 from app.models.expense import Expense
 from app.models.foster_stay import FosterStay
+from app.models.fundraiser import Fundraiser
 from app.models.photo import Photo
 from app.models.timeline import TimelineEntry
 from app.routers.admin import admin_router
@@ -23,7 +24,7 @@ router = admin_router("/trash")
 
 
 class TrashItem(BaseModel):
-    entity: Literal["animal", "bazaar", "photo", "timeline", "expense"]
+    entity: Literal["animal", "bazaar", "fundraiser", "photo", "timeline", "expense"]
     id: uuid.UUID
     label: str
     animal_id: uuid.UUID | None
@@ -66,6 +67,11 @@ def trash(session: SessionDep):
         select(BazaarItem).where(col(BazaarItem.deleted_at) >= since).execution_options(**q)
     ):
         add("bazaar", b.id, b.name, None, b.deleted_at)
+
+    for f in session.exec(
+        select(Fundraiser).where(col(Fundraiser.deleted_at) >= since).execution_options(**q)
+    ):
+        add("fundraiser", f.id, f.title, f.animal_id, f.deleted_at)
 
     with_owner = set()
     for e in session.exec(
