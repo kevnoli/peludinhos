@@ -4,9 +4,19 @@
  * template works with every layout.
  */
 import QRCode from 'qrcode'
-import { article, basicFacts, coverUrl, isDocile, progress } from '@/lib/animal'
+import {
+  article,
+  basicFacts,
+  contactLine,
+  coverUrl,
+  isDocile,
+  isMoneyRequest,
+  progress,
+  requestContact,
+} from '@/lib/animal'
 import { dateShort } from '@/lib/format'
 import { fundraiserTypeLabel } from '@/lib/labels'
+import { whatsappDisplay } from '@/lib/people'
 import { pixPayload } from '@/lib/pix'
 import type { Animal, Fundraiser, Settings, TimelineEntry } from '@/types/models'
 import { C, type PhotoCrop } from './draw'
@@ -145,7 +155,9 @@ const help: CardTemplate = {
   async build({ animal, settings, requests, requestId }) {
     const req = requests.find((r) => r.id === requestId) ?? requests[0]
     const closed = req.status === 'closed'
-    const isMoney = req.goal_cents !== null || ['vaquinha', 'medication', 'food'].includes(req.type)
+    const isMoney = isMoneyRequest(req)
+    const who = requestContact(req, settings)
+    const helper = contactLine(who)
     const status = progress(req)
     const qr =
       !closed && isMoney
@@ -171,14 +183,14 @@ const help: CardTemplate = {
       info: req.description ? `${req.title}: ${req.description}` : req.title,
       progress: status ?? undefined,
       qr,
-      contactLabel: closed ? '' : isMoney ? 'Doe via Pix' : contact(settings) ? 'Pode ajudar? Fale com' : '',
-      contactValue: closed ? 'Agradecemos a ajuda!' : isMoney ? settings.pix_key : contact(settings),
+      contactLabel: closed ? '' : isMoney ? 'Doe via Pix' : helper ? 'Pode ajudar? Fale com' : '',
+      contactValue: closed ? 'Agradecemos a ajuda!' : isMoney ? settings.pix_key : helper,
       headline: { lead: req.title, word: closed ? 'Concluída' : 'Ajude' },
       callout: closed
         ? ''
         : isMoney
           ? `Pix: ${settings.pix_key}`
-          : settings.adoption_contact_phone || contact(settings),
+          : (who.whatsapp && whatsappDisplay(who.whatsapp)) || helper,
       theme: { accent: C.coral, onAccent: C.white, band: C.coral, chipColors: [C.brown] },
     }
   },

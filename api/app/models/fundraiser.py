@@ -2,11 +2,13 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
+from pydantic import field_validator
 from sqlalchemy import String
 from sqlmodel import Field, SQLModel
 
 from app.models.expense import ExpenseRead
 from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
+from app.models.person import normalize_whatsapp
 
 
 class FundraiserType(StrEnum):
@@ -27,6 +29,22 @@ class FundraiserBase(SQLModel):
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=4000)
     goal_cents: int | None = Field(default=None, ge=1)  # null = no money goal
+    # Who answers for a request that isn't money (carona, LT…). Public, like the
+    # adoption contact; empty means the adoption contact from the settings.
+    contact_name: str = Field(default="", max_length=80)
+    contact_whatsapp: str | None = Field(default=None, max_length=20)  # digits with country code
+
+
+def _whatsapp(v):
+    """Empty means the adoption contact."""
+    if not isinstance(v, str):
+        return v
+    return normalize_whatsapp(v) or None
+
+
+def _name(v):
+    """Null clears the name, like an empty string (the column is not nullable)."""
+    return (v or "").strip() if v is None or isinstance(v, str) else v
 
 
 class Fundraiser(FundraiserBase, TimestampMixin, SoftDeleteMixin, table=True):
@@ -50,6 +68,9 @@ class Fundraiser(FundraiserBase, TimestampMixin, SoftDeleteMixin, table=True):
 class FundraiserCreate(FundraiserBase):
     animal_id: uuid.UUID | None = None
 
+    _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(_whatsapp)
+    _strip_name = field_validator("contact_name", mode="before")(_name)
+
 
 class FundraiserUpdate(SQLModel):
     type: FundraiserType | None = None
@@ -59,6 +80,11 @@ class FundraiserUpdate(SQLModel):
     animal_id: uuid.UUID | None = None
     # "Atualizar valor": also stamps raised_updated_at.
     raised_cents: int | None = Field(default=None, ge=0)
+    contact_name: str | None = Field(default=None, max_length=80)
+    contact_whatsapp: str | None = Field(default=None, max_length=20)  # null or "" = the adoption contact
+
+    _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(_whatsapp)
+    _strip_name = field_validator("contact_name", mode="before")(_name)
 
 
 class FundraiserAnimal(SQLModel):

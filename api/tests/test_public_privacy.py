@@ -47,6 +47,9 @@ FUNDRAISER = {
     "description",
     "goal_cents",
     "missing_cents",
+    # Who answers for a request that isn't money: published on purpose, like the adoption contact.
+    "contact_name",
+    "contact_whatsapp",
     "animal",
     "status",
     "raised_updated_at",

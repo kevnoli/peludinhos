@@ -1,6 +1,7 @@
 import { money, todayISO } from '@/lib/format'
 import { sexLabel, sizeLabel, speciesFallback } from '@/lib/labels'
-import type { Animal, AnimalInput, Fundraiser } from '@/types/models'
+import { normalizeWhatsapp, whatsappDisplay } from '@/lib/people'
+import type { Animal, AnimalInput, Fundraiser, FundraiserType, Settings } from '@/types/models'
 
 export function emptyAnimalInput(): AnimalInput {
   return {
@@ -53,6 +54,36 @@ export interface Progress {
   label: string
   reached: boolean
 }
+
+/** Requests usually for money; transport and foster are usually for a person, car or home. */
+export const moneyTypes: FundraiserType[] = ['vaquinha', 'medication', 'food']
+
+/** Money requests get the Pix; the others, someone to talk to. */
+export const isMoneyRequest = (f: Pick<Fundraiser, 'goal_cents' | 'type'>) =>
+  f.goal_cents !== null || moneyTypes.includes(f.type)
+
+export interface RequestContact {
+  name: string
+  /** Digits with the country code; empty if there's no number. */
+  whatsapp: string
+}
+
+/** Who to talk to about a request: its own contact, else the adoption contact. */
+export function requestContact(
+  f: Pick<Fundraiser, 'contact_name' | 'contact_whatsapp'>,
+  s: Settings | null,
+): RequestContact {
+  if (f.contact_name || f.contact_whatsapp)
+    return { name: f.contact_name, whatsapp: f.contact_whatsapp ?? '' }
+  return {
+    name: s?.adoption_contact_name ?? '',
+    whatsapp: normalizeWhatsapp(s?.adoption_contact_phone ?? ''),
+  }
+}
+
+/** "Ana · (77) 99999-0000", "Ana" or "(77) 99999-0000". */
+export const contactLine = (c: RequestContact) =>
+  [c.name, c.whatsapp && whatsappDisplay(c.whatsapp)].filter(Boolean).join(' · ')
 
 /** Help-request progress, shown as what's still missing. null = no money goal: no bar. */
 export function progress(f: Pick<Fundraiser, 'goal_cents' | 'missing_cents' | 'status'>): Progress | null {
