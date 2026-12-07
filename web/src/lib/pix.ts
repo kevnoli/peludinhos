@@ -43,11 +43,11 @@ export function crc16(payload: string): string {
 }
 
 export function pixPayload(input: PixPayloadInput): string {
-  const description = input.description ? ascii(input.description, 40) : ''
-  const account =
-    field('00', 'br.gov.bcb.pix') +
-    field('01', input.key.trim()) +
-    (description ? field('02', description) : '')
+  const key = field('01', input.key.trim())
+  // Field 26 holds at most 99 chars: GUI (18) + key + description (4 + text).
+  const room = Math.min(40, 99 - 18 - key.length - 4)
+  const description = input.description && room > 0 ? ascii(input.description, room) : ''
+  const account = field('00', 'br.gov.bcb.pix') + key + (description ? field('02', description) : '')
   const txid = (input.txid ?? '***').replace(/[^A-Za-z0-9*]/g, '').slice(0, 25) || '***'
 
   let payload =

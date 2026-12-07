@@ -151,7 +151,12 @@ const help: CardTemplate = {
       !closed && isMoney
         ? {
             dataUrl: await QRCode.toDataURL(
-              pixPayload({ key: settings.pix_key, name: settings.pix_holder, city: settings.pix_city }),
+              pixPayload({
+                key: settings.pix_key,
+                name: settings.pix_holder,
+                city: settings.pix_city,
+                description: `Peludinhos - Ajuda para ${animal.name}`,
+              }),
               { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: C.brown, light: C.white } },
             ),
             caption: 'Pix',
