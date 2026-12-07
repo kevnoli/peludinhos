@@ -33,6 +33,8 @@ export interface CardContent {
   chips: string[]
   /** Short paragraph (last seen, request details…). */
   info?: string
+  /** Bazar: the price ("R$ 25,00", "A combinar"), drawn as a tag by the poster and photo layouts. */
+  price?: string
   /** "Faltam R$ X de R$ Y", "Meta atingida!" or "Concluída" (spec §4). */
   progress?: { label: string; pct: number }
   /** Pix QR code image (data URL) + the key printed under it. */
@@ -56,11 +58,16 @@ export interface CardContext {
   requestId?: string
 }
 
-export interface CardTemplate {
-  id: TemplateId
+/** What a template needs (`Ctx`) and checks (`Check`, a subset that's cheap to have on a list page). */
+export interface CardTemplate<
+  Id extends string = TemplateId,
+  Ctx = CardContext,
+  Check = Pick<CardContext, 'animal' | 'requests'>,
+> {
+  id: Id
   label: string
-  appliesTo(ctx: Pick<CardContext, 'animal' | 'requests'>): boolean
-  build(ctx: CardContext): Promise<CardContent>
+  appliesTo(ctx: Check): boolean
+  build(ctx: Ctx): Promise<CardContent>
 }
 
 /** Name and phone; whichever is filled in (both can be empty before settings are done). */

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { PhBag, PhCheck, PhNotePencil, PhShareNetwork, PhTag, PhWhatsappLogo } from '@phosphor-icons/vue'
+import {
+  PhBag,
+  PhCheck,
+  PhImage,
+  PhNotePencil,
+  PhShareNetwork,
+  PhTag,
+  PhWhatsappLogo,
+} from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import PhotoCarousel from '@/components/PhotoCarousel.vue'
@@ -117,6 +125,13 @@ async function share() {
         <button v-if="item.status !== 'sold'" class="btn ghost" @click="share">
           <PhShareNetwork aria-hidden="true" />Compartilhar
         </button>
+        <RouterLink
+          v-if="item.status === 'available'"
+          :to="{ name: 'bazaar-card', params: { slug: item.slug } }"
+          class="btn ghost"
+        >
+          <PhImage aria-hidden="true" />Criar imagem
+        </RouterLink>
       </div>
     </div>
   </article>

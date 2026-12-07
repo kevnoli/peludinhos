@@ -16,6 +16,8 @@ import {
   loadImage,
   paperBackground,
   paw,
+  priceTag,
+  priceTagSize,
   progressBar,
   roundRect,
   star,
@@ -239,6 +241,25 @@ function hearts(g: G, v: Variation, left: number, right: number, top: number) {
   heart(g, hx + (onRight ? 50 : -50), top + 90, 60, v.pick([C.orange, C.green, C.coral]))
 }
 
+/** Bazar: the price tag hanging over the photo's bottom-right corner, slightly tilted. */
+function posterPrice(g: G, c: CardContent, v: Variation, right: number, bottom: number) {
+  if (!c.price) return
+  const px = 66
+  const { w, h } = priceTagSize(g, c.price, px)
+  priceTag(
+    g,
+    c.price,
+    Math.min(W - 30 - w, right - w + 40),
+    bottom - h - 24,
+    px,
+    {
+      bg: c.theme.accent,
+      fg: c.theme.onAccent,
+    },
+    v.between(-0.09, -0.03),
+  )
+}
+
 /* ------------------------------------------------------------------ */
 /* Pôster: paper background, framed photo, chips, colored footer band  */
 /* ------------------------------------------------------------------ */
@@ -295,6 +316,7 @@ const poster: CardLayout = {
     }
     g.restore()
     hearts(g, v, px, px + pw, photoTop)
+    posterPrice(g, c, v, px + pw, photoTop + ph)
     chrome.finish(photoTop + ph + below)
   },
 }
@@ -498,7 +520,7 @@ const photoLayout: CardLayout = {
     const sideW = W - pad * 2 - 360
     const kickerH = 58
     const kickerY = 40 + T
-    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 72, sideW)
+    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 44, sideW)
     const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
     const chipFont = '600 30px Fredoka, sans-serif'
     const chipH = 50
@@ -584,14 +606,17 @@ const photoLayout: CardLayout = {
     g.font = '700 28px Nunito, sans-serif'
     const info = c.info ? wrapLines(g, c.info, textW, 3) : []
     const contactH = 98 // label, value and the brand line; the QR's bottom meets the brand line's baseline
+    const priceH = c.price ? priceTagSize(g, c.price, 56).h + 26 : 0
     const colH =
+      priceH +
       info.length * 37 +
       (c.progress ? (info.length ? 20 : 0) + 18 + 40 : 0) +
       (info.length || c.progress ? 22 : 0) +
       contactH
     const rowH = Math.max(colH, qrSize)
     const chipsH = chipsOnTop ? 0 : chips.height + 16
-    let y = H - f.safeBottom - pad - chipsH - rowH
+    // The stories' bottom band is already empty space, so the margin isn't added on top of it.
+    let y = H - Math.max(f.safeBottom, pad) - chipsH - rowH
 
     const bottom = g.createLinearGradient(0, y - 220, 0, H)
     bottom.addColorStop(0, shade(0))
@@ -618,6 +643,10 @@ const photoLayout: CardLayout = {
 
     // text column
     y = rowTop + rowH - colH
+    if (c.price) {
+      priceTag(g, c.price, pad - 6, y, 56, { bg: c.theme.accent, fg: c.theme.onAccent })
+      y += priceH
+    }
     g.textAlign = 'left'
     if (info.length) {
       g.fillStyle = 'rgba(255,255,255,0.92)'
