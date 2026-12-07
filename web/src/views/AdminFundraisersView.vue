@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { PhPlus } from '@phosphor-icons/vue'
+import { PhCaretRight, PhPlus } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import BackLink from '@/components/BackLink.vue'
-import RaisedAmountSheet from '@/components/RaisedAmountSheet.vue'
 import { progress } from '@/lib/animal'
-import { ask } from '@/lib/confirm'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
 import type { Fundraiser } from '@/types/models'
@@ -14,7 +12,7 @@ import ListSkeleton from '@/components/skeletons/ListSkeleton.vue'
 const fundraisers = ref<Fundraiser[] | null>(null)
 const error = ref('')
 const adding = ref(false)
-const updating = ref<Fundraiser | null>(null)
+const editing = ref<Fundraiser | null>(null)
 const { toast, flash } = useToast()
 
 // One card per animal (alphabetical), requests without an animal last; open ones first.
@@ -41,36 +39,16 @@ async function load() {
 }
 load()
 
-async function toggle(f: Fundraiser) {
-  if (f.status === 'open') {
-    const ok = await ask({
-      title: `Concluir "${f.title}"?`,
-      message: 'O pedido deixa de aparecer como aberto no site. Dá para reabrir depois.',
-      confirm: 'Concluir',
-    })
-    if (!ok) return
-  }
-  error.value = ''
-  try {
-    if (f.status === 'open') await api.closeFundraiser(f.id)
-    else await api.reopenFundraiser(f.id)
-    flash(f.status === 'open' ? 'Pedido concluído.' : 'Pedido reaberto.')
-  } catch (e) {
-    error.value = (e as Error).message
-  }
-  await load()
-}
-
 function onCreated() {
   adding.value = false
   flash('Pedido publicado!')
   load()
 }
 
-function onRaisedSaved(fundraiser: Fundraiser) {
-  updating.value = null
-  fundraisers.value = (fundraisers.value ?? []).map((f) => (f.id === fundraiser.id ? fundraiser : f))
-  flash('Valor atualizado!')
+function onEdited(_: Fundraiser, message: string) {
+  editing.value = null
+  flash(message)
+  load() // the animal or status may have changed, which moves it within the list
 }
 </script>
 
@@ -93,29 +71,25 @@ function onRaisedSaved(fundraiser: Fundraiser) {
       <template v-else>Sem animal</template>
     </h2>
     <ul class="card list">
+      <!-- The whole row opens the edit sheet, which also concludes, reopens and updates the amount. -->
       <li v-for="f in g.items" :key="f.id">
-        <div>
-          <strong>{{ f.title }}</strong>
-          <div class="muted small">
-            <template v-if="f.status === 'closed'">Concluída</template>
-            <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
-          </div>
-        </div>
-        <div class="actions">
-          <button v-if="f.goal_cents !== null" class="btn small ghost" @click="updating = f">
-            Atualizar valor
-          </button>
-          <button class="btn small" :class="{ ghost: f.status === 'closed' }" @click="toggle(f)">
-            {{ f.status === 'open' ? 'Concluir' : 'Reabrir' }}
-          </button>
-        </div>
+        <button type="button" class="row" @click="editing = f">
+          <span class="text">
+            <strong>{{ f.title }}</strong>
+            <span class="muted small">
+              <template v-if="f.status === 'closed'">Concluída</template>
+              <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
+            </span>
+          </span>
+          <PhCaretRight class="caret" weight="bold" aria-hidden="true" />
+        </button>
       </li>
     </ul>
   </section>
   <p v-if="fundraisers && !fundraisers.length" class="muted">Nenhum pedido ainda.</p>
 
   <AddFundraiser v-if="adding" @close="adding = false" @saved="onCreated" />
-  <RaisedAmountSheet v-if="updating" :fundraiser="updating" @close="updating = null" @saved="onRaisedSaved" />
+  <AddFundraiser v-if="editing" :fundraiser="editing" @close="editing = null" @saved="onEdited" />
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
@@ -136,20 +110,33 @@ function onRaisedSaved(fundraiser: Fundraiser) {
   padding: 0.3rem 0.9rem;
 }
 .list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
   border-bottom: 1px dashed var(--line);
 }
 .list li:last-child {
   border: none;
 }
-.actions {
+.row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.6rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row .text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.caret {
+  flex: none;
+  color: var(--muted);
+  font-size: 1.1rem;
 }
 </style>

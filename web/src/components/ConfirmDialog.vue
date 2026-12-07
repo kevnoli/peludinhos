@@ -11,15 +11,27 @@ useOverlay(cancelButton)
 
 <template>
   <Teleport to="body">
-    <div class="backdrop" @click.self="answer(false)" @keydown.esc.stop.prevent="answer(false)">
+    <div class="backdrop" @click.self="answer('cancel')" @keydown.esc.stop.prevent="answer('cancel')">
       <div v-if="pending" class="dialog" role="alertdialog" aria-modal="true" :aria-labelledby="titleId">
         <h2 :id="titleId">{{ pending.title }}</h2>
         <p v-if="pending.message">{{ pending.message }}</p>
-        <div class="actions">
-          <button ref="cancelButton" type="button" class="btn ghost" @click="answer(false)">
+        <!-- Three choices stack, the main one first; two sit side by side. -->
+        <div v-if="pending.alternative" class="actions stack">
+          <button type="button" class="btn" :class="{ danger: pending.danger }" @click="answer('confirm')">
+            {{ pending.confirm }}
+          </button>
+          <button type="button" class="btn ghost" @click="answer('alternative')">
+            {{ pending.alternative }}
+          </button>
+          <button ref="cancelButton" type="button" class="btn text" @click="answer('cancel')">
             {{ pending.cancel ?? 'Cancelar' }}
           </button>
-          <button type="button" class="btn" :class="{ danger: pending.danger }" @click="answer(true)">
+        </div>
+        <div v-else class="actions">
+          <button ref="cancelButton" type="button" class="btn ghost" @click="answer('cancel')">
+            {{ pending.cancel ?? 'Cancelar' }}
+          </button>
+          <button type="button" class="btn" :class="{ danger: pending.danger }" @click="answer('confirm')">
             {{ pending.confirm }}
           </button>
         </div>
@@ -60,6 +72,14 @@ p {
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
   margin-top: 1.1rem;
+}
+.actions.stack {
+  grid-template-columns: 1fr;
+}
+.btn.text {
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
 }
 @keyframes pop {
   from {

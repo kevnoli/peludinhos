@@ -38,9 +38,9 @@ async function onSaved() {
   flash('Pedido publicado!')
 }
 
-function onUpdated(fundraiser: Fundraiser) {
+function onUpdated(fundraiser: Fundraiser, message: string) {
   items.value = items.value.map((item) => (item.id === fundraiser.id ? fundraiser : item))
-  flash('Valor atualizado!')
+  flash(message)
 }
 
 const visible = computed(() => items.value.filter((f) => f.status === tab.value))
