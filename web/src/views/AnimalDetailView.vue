@@ -148,9 +148,12 @@ async function onRequestSaved() {
   flash('Pedido publicado!')
 }
 
-function onRequestUpdated(fundraiser: Fundraiser) {
-  fundraisers.value = fundraisers.value.map((item) => (item.id === fundraiser.id ? fundraiser : item))
-  flash('Valor atualizado!')
+function onRequestUpdated(fundraiser: Fundraiser, message: string) {
+  // An edit can move the request to another animal: then it leaves this page.
+  fundraisers.value = fundraisers.value
+    .map((item) => (item.id === fundraiser.id ? fundraiser : item))
+    .filter((item) => item.animal?.id === animal.value?.id)
+  flash(message)
 }
 
 async function onExpenseChanged(message: string) {

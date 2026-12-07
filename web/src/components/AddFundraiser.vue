@@ -1,36 +1,49 @@
 <script setup lang="ts">
+import { PhArrowCounterClockwise, PhCheckCircle } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import { moneyTypes } from '@/lib/animal'
-import { money, parseMoney } from '@/lib/format'
+import { ask, choose } from '@/lib/confirm'
+import { dateShort, money, moneyInput, parseMoney } from '@/lib/format'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
 import { whatsappDisplay } from '@/lib/people'
 import { api } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
 import type { Animal, Fundraiser, FundraiserType } from '@/types/models'
 
-/** With `animal`, the request is tied to it; otherwise the admin can pick one or leave it general. */
-const props = defineProps<{ animal?: Animal | null }>()
-const emit = defineEmits<{ saved: [fundraiser: Fundraiser]; close: [] }>()
+/**
+ * New request, or with `fundraiser`, edits it: fields, the amount raised, and
+ * concluding or reopening it. With `animal`, a new request is tied to it;
+ * otherwise the admin can pick one or leave it general.
+ */
+const props = defineProps<{ animal?: Animal | null; fundraiser?: Fundraiser | null }>()
+const editing = props.fundraiser ?? null
+/** `message`: what to tell the admin ("Pedido salvo!", "Pedido concluído."). */
+const emit = defineEmits<{ saved: [fundraiser: Fundraiser, message: string]; close: [] }>()
 
 const types: FundraiserType[] = ['vaquinha', 'medication', 'food', 'transport', 'foster']
 const settings = useSettingsStore()
 
-const type = ref<FundraiserType>('vaquinha')
-const animalId = ref<string>(props.animal?.id ?? '')
-const title = ref('')
-const titleEdited = ref(false)
-const description = ref('')
-const goal = ref('')
-const contactName = ref('')
-const contactPhone = ref('')
+const type = ref<FundraiserType>(editing?.type ?? 'vaquinha')
+const animalId = ref<string>(editing ? (editing.animal?.id ?? '') : (props.animal?.id ?? ''))
+const title = ref(editing?.title ?? '')
+// An existing title is the admin's own: never replace it with a suggestion.
+const titleEdited = ref(!!editing)
+const description = ref(editing?.description ?? '')
+const goal = ref(editing?.goal_cents ? moneyInput(editing.goal_cents) : '')
+const contactName = ref(editing?.contact_name ?? '')
+const contactPhone = ref(editing?.contact_whatsapp ? whatsappDisplay(editing.contact_whatsapp) : '')
+const raised = ref(moneyInput(editing?.raised_cents ?? 0))
 const busy = ref(false)
 const error = ref('')
 
 const animals = ref<Animal[]>([])
 if (!props.animal) {
   api.listAnimals().then((list) => {
-    animals.value = list.filter((x) => x.status !== 'adopted' && x.status !== 'deceased')
+    // Keep the request's own animal even if it was adopted since, so saving never unlinks it.
+    animals.value = list.filter(
+      (x) => (x.status !== 'adopted' && x.status !== 'deceased') || x.id === editing?.animal?.id,
+    )
   })
 }
 const selectedAnimal = computed(
@@ -74,22 +87,101 @@ const defaultPhone = computed(() => {
   const p = settings.settings?.adoption_contact_phone
   return p ? whatsappDisplay(p) : '(77) 99999-0000'
 })
-const canSave = computed(() => title.value.trim().length > 0 && goalCents.value !== undefined)
+// The amount raised only exists with a goal (spec §4). Empty counts as zero.
+const showRaised = computed(() => !!editing && !!goalCents.value)
+const raisedCents = computed(() => (raised.value.trim() ? parseMoney(raised.value) : 0))
+const canSave = computed(
+  () =>
+    title.value.trim().length > 0 &&
+    goalCents.value !== undefined &&
+    (!showRaised.value || raisedCents.value !== null),
+)
 
-async function save() {
-  busy.value = true
+// Unsaved edits: compared with how the sheet opened, so undoing a change counts as no change.
+const snapshot = () =>
+  JSON.stringify([
+    type.value,
+    animalId.value,
+    title.value,
+    description.value,
+    goal.value,
+    contactName.value,
+    contactPhone.value,
+    raised.value,
+  ])
+const initial = snapshot()
+const dirty = computed(() => snapshot() !== initial)
+
+/** Saves the fields; null if it failed (the error shows in the sheet). */
+async function persist(): Promise<Fundraiser | null> {
   error.value = ''
   try {
-    const created = await api.createFundraiser({
-      animal_id: selectedAnimal.value?.id ?? null,
+    const body = {
+      animal_id: props.animal?.id ?? (animalId.value || null),
       type: type.value,
       title: title.value.trim(),
       description: description.value.trim(),
       goal_cents: goalCents.value ?? null,
       contact_name: showGoal.value ? '' : contactName.value.trim(),
       contact_whatsapp: showGoal.value ? null : contactPhone.value.trim() || null,
+    }
+    if (!editing) return await api.createFundraiser(body)
+    // Sent only when changed, so "atualizado em" keeps meaning the amount was updated.
+    const raisedChanged = showRaised.value && raisedCents.value !== (editing.raised_cents ?? 0)
+    return await api.updateFundraiser(
+      editing.id,
+      raisedChanged ? { ...body, raised_cents: raisedCents.value! } : body,
+    )
+  } catch (e) {
+    error.value = (e as Error).message
+    return null
+  }
+}
+
+async function save() {
+  busy.value = true
+  const saved = await persist()
+  busy.value = false
+  if (saved) emit('saved', saved, editing ? 'Pedido salvo!' : 'Pedido publicado!')
+}
+
+// Concluir / Reabrir: with unsaved edits, ask whether to keep them first.
+async function toggleStatus() {
+  if (!editing || busy.value) return
+  const closing = editing.status === 'open'
+  const verb = closing ? 'concluir' : 'reabrir'
+  const effect = closing
+    ? 'Concluído, ele deixa de aparecer como aberto no site.'
+    : 'Reaberto, ele volta a aparecer como aberto no site.'
+  let saveFirst = false
+  if (dirty.value) {
+    const choice = await choose({
+      title: `${closing ? 'Concluir' : 'Reabrir'} com alterações não salvas?`,
+      message: `Há alterações neste pedido que ainda não foram salvas. ${effect}`,
+      confirm: `Salvar e ${verb}`,
+      alternative: `Descartar e ${verb}`,
+      cancel: 'Voltar',
     })
-    emit('saved', created)
+    if (choice === 'cancel') return
+    saveFirst = choice === 'confirm'
+  } else {
+    const ok = await ask({
+      title: `${closing ? 'Concluir' : 'Reabrir'} "${editing.title}"?`,
+      message: closing ? `${effect} Dá para reabrir depois.` : effect,
+      confirm: closing ? 'Concluir' : 'Reabrir',
+    })
+    if (!ok) return
+  }
+  if (saveFirst && !canSave.value) {
+    error.value = 'Corrija os campos antes de salvar.'
+    return
+  }
+  busy.value = true
+  try {
+    if (saveFirst && !(await persist())) return
+    error.value = ''
+    const done = closing ? await api.closeFundraiser(editing.id) : await api.reopenFundraiser(editing.id)
+    emit('saved', done, closing ? 'Pedido concluído.' : 'Pedido reaberto.')
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -100,11 +192,11 @@ async function save() {
 
 <template>
   <BottomSheet
-    :title="animal ? `Novo pedido · ${animal.name}` : 'Novo pedido de ajuda'"
+    :title="editing ? 'Editar pedido' : animal ? `Novo pedido · ${animal.name}` : 'Novo pedido de ajuda'"
     :can-save="canSave"
     :busy="busy"
     :error="error"
-    submit-label="Publicar pedido"
+    :submit-label="editing ? 'Salvar' : 'Publicar pedido'"
     @submit="save"
     @close="emit('close')"
   >
@@ -151,12 +243,27 @@ async function save() {
       ></textarea>
     </label>
 
-    <label v-if="showGoal" class="field">
-      <span>Meta em R$ (opcional)</span>
-      <input v-model="goal" inputmode="decimal" placeholder="0,00" />
-      <small v-if="goalCents === undefined" class="bad">Valor inválido</small>
+    <template v-if="showGoal">
+      <div :class="{ amounts: showRaised }">
+        <label class="field">
+          <span>Meta em R$ (opcional)</span>
+          <input v-model="goal" inputmode="decimal" placeholder="0,00" />
+        </label>
+        <label v-if="showRaised" class="field">
+          <span>Arrecadado (R$)</span>
+          <input v-model="raised" inputmode="decimal" placeholder="0,00" />
+        </label>
+      </div>
+      <small v-if="goalCents === undefined" class="bad">Meta inválida</small>
+      <small v-else-if="showRaised && raisedCents === null" class="bad">Valor arrecadado inválido</small>
+      <small v-else-if="showRaised" class="muted"
+        >Faltam {{ money(Math.max(goalCents! - raisedCents!, 0)) }}
+        <template v-if="editing?.raised_updated_at">
+          · atualizado em {{ dateShort(editing.raised_updated_at) }}</template
+        ></small
+      >
       <small v-else-if="goalCents" class="muted">Mostra quanto falta para {{ money(goalCents) }}</small>
-    </label>
+    </template>
 
     <template v-else>
       <label class="field">
@@ -175,10 +282,29 @@ async function save() {
         <small class="muted">Vazio: o contato de adoção das configurações.</small>
       </label>
     </template>
+
+    <div v-if="editing" class="status-action">
+      <button type="button" class="btn ghost block" :disabled="busy" @click="toggleStatus">
+        <template v-if="editing.status === 'open'"
+          ><PhCheckCircle aria-hidden="true" />Concluir pedido</template
+        >
+        <template v-else><PhArrowCounterClockwise aria-hidden="true" />Reabrir pedido</template>
+      </button>
+    </div>
   </BottomSheet>
 </template>
 
 <style scoped>
+.amounts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.status-action {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
 .bad {
   color: var(--error);
   font-weight: 700;

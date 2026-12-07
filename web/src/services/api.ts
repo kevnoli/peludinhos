@@ -4,6 +4,7 @@ import type {
   Animal,
   AnimalExpenses,
   AnimalStatus,
+  Cents,
   AnimalInput,
   BazaarItem,
   BazaarItemInput,
@@ -124,8 +125,9 @@ export const api = {
     return http<Fundraiser[]>('GET', `/api/fundraisers${qs ? `?${qs}` : ''}`)
   },
   createFundraiser: (body: NewFundraiser) => http<Fundraiser>('POST', '/api/admin/fundraisers', body),
-  updateRaised: (id: ID, raised_cents: number) =>
-    http<Fundraiser>('PATCH', `/api/admin/fundraisers/${id}`, { raised_cents }),
+  /** `raised_cents` also stamps "atualizado em": send it only when it changed. */
+  updateFundraiser: (id: ID, body: NewFundraiser & { raised_cents?: Cents }) =>
+    http<Fundraiser>('PATCH', `/api/admin/fundraisers/${id}`, body),
   closeFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/close`),
   reopenFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/reopen`),
 
