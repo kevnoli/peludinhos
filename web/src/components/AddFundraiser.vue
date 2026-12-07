@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhArrowCounterClockwise, PhCheckCircle } from '@phosphor-icons/vue'
+import { PhArrowCounterClockwise, PhCheckCircle, PhTrash } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import { moneyTypes } from '@/lib/animal'
@@ -19,7 +19,11 @@ import type { Animal, Fundraiser, FundraiserType } from '@/types/models'
 const props = defineProps<{ animal?: Animal | null; fundraiser?: Fundraiser | null }>()
 const editing = props.fundraiser ?? null
 /** `message`: what to tell the admin ("Pedido salvo!", "Pedido concluído."). */
-const emit = defineEmits<{ saved: [fundraiser: Fundraiser, message: string]; close: [] }>()
+const emit = defineEmits<{
+  saved: [fundraiser: Fundraiser, message: string]
+  deleted: [fundraiser: Fundraiser]
+  close: []
+}>()
 
 const types: FundraiserType[] = ['vaquinha', 'medication', 'food', 'transport', 'foster']
 const settings = useSettingsStore()
@@ -188,6 +192,28 @@ async function toggleStatus() {
     busy.value = false
   }
 }
+
+// For duplicates and mistakes; a request that happened is concluded, not deleted.
+async function remove() {
+  if (!editing || busy.value) return
+  const ok = await ask({
+    title: `Excluir "${editing.title}"?`,
+    message: 'Ele some do site. Dá para restaurar na Lixeira por 30 dias.',
+    confirm: 'Excluir',
+    danger: true,
+  })
+  if (!ok) return
+  busy.value = true
+  error.value = ''
+  try {
+    await api.deleteFundraiser(editing.id)
+    emit('deleted', editing)
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
@@ -290,6 +316,9 @@ async function toggleStatus() {
         >
         <template v-else><PhArrowCounterClockwise aria-hidden="true" />Reabrir pedido</template>
       </button>
+      <button type="button" class="btn small ghost delete" :disabled="busy" @click="remove">
+        <PhTrash aria-hidden="true" />Excluir pedido
+      </button>
     </div>
   </BottomSheet>
 </template>
@@ -304,6 +333,9 @@ async function toggleStatus() {
   margin-top: 1rem;
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
+}
+.delete {
+  margin-top: 0.6rem;
 }
 .bad {
   color: var(--error);

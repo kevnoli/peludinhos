@@ -13,7 +13,10 @@ import type { Fundraiser } from '@/types/models'
 /** `hideAnimal`: on the animal's own page the link to it is redundant. */
 const props = defineProps<{ fundraiser: Fundraiser; hideAnimal?: boolean }>()
 /** `message`: what to tell the admin ("Pedido salvo!", "Pedido concluído."). */
-const emit = defineEmits<{ updated: [fundraiser: Fundraiser, message: string] }>()
+const emit = defineEmits<{
+  updated: [fundraiser: Fundraiser, message: string]
+  deleted: [fundraiser: Fundraiser]
+}>()
 const auth = useAuthStore()
 const p = computed(() => progress(props.fundraiser))
 const closed = computed(() => props.fundraiser.status === 'closed')
@@ -29,6 +32,11 @@ const helperHref = computed(() => {
 function onEdited(fundraiser: Fundraiser, message: string) {
   editing.value = false
   emit('updated', fundraiser, message)
+}
+
+function onDeleted(fundraiser: Fundraiser) {
+  editing.value = false
+  emit('deleted', fundraiser)
 }
 </script>
 
@@ -90,6 +98,7 @@ function onEdited(fundraiser: Fundraiser, message: string) {
     :fundraiser="fundraiser"
     @close="editing = false"
     @saved="onEdited"
+    @deleted="onDeleted"
   />
 </template>
 

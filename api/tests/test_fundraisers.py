@@ -88,3 +88,19 @@ def test_request_contact(admin_client, client):
     assert (r.json()["contact_name"], r.json()["contact_whatsapp"]) == ("", None)
     plain = admin_client.post("/api/admin/fundraisers", json={"type": "foster", "title": "LT"}).json()
     assert (plain["contact_name"], plain["contact_whatsapp"]) == ("", None)
+
+
+def test_delete_goes_to_the_trash_unless_its_animal_took_it(admin_client, client):
+    a = new_animal(admin_client)
+    f = admin_client.post(
+        "/api/admin/fundraisers", json={"type": "food", "title": "Ração", "animal_id": a["id"]}
+    ).json()
+    assert admin_client.delete(f"/api/admin/fundraisers/{f['id']}").status_code == 204
+    assert client.get("/api/fundraisers").json() == []
+    trash = admin_client.get("/api/admin/trash").json()
+    assert [(t["entity"], t["id"], t["label"]) for t in trash] == [("fundraiser", f["id"], "Ração")]
+    admin_client.post(f"/api/admin/fundraisers/{f['id']}/restore")
+    assert [x["id"] for x in client.get("/api/fundraisers").json()] == [f["id"]]
+
+    admin_client.delete(f"/api/admin/animals/{a['id']}")
+    assert [t["entity"] for t in admin_client.get("/api/admin/trash").json()] == ["animal"]

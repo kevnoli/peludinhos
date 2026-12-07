@@ -333,7 +333,7 @@ export interface User {
 }
 
 export interface TrashItem {
-  entity: 'animal' | 'bazaar' | 'photo' | 'timeline' | 'expense'
+  entity: 'animal' | 'bazaar' | 'fundraiser' | 'photo' | 'timeline' | 'expense'
   id: ID
   label: string
   animal_id: ID | null

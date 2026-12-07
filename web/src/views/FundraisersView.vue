@@ -43,6 +43,11 @@ function onUpdated(fundraiser: Fundraiser, message: string) {
   flash(message)
 }
 
+function onDeleted(fundraiser: Fundraiser) {
+  items.value = items.value.filter((item) => item.id !== fundraiser.id)
+  flash('Pedido excluído.')
+}
+
 const visible = computed(() => items.value.filter((f) => f.status === tab.value))
 const openCount = computed(() => items.value.filter((f) => f.status === 'open').length)
 </script>
@@ -76,7 +81,13 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   </div>
 
   <div class="stack">
-    <FundraiserCard v-for="f in visible" :key="f.id" :fundraiser="f" @updated="onUpdated" />
+    <FundraiserCard
+      v-for="f in visible"
+      :key="f.id"
+      :fundraiser="f"
+      @updated="onUpdated"
+      @deleted="onDeleted"
+    />
     <p v-if="error" class="empty">{{ error }}</p>
     <CardsSkeleton v-else-if="!loaded" />
     <p v-else-if="!visible.length" class="empty">Nada por aqui.</p>
