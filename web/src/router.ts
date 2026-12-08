@@ -120,6 +120,14 @@ export const router = createRouter({
       meta: { title: 'Pedidos de ajuda', admin: true, hideFooter: true },
     },
     {
+      // Full screen, to be filmed (spec §4).
+      path: '/admin/sorteio/:id',
+      name: 'raffle-draw',
+      component: () => import('@/views/RaffleDrawView.vue'),
+      props: true,
+      meta: { title: 'Sorteio', admin: true, hideFooter: true },
+    },
+    {
       path: '/admin/bazar',
       name: 'admin-bazaar',
       component: () => import('@/views/AdminBazaarView.vue'),

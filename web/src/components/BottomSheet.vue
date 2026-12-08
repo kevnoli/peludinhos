@@ -16,8 +16,10 @@ const props = withDefaults(
     submitLabel?: string
     /** The submit deletes something (red, like the confirm dialog's Excluir). */
     danger?: boolean
+    /** Unsaved work that isn't typed in a field (e.g. tapped buttons). */
+    dirty?: boolean
   }>(),
-  { busy: false, error: '', submitLabel: 'Salvar', danger: false },
+  { busy: false, error: '', submitLabel: 'Salvar', danger: false, dirty: false },
 )
 const emit = defineEmits<{ submit: []; close: [] }>()
 const titleId = useId()
@@ -31,11 +33,11 @@ const touched = ref(false)
 
 // Browser Back with a draft in the sheet asks first, like Cancelar. (While
 // saving, the page that opened the sheet may navigate on purpose.)
-onBeforeRouteLeave(() => (touched.value && !props.busy ? askDiscard() : true))
+onBeforeRouteLeave(() => ((touched.value || props.dirty) && !props.busy ? askDiscard() : true))
 
 async function close() {
   if (props.busy) return
-  if (touched.value && !(await askDiscard())) return
+  if ((touched.value || props.dirty) && !(await askDiscard())) return
   emit('close')
 }
 </script>

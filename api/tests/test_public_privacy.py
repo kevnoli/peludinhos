@@ -60,7 +60,7 @@ FUNDRAISER = {
     "raffle",
 }
 FUNDRAISER_ANIMAL = {"id", "slug", "name"}
-RAFFLE = {"number_count", "price_cents", "prizes", "draw_at", "sold_numbers"}
+RAFFLE = {"number_count", "price_cents", "prizes", "draw_at", "sold_numbers", "sales_closed_at"}
 RAFFLE_PRIZE = {"name", "winning_number"}
 EXPENSE = {
     "id",
@@ -173,7 +173,10 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
         },
     ).json()
     admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 400})
-    admin_client.put(f"/api/admin/fundraisers/{f['id']}/raffle/sold", json={"numbers": [3]})
+    # Raffle buyers (name and WhatsApp) are admin only; the sold numbers are public.
+    sales = {"numbers": [3], "buyers": [{"name": SECRET, "whatsapp": "77 99999-0001", "numbers": [5]}]}
+    r = admin_client.put(f"/api/admin/fundraisers/{f['id']}/raffle/sales", json=sales)
+    assert r.status_code == 200, r.text
     receipt = admin_client.post(
         "/api/admin/photos",
         data={"owner_kind": "receipt", "caption": SECRET},

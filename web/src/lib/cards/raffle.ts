@@ -180,6 +180,7 @@ function draw(
 
   const pills = [`1 número = ${money(r.price_cents)}`]
   if (r.draw_at && !drawn) pills.push(`Sorteio ${dateShort(r.draw_at)}`)
+  if (r.sales_closed_at && !drawn) pills.push('Vendas encerradas')
   const pillH = 58 * k
   g.font = body(30 * k)
   const widths = pills.map((p) => g.measureText(p).width + 48 * k)
@@ -288,7 +289,7 @@ function draw(
   }
 
   // Where to pick a number.
-  if (!drawn && f.status === 'open') {
+  if (!drawn && f.status === 'open' && !r.sales_closed_at) {
     y += 44 * k
     paint(() => {
       g.fillStyle = C.green
