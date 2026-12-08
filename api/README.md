@@ -25,6 +25,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSR
 - `/api/admin/expenses` permite listar e criar gastos. Use `GET`, `PATCH` e `DELETE` em `/api/admin/expenses/{id}` e `POST` em `/api/admin/expenses/{id}/restore`.
 - Envie `spent_at` como `AAAA-MM-DD` e `amount_cents` em centavos. Para anexar um recibo, envie a foto a `POST /api/admin/photos` com `owner_kind=receipt` e informe o ID em `receipt_photo_id` no gasto. O recibo fica privado até o admin salvar `receipt_public: true` para aquela foto.
 - Para registrar o progresso de uma vaquinha, envie `raised_cents` a `PATCH /api/admin/fundraisers/{id}`. A resposta pública mostra `missing_cents`.
+- Uma rifa vai em `raffle` (`number_count`, `price_cents`, `draw_on` opcional como `AAAA-MM-DD`, `prizes` com `name` e `winning_number`) ao criar ou editar um pedido de dinheiro; `raffle: null` a remove. Os números vendidos vão a `PUT /api/admin/fundraisers/{id}/raffle/sold` com `{ "numbers": [...] }`. Um número sorteado precisa estar vendido. Com rifa, `raised_cents` é calculado (vendidos × valor) e não aceita valor manual.
 
 ## Comandos
 

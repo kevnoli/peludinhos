@@ -29,6 +29,13 @@ export const router = createRouter({
       meta: { title: 'Ajude' },
     },
     {
+      path: '/ajude/rifa/:id',
+      name: 'raffle-card',
+      component: () => import('@/views/RaffleCardView.vue'),
+      props: true,
+      meta: { title: 'Imagem da rifa' },
+    },
+    {
       path: '/bazar',
       name: 'bazaar',
       component: () => import('@/views/BazaarView.vue'),

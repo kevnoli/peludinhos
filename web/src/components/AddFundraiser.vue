@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { PhArrowCounterClockwise, PhCheckCircle, PhTrash } from '@phosphor-icons/vue'
+import { PhArrowCounterClockwise, PhCheckCircle, PhPlus, PhTrash, PhX } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import { moneyTypes } from '@/lib/animal'
 import { ask, choose } from '@/lib/confirm'
-import { dateShort, money, moneyInput, parseMoney } from '@/lib/format'
+import { dateShort, money, moneyInput, parseMoney, toDay } from '@/lib/format'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
 import { whatsappDisplay } from '@/lib/people'
 import { api } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
-import type { Animal, Fundraiser, FundraiserType } from '@/types/models'
+import type { Animal, Fundraiser, FundraiserType, RaffleInput } from '@/types/models'
 
 /**
  * New request, or with `fundraiser`, edits it: fields, the amount raised, and
@@ -38,6 +38,17 @@ const goal = ref(editing?.goal_cents ? moneyInput(editing.goal_cents) : '')
 const contactName = ref(editing?.contact_name ?? '')
 const contactPhone = ref(editing?.contact_whatsapp ? whatsappDisplay(editing.contact_whatsapp) : '')
 const raised = ref(moneyInput(editing?.raised_cents ?? 0))
+// Rifa: only for requests for money. Its sold numbers are marked on the card.
+const raffleOn = ref(!!editing?.raffle)
+const raffleCount = ref(String(editing?.raffle?.number_count ?? 100))
+const rafflePrice = ref(editing?.raffle ? moneyInput(editing.raffle.price_cents) : '')
+const raffleDraw = ref(editing?.raffle?.draw_at ? toDay(editing.raffle.draw_at) : '')
+const prizes = ref(
+  editing?.raffle?.prizes.map((p) => ({ name: p.name, winner: p.winning_number?.toString() ?? '' })) ?? [
+    { name: '', winner: '' },
+  ],
+)
+const soldCount = editing?.raffle?.sold_numbers.length ?? 0
 const busy = ref(false)
 const error = ref('')
 
@@ -91,13 +102,35 @@ const defaultPhone = computed(() => {
   const p = settings.settings?.adoption_contact_phone
   return p ? whatsappDisplay(p) : '(77) 99999-0000'
 })
-// The amount raised only exists with a goal (spec §4). Empty counts as zero.
-const showRaised = computed(() => !!editing && !!goalCents.value)
+const showRaffle = computed(() => showGoal.value && raffleOn.value)
+// Someone answers for requests that aren't money, and sells the raffle's numbers.
+const showContact = computed(() => !showGoal.value || showRaffle.value)
+/** The raffle to send, null without one, undefined if a field is invalid. */
+const raffleBody = computed<RaffleInput | null | undefined>(() => {
+  if (!showRaffle.value) return null
+  const count = Number(raffleCount.value)
+  const price = parseMoney(rafflePrice.value)
+  if (!Number.isInteger(count) || count < 2 || count > 1000 || !price) return undefined
+  const list = []
+  for (const p of prizes.value) {
+    if (!p.name.trim()) continue
+    const w = p.winner.trim() ? Number(p.winner) : null
+    if (w !== null && (!Number.isInteger(w) || w < 1 || w > count)) return undefined
+    list.push({ name: p.name.trim(), winning_number: w })
+  }
+  return { number_count: count, price_cents: price, draw_on: raffleDraw.value || null, prizes: list }
+})
+
+// The amount raised only exists with a goal (spec §4), and is typed by hand
+// only without a raffle: with one, it's what the sold numbers add up to.
+const showRaised = computed(() => !!editing && !!goalCents.value && !showRaffle.value)
+const raffleRaised = computed(() => soldCount * (raffleBody.value?.price_cents ?? 0))
 const raisedCents = computed(() => (raised.value.trim() ? parseMoney(raised.value) : 0))
 const canSave = computed(
   () =>
     title.value.trim().length > 0 &&
     goalCents.value !== undefined &&
+    raffleBody.value !== undefined &&
     (!showRaised.value || raisedCents.value !== null),
 )
 
@@ -112,6 +145,11 @@ const snapshot = () =>
     contactName.value,
     contactPhone.value,
     raised.value,
+    raffleOn.value,
+    raffleCount.value,
+    rafflePrice.value,
+    raffleDraw.value,
+    prizes.value,
   ])
 const initial = snapshot()
 const dirty = computed(() => snapshot() !== initial)
@@ -126,8 +164,9 @@ async function persist(): Promise<Fundraiser | null> {
       title: title.value.trim(),
       description: description.value.trim(),
       goal_cents: goalCents.value ?? null,
-      contact_name: showGoal.value ? '' : contactName.value.trim(),
-      contact_whatsapp: showGoal.value ? null : contactPhone.value.trim() || null,
+      contact_name: showContact.value ? contactName.value.trim() : '',
+      contact_whatsapp: showContact.value ? contactPhone.value.trim() || null : null,
+      raffle: raffleBody.value ?? null,
     }
     if (!editing) return await api.createFundraiser(body)
     // Sent only when changed, so "atualizado em" keeps meaning the amount was updated.
@@ -143,6 +182,15 @@ async function persist(): Promise<Fundraiser | null> {
 }
 
 async function save() {
+  if (soldCount && !showRaffle.value) {
+    const ok = await ask({
+      title: 'Remover a rifa?',
+      message: `${soldCount === 1 ? '1 número vendido' : `${soldCount} números vendidos`} e os prêmios deixam de aparecer no site.`,
+      confirm: 'Remover rifa',
+      danger: true,
+    })
+    if (!ok) return
+  }
   busy.value = true
   const saved = await persist()
   busy.value = false
@@ -288,11 +336,79 @@ async function remove() {
           · atualizado em {{ dateShort(editing.raised_updated_at) }}</template
         ></small
       >
+      <small v-else-if="goalCents && showRaffle && editing" class="muted"
+        >Faltam {{ money(Math.max(goalCents - raffleRaised, 0)) }} · a rifa conta sozinha:
+        {{ soldCount === 1 ? '1 número vendido' : `${soldCount} números vendidos` }}</small
+      >
       <small v-else-if="goalCents" class="muted">Mostra quanto falta para {{ money(goalCents) }}</small>
     </template>
 
-    <template v-else>
-      <label class="field">
+    <template v-if="showGoal">
+      <label class="check">
+        <input v-model="raffleOn" type="checkbox" />
+        <span>Tem rifa</span>
+      </label>
+      <template v-if="raffleOn">
+        <div class="amounts">
+          <label class="field">
+            <span>Quantos números</span>
+            <input v-model="raffleCount" inputmode="numeric" placeholder="100" />
+          </label>
+          <label class="field">
+            <span>Valor do número (R$)</span>
+            <input v-model="rafflePrice" inputmode="decimal" placeholder="10,00" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Data do sorteio (opcional)</span>
+          <input v-model="raffleDraw" type="date" />
+        </label>
+        <fieldset class="prizes">
+          <legend>Prêmios <span class="hint-public">Aparecem para todos.</span></legend>
+          <div v-for="(p, i) in prizes" :key="i" class="prize" :class="{ drawn: soldCount }">
+            <input
+              v-model="p.name"
+              maxlength="120"
+              :aria-label="`Prêmio ${i + 1}`"
+              placeholder="Ex.: 1 pizza família"
+            />
+            <!-- The winner needs a sold number, so it only makes sense once there are some. -->
+            <input
+              v-if="soldCount"
+              v-model="p.winner"
+              inputmode="numeric"
+              class="winner"
+              placeholder="Nº"
+              :aria-label="`Número sorteado do prêmio ${i + 1}`"
+            />
+            <button
+              type="button"
+              class="remove"
+              :aria-label="`Remover prêmio ${i + 1}`"
+              @click="prizes.splice(i, 1)"
+            >
+              <PhX aria-hidden="true" />
+            </button>
+          </div>
+          <button type="button" class="btn small ghost" @click="prizes.push({ name: '', winner: '' })">
+            <PhPlus aria-hidden="true" />Prêmio
+          </button>
+          <small v-if="soldCount" class="muted"
+            >Depois do sorteio, ponha o número que ganhou cada prêmio.</small
+          >
+        </fieldset>
+        <small v-if="raffleBody === undefined" class="bad">
+          De 2 a 1000 números, com valor; números sorteados dentro da rifa.
+        </small>
+      </template>
+    </template>
+
+    <template v-if="showContact">
+      <label v-if="showRaffle" class="field">
+        <span>Quem vende os números (opcional) <span class="hint-public">Aparece para todos.</span></span>
+        <input v-model="contactName" maxlength="80" autocomplete="off" :placeholder="defaultName" />
+      </label>
+      <label v-else class="field">
         <span>Quem combina a ajuda (opcional) <span class="hint-public">Aparece para todos.</span></span>
         <input v-model="contactName" maxlength="80" autocomplete="off" :placeholder="defaultName" />
       </label>
@@ -329,6 +445,50 @@ async function remove() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0.4rem;
+  font-weight: 700;
+}
+.check input {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  margin: 0;
+}
+.prizes {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.prizes legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+.prize {
+  display: grid;
+  grid-template-columns: 1fr 2.5rem;
+  gap: 0.4rem;
+}
+.prize.drawn {
+  grid-template-columns: 1fr 4rem 2.5rem;
+}
+.remove {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.prizes .btn {
+  justify-self: start;
 }
 .status-action {
   display: grid;

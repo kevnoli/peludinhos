@@ -131,6 +131,9 @@ export const api = {
   closeFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/close`),
   reopenFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/reopen`),
   deleteFundraiser: (id: ID) => http<void>('DELETE', `/api/admin/fundraisers/${id}`),
+  /** Replaces the raffle's sold numbers. */
+  setRaffleSold: (id: ID, numbers: number[]) =>
+    http<Fundraiser>('PUT', `/api/admin/fundraisers/${id}/raffle/sold`, { numbers }),
 
   // --- bazar (spec §6) ---
   /** The public showcase: sold items left out. */

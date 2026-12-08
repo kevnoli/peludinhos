@@ -56,8 +56,12 @@ FUNDRAISER = {
     "closed_at",
     "created_at",
     "expenses",
+    # Sold numbers are public on purpose, like the crossed-out numbers on the flyers.
+    "raffle",
 }
 FUNDRAISER_ANIMAL = {"id", "slug", "name"}
+RAFFLE = {"number_count", "price_cents", "prizes", "draw_at", "sold_numbers"}
+RAFFLE_PRIZE = {"name", "winning_number"}
 EXPENSE = {
     "id",
     "category",
@@ -160,9 +164,16 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
     )
     f = admin_client.post(
         "/api/admin/fundraisers",
-        json={"type": "vaquinha", "title": "Cirurgia", "goal_cents": 1000, "animal_id": a["id"]},
+        json={
+            "type": "vaquinha",
+            "title": "Cirurgia",
+            "goal_cents": 1000,
+            "animal_id": a["id"],
+            "raffle": {"number_count": 10, "price_cents": 500, "prizes": [{"name": "Bolo"}]},
+        },
     ).json()
     admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 400})
+    admin_client.put(f"/api/admin/fundraisers/{f['id']}/raffle/sold", json={"numbers": [3]})
     receipt = admin_client.post(
         "/api/admin/photos",
         data={"owner_kind": "receipt", "caption": SECRET},
@@ -197,6 +208,9 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
         for item in client.get(f"/api/fundraisers{status}").json():
             check(item, FUNDRAISER, "fundraiser")
             check(item["animal"], FUNDRAISER_ANIMAL, "fundraiser.animal")
+            check(item["raffle"], RAFFLE, "fundraiser.raffle")
+            for p in item["raffle"]["prizes"]:
+                check(p, RAFFLE_PRIZE, "fundraiser.raffle.prizes")
             for e in item["expenses"]:
                 check_expense(e)
     months = client.get("/api/reports").json()
