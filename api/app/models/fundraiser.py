@@ -1,14 +1,16 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from sqlalchemy import String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from app.models.expense import ExpenseRead
 from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
 from app.models.person import normalize_whatsapp
+from app.timeutil import day_at_noon
 
 
 class FundraiserType(StrEnum):
@@ -22,6 +24,70 @@ class FundraiserType(StrEnum):
 class FundraiserStatus(StrEnum):
     open = "open"
     closed = "closed"
+
+
+# Raffles ("rifas") only go with requests for money (spec §4).
+RAFFLE_TYPES = {FundraiserType.vaquinha, FundraiserType.medication, FundraiserType.food}
+MAX_RAFFLE_NUMBERS = 1000
+
+
+class RafflePrize(SQLModel):
+    name: str = Field(min_length=1, max_length=120)
+    # Set by the admin after the draw; must be a sold number.
+    winning_number: int | None = Field(default=None, ge=1, le=MAX_RAFFLE_NUMBERS)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
+class RaffleBase(SQLModel):
+    number_count: int = Field(ge=2, le=MAX_RAFFLE_NUMBERS)  # numbers 1..number_count
+    price_cents: int = Field(ge=1, le=2_147_483_647)  # per number
+    prizes: list[RafflePrize] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def _check_winners(self):
+        seen: set[int] = set()
+        for p in self.prizes:
+            n = p.winning_number
+            if n is None:
+                continue
+            if n > self.number_count:
+                raise ValueError(f"O número {n} não existe nesta rifa.")
+            if n in seen:
+                raise ValueError(f"O número {n} já ganhou outro prêmio.")
+            seen.add(n)
+        return self
+
+
+class RaffleInput(RaffleBase):
+    """Create or edit a raffle. The sold numbers have their own endpoint."""
+
+    draw_on: date | None = None  # "Sorteio em", optional
+
+    def stored(self, sold: list[int]) -> dict:
+        """The JSON kept in `fundraisers.raffle`."""
+        data = Raffle(
+            **self.model_dump(exclude={"draw_on"}),
+            draw_at=day_at_noon(self.draw_on) if self.draw_on else None,
+            sold_numbers=sold,
+        )
+        return data.model_dump(mode="json")
+
+
+class Raffle(RaffleBase):
+    """Public, like the crossed-out numbers on the flyers they share."""
+
+    draw_at: datetime | None = None
+    sold_numbers: list[int] = Field(default_factory=list)
+
+
+class RaffleSold(SQLModel):
+    """Replaces the list of sold numbers."""
+
+    numbers: list[int] = Field(max_length=MAX_RAFFLE_NUMBERS)
 
 
 class FundraiserBase(SQLModel):
@@ -57,6 +123,9 @@ class Fundraiser(FundraiserBase, TimestampMixin, SoftDeleteMixin, table=True):
     raised_updated_at: datetime | None = ts_field(default=None)
     status: FundraiserStatus = Field(default=FundraiserStatus.open, sa_type=String(10), index=True)
     closed_at: datetime | None = ts_field(default=None)
+    # A `Raffle` as JSON, or null. Lives on the request so it's deleted,
+    # restored and purged with it.
+    raffle: dict | None = Field(default=None, sa_type=JSONB)
 
     @property
     def missing_cents(self) -> int | None:
@@ -67,6 +136,7 @@ class Fundraiser(FundraiserBase, TimestampMixin, SoftDeleteMixin, table=True):
 
 class FundraiserCreate(FundraiserBase):
     animal_id: uuid.UUID | None = None
+    raffle: RaffleInput | None = None
 
     _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(_whatsapp)
     _strip_name = field_validator("contact_name", mode="before")(_name)
@@ -82,6 +152,7 @@ class FundraiserUpdate(SQLModel):
     raised_cents: int | None = Field(default=None, ge=0)
     contact_name: str | None = Field(default=None, max_length=80)
     contact_whatsapp: str | None = Field(default=None, max_length=20)  # null or "" = the adoption contact
+    raffle: RaffleInput | None = None  # null removes the raffle
 
     _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(_whatsapp)
     _strip_name = field_validator("contact_name", mode="before")(_name)
@@ -103,6 +174,7 @@ class FundraiserRead(FundraiserBase):
     raised_updated_at: datetime | None
     closed_at: datetime | None
     created_at: datetime
+    raffle: Raffle | None = None
     # Concluded vaquinhas list what was done with the help (spec §4).
     expenses: list[ExpenseRead] = Field(default_factory=list)
 

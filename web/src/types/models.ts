@@ -296,8 +296,32 @@ export interface Fundraiser {
   closed_at: Timestamp | null
   created_at: Timestamp
   expenses: Expense[]
+  /** A "rifa" to raise the money, or null. Public, sold numbers included. */
+  raffle: Raffle | null
   /** Admin only. */
   raised_cents?: Cents | null
+}
+
+export interface RafflePrize {
+  name: string
+  /** Set after the draw; always a sold number. */
+  winning_number: number | null
+}
+
+/** Numbers go from 1 to `number_count`. */
+export interface Raffle {
+  number_count: number
+  price_cents: Cents
+  draw_at: Timestamp | null
+  prizes: RafflePrize[]
+  sold_numbers: number[]
+}
+
+export interface RaffleInput {
+  number_count: number
+  price_cents: Cents
+  draw_on: ISODate | null
+  prizes: RafflePrize[]
 }
 
 export interface NewFundraiser {
@@ -309,6 +333,8 @@ export interface NewFundraiser {
   contact_name: string
   /** Any format: the API normalizes it (DDD → country code). */
   contact_whatsapp: string | null
+  /** On edit, null removes the raffle; leave it out to keep it as is. */
+  raffle?: RaffleInput | null
 }
 
 export interface Settings {

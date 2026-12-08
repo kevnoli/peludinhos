@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { PhCheck, PhConfetti, PhNotePencil, PhPawPrint, PhWhatsappLogo } from '@phosphor-icons/vue'
+import {
+  PhCheck,
+  PhConfetti,
+  PhImage,
+  PhNotePencil,
+  PhPawPrint,
+  PhTicket,
+  PhTrophy,
+  PhWhatsappLogo,
+} from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import ExpenseList from '@/components/ExpenseList.vue'
+import RaffleSheet from '@/components/RaffleSheet.vue'
 import { isMoneyRequest, progress } from '@/lib/animal'
-import { dateShort } from '@/lib/format'
+import { dateShort, money } from '@/lib/format'
+import { availableCount, raffleDrawn } from '@/lib/raffle'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
 import { waLink } from '@/lib/people'
 import { useAuthStore } from '@/stores/auth'
@@ -21,6 +32,14 @@ const auth = useAuthStore()
 const p = computed(() => progress(props.fundraiser))
 const closed = computed(() => props.fundraiser.status === 'closed')
 const editing = ref(false)
+const raffleOpen = ref(false)
+const raffle = computed(() => props.fundraiser.raffle)
+const drawn = computed(() => !!raffle.value && raffleDrawn(raffle.value))
+const raffleAction = computed(() => {
+  if (auth.isAdmin) return 'Marcar vendidos'
+  const r = raffle.value
+  return closed.value || drawn.value || (r && !availableCount(r)) ? 'Ver números' : 'Escolher números'
+})
 // Requests that aren't money link to whoever answers for them, when one is set.
 const helperHref = computed(() => {
   const f = props.fundraiser
@@ -32,6 +51,11 @@ const helperHref = computed(() => {
 function onEdited(fundraiser: Fundraiser, message: string) {
   editing.value = false
   emit('updated', fundraiser, message)
+}
+
+function onRaffleSaved(fundraiser: Fundraiser) {
+  raffleOpen.value = false
+  emit('updated', fundraiser, 'Números salvos!')
 }
 
 function onDeleted(fundraiser: Fundraiser) {
@@ -82,6 +106,34 @@ function onDeleted(fundraiser: Fundraiser) {
         atualizado em {{ dateShort(fundraiser.raised_updated_at) }}
       </p>
     </template>
+    <section v-if="raffle" class="raffle">
+      <p>
+        <strong><PhTicket aria-hidden="true" /> Rifa</strong> · {{ money(raffle.price_cents) }} o número
+        <template v-if="!closed && !drawn">
+          · {{ availableCount(raffle) }} de {{ raffle.number_count }} livres</template
+        >
+        <template v-if="raffle.prizes.length && !drawn">
+          · {{ raffle.prizes.length === 1 ? '1 prêmio' : `${raffle.prizes.length} prêmios` }}</template
+        >
+        <template v-if="raffle.draw_at && !drawn"> · sorteio em {{ dateShort(raffle.draw_at) }}</template>
+      </p>
+      <ul v-if="drawn" class="winners">
+        <template v-for="(prize, i) in raffle.prizes" :key="i">
+          <li v-if="prize.winning_number">
+            <PhTrophy weight="fill" aria-hidden="true" /><strong>nº {{ prize.winning_number }}</strong>
+            {{ prize.name }}
+          </li>
+        </template>
+      </ul>
+      <div class="raffle-actions">
+        <button type="button" class="btn small" :class="{ ghost: auth.isAdmin }" @click="raffleOpen = true">
+          {{ raffleAction }}
+        </button>
+        <RouterLink :to="{ name: 'raffle-card', params: { id: fundraiser.id } }" class="btn small ghost">
+          <PhImage aria-hidden="true" />Imagem
+        </RouterLink>
+      </div>
+    </section>
     <a v-if="helperHref" :href="helperHref" class="btn small helper" target="_blank" rel="noopener">
       <PhWhatsappLogo aria-hidden="true" />{{
         fundraiser.contact_name ? `Falar com ${fundraiser.contact_name}` : 'Posso ajudar'
@@ -99,6 +151,12 @@ function onDeleted(fundraiser: Fundraiser) {
     @close="editing = false"
     @saved="onEdited"
     @deleted="onDeleted"
+  />
+  <RaffleSheet
+    v-if="raffleOpen && fundraiser.raffle"
+    :fundraiser="{ ...fundraiser, raffle: fundraiser.raffle }"
+    @close="raffleOpen = false"
+    @saved="onRaffleSaved"
   />
 </template>
 
@@ -146,6 +204,34 @@ h3 {
   text-decoration: none;
   background: var(--cream);
   border: 1px solid var(--line);
+}
+.raffle {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+}
+.raffle p {
+  margin: 0 0 0.5rem;
+  font-size: 0.92rem;
+}
+.raffle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.winners {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  font-size: 0.92rem;
+}
+.winners svg {
+  color: var(--orange);
+  margin-right: 0.3rem;
+  vertical-align: -0.1em;
+}
+.winners strong {
+  margin-right: 0.3rem;
 }
 .spending,
 .helper {
