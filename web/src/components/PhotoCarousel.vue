@@ -1,33 +1,91 @@
 <script setup lang="ts">
 import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import type { Photo } from '@/types/models'
 
-/**
- * Swipeable photo gallery. Uses native horizontal scrolling with scroll-snap,
- * so touch swiping (with momentum) is handled by the browser itself.
- */
 const props = defineProps<{ photos: Photo[]; alt: string }>()
 
-const track = ref<HTMLElement | null>(null)
+const viewport = ref<HTMLElement | null>(null)
 const index = ref(0)
-let raf = 0
+const dragOffset = ref<number | null>(null)
+let pointer: { id: number; x: number; y: number } | null = null
+let lastWheelAt = -Infinity
+let wheelDistance = 0
+let wheelAdvanced = false
 
-function onScroll() {
-  cancelAnimationFrame(raf)
-  raf = requestAnimationFrame(() => {
-    const el = track.value
-    if (!el || !el.clientWidth) return
-    index.value = Math.max(0, Math.min(props.photos.length - 1, Math.round(el.scrollLeft / el.clientWidth)))
-  })
+function resetDrag() {
+  pointer = null
+  dragOffset.value = null
 }
 
-function goTo(i: number, smooth = true) {
-  const el = track.value
-  if (!el) return
-  const target = (i + props.photos.length) % props.photos.length
-  el.scrollTo({ left: target * el.clientWidth, behavior: smooth ? 'smooth' : 'instant' })
-  index.value = target
+function goTo(i: number) {
+  resetDrag()
+  const count = props.photos.length
+  index.value = count ? (i + count) % count : 0
+}
+
+function moveOne(step: number) {
+  goTo(Math.max(0, Math.min(props.photos.length - 1, index.value + step)))
+}
+
+function onPointerDown(e: PointerEvent) {
+  if (pointer || !e.isPrimary || e.button !== 0 || props.photos.length < 2) return
+  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  viewport.value?.setPointerCapture(e.pointerId)
+}
+
+function horizontalDistance(e: PointerEvent) {
+  if (pointer?.id !== e.pointerId) return null
+  const dx = e.clientX - pointer.x
+  const dy = Math.abs(e.clientY - pointer.y)
+  if (dragOffset.value !== null) return dx
+  if (dy > 8 && dy > Math.abs(dx)) resetDrag()
+  return Math.abs(dx) > 8 && Math.abs(dx) > dy ? dx : null
+}
+
+function onPointerMove(e: PointerEvent) {
+  const dx = horizontalDistance(e)
+  if (dx === null || !viewport.value) return
+  const width = viewport.value.clientWidth
+  const min = index.value < props.photos.length - 1 ? -width : 0
+  const max = index.value > 0 ? width : 0
+  dragOffset.value = Math.max(min, Math.min(max, dx))
+}
+
+function onPointerUp(e: PointerEvent) {
+  if (pointer?.id !== e.pointerId || !viewport.value) return
+  const dx = horizontalDistance(e)
+  const threshold = Math.min(48, viewport.value.clientWidth / 5)
+  if (dx !== null && dx !== 0 && Math.abs(dx) >= threshold) moveOne(dx < 0 ? 1 : -1)
+  else resetDrag()
+}
+
+function onPointerCancel(e: PointerEvent) {
+  if (pointer?.id === e.pointerId) resetDrag()
+}
+
+function cancelMultiTouch(e: TouchEvent) {
+  if (e.touches.length > 1) resetDrag()
+}
+
+function onWheel(e: WheelEvent) {
+  if (e.ctrlKey || props.photos.length < 2) return
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (viewport.value?.clientWidth ?? 1) : 1
+  const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0)
+  if (!dx || (!e.shiftKey && Math.abs(dx) <= Math.abs(e.deltaY))) return
+  e.preventDefault()
+
+  // Trackpads deliver a stream of wheel events, including momentum after release.
+  if (e.timeStamp - lastWheelAt > 160) {
+    wheelDistance = 0
+    wheelAdvanced = false
+  }
+  lastWheelAt = e.timeStamp
+  if (wheelAdvanced) return
+  wheelDistance += dx * unit
+  if (Math.abs(wheelDistance) < 24) return
+  wheelAdvanced = true
+  moveOne(wheelDistance > 0 ? 1 : -1)
 }
 
 function onKey(e: KeyboardEvent) {
@@ -40,31 +98,49 @@ function onKey(e: KeyboardEvent) {
 // A new photo list (other animal, or a photo added via the timeline) resets to the first one.
 watch(
   () => props.photos.map((p) => p.id).join(),
-  () => nextTick(() => goTo(0, false)),
+  () => goTo(0),
 )
-
-onBeforeUnmount(() => cancelAnimationFrame(raf))
 </script>
 
 <template>
   <div class="carousel" role="region" aria-roledescription="carrossel" :aria-label="`Fotos: ${alt}`">
     <div class="viewport">
-      <div ref="track" class="track" tabindex="0" @scroll.passive="onScroll" @keydown="onKey">
-        <figure
-          v-for="(p, i) in photos"
-          :key="p.id"
-          class="slide"
-          role="group"
-          aria-roledescription="slide"
-          :aria-label="`${i + 1} de ${photos.length}`"
+      <div
+        ref="viewport"
+        class="track"
+        tabindex="0"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerCancel"
+        @lostpointercapture="onPointerCancel"
+        @touchstart.passive="cancelMultiTouch"
+        @touchmove.passive="cancelMultiTouch"
+        @wheel="onWheel"
+        @keydown="onKey"
+      >
+        <div
+          class="slides"
+          :class="{ dragging: dragOffset !== null }"
+          :style="{ transform: `translateX(calc(${-100 * index}% + ${dragOffset ?? 0}px))` }"
         >
-          <img
-            :src="p.url"
-            :alt="p.caption ? `${alt}: ${p.caption}` : alt"
-            :loading="i === 0 ? 'eager' : 'lazy'"
-            draggable="false"
-          />
-        </figure>
+          <figure
+            v-for="(p, i) in photos"
+            :key="p.id"
+            class="slide"
+            role="group"
+            aria-roledescription="slide"
+            :aria-label="`${i + 1} de ${photos.length}`"
+            :aria-hidden="i !== index"
+          >
+            <img
+              :src="p.url"
+              :alt="p.caption ? `${alt}: ${p.caption}` : alt"
+              :loading="i === 0 ? 'eager' : 'lazy'"
+              draggable="false"
+            />
+          </figure>
+        </div>
       </div>
 
       <template v-if="photos.length > 1">
@@ -101,25 +177,24 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   position: relative;
 }
 .track {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.track::-webkit-scrollbar {
-  display: none;
+  overflow: clip;
+  touch-action: pan-y;
 }
 .track:focus-visible {
   outline: 3px solid var(--orange);
   outline-offset: -3px;
 }
+.slides {
+  display: flex;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slides:not(.dragging) {
+    transition: transform 0.25s ease-out;
+  }
+}
 .slide {
   flex: 0 0 100%;
   margin: 0;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
   aspect-ratio: 1;
   position: relative;
   overflow: hidden;

@@ -32,6 +32,8 @@
 
 * {
   box-sizing: border-box;
+  /* Keep scrolling available inside the page and nested scroll areas. */
+  touch-action: pan-x pan-y;
 }
 
 html,
