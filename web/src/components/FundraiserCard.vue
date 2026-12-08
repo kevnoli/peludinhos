@@ -12,10 +12,13 @@ import {
 import { computed, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import ExpenseList from '@/components/ExpenseList.vue'
+import RaffleSalesSheet from '@/components/RaffleSalesSheet.vue'
 import RaffleSheet from '@/components/RaffleSheet.vue'
 import { isMoneyRequest, progress } from '@/lib/animal'
 import { dateShort, money } from '@/lib/format'
-import { availableCount, raffleDrawn } from '@/lib/raffle'
+import { ask } from '@/lib/confirm'
+import { availableCount, buyerLink, buyerOf, drawFinished, raffleDrawn } from '@/lib/raffle'
+import { api } from '@/services/api'
 import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
 import { waLink } from '@/lib/people'
 import { useAuthStore } from '@/stores/auth'
@@ -35,11 +38,46 @@ const editing = ref(false)
 const raffleOpen = ref(false)
 const raffle = computed(() => props.fundraiser.raffle)
 const drawn = computed(() => !!raffle.value && raffleDrawn(raffle.value))
-const raffleAction = computed(() => {
-  if (auth.isAdmin) return 'Marcar vendidos'
+// The buyer is admin only (the public API doesn't send buyers either).
+const winners = computed(() => {
   const r = raffle.value
-  return closed.value || drawn.value || (r && !availableCount(r)) ? 'Ver números' : 'Escolher números'
+  if (!r) return []
+  return r.prizes.flatMap((p) => {
+    if (p.winning_number === null) return []
+    const b = auth.isAdmin ? buyerOf(r, p.winning_number) : undefined
+    const href = b?.whatsapp ? buyerLink(props.fundraiser.title, r, b) : ''
+    return [{ number: p.winning_number, prize: p.name, buyer: b?.name ?? '', href }]
+  })
 })
+const salesClosed = computed(() => !!raffle.value?.sales_closed_at)
+const raffleAction = computed(() => {
+  if (auth.isAdmin) return 'Vendas'
+  const r = raffle.value
+  return closed.value || drawn.value || salesClosed.value || (r && !availableCount(r))
+    ? 'Ver números'
+    : 'Escolher números'
+})
+const raffleBusy = ref(false)
+const raffleError = ref('')
+
+/** Admin: no more numbers for the public; then the draw can start. */
+async function closeSales() {
+  const ok = await ask({
+    title: 'Encerrar as vendas?',
+    message: 'Ninguém mais escolhe números pelo site. Depois é só sortear.',
+    confirm: 'Encerrar vendas',
+  })
+  if (!ok) return
+  raffleBusy.value = true
+  raffleError.value = ''
+  try {
+    emit('updated', await api.closeRaffleSales(props.fundraiser.id), 'Vendas encerradas.')
+  } catch (e) {
+    raffleError.value = (e as Error).message
+  } finally {
+    raffleBusy.value = false
+  }
+}
 // Requests that aren't money link to whoever answers for them, when one is set.
 const helperHref = computed(() => {
   const f = props.fundraiser
@@ -55,7 +93,7 @@ function onEdited(fundraiser: Fundraiser, message: string) {
 
 function onRaffleSaved(fundraiser: Fundraiser) {
   raffleOpen.value = false
-  emit('updated', fundraiser, 'Números salvos!')
+  emit('updated', fundraiser, 'Vendas salvas!')
 }
 
 function onDeleted(fundraiser: Fundraiser) {
@@ -109,7 +147,8 @@ function onDeleted(fundraiser: Fundraiser) {
     <section v-if="raffle" class="raffle">
       <p>
         <strong><PhTicket aria-hidden="true" /> Rifa</strong> · {{ money(raffle.price_cents) }} o número
-        <template v-if="!closed && !drawn">
+        <template v-if="!closed && !drawn && salesClosed"> · vendas encerradas</template>
+        <template v-else-if="!closed && !drawn">
           · {{ availableCount(raffle) }} de {{ raffle.number_count }} livres</template
         >
         <template v-if="raffle.prizes.length && !drawn">
@@ -118,16 +157,38 @@ function onDeleted(fundraiser: Fundraiser) {
         <template v-if="raffle.draw_at && !drawn"> · sorteio em {{ dateShort(raffle.draw_at) }}</template>
       </p>
       <ul v-if="drawn" class="winners">
-        <template v-for="(prize, i) in raffle.prizes" :key="i">
-          <li v-if="prize.winning_number">
-            <PhTrophy weight="fill" aria-hidden="true" /><strong>nº {{ prize.winning_number }}</strong>
-            {{ prize.name }}
-          </li>
-        </template>
+        <li v-for="w in winners" :key="w.number">
+          <PhTrophy weight="fill" aria-hidden="true" /><strong>nº {{ w.number }}</strong>
+          {{ w.prize }}
+          <!-- Admin only: who has the number, to tell them. -->
+          <a v-if="w.href" :href="w.href" target="_blank" rel="noopener" class="winner-buyer"
+            ><PhWhatsappLogo aria-hidden="true" />{{ w.buyer }}</a
+          >
+          <span v-else-if="w.buyer" class="muted winner-buyer">{{ w.buyer }}</span>
+        </li>
       </ul>
       <div class="raffle-actions">
+        <RouterLink
+          v-if="auth.isAdmin && salesClosed"
+          :to="{ name: 'raffle-draw', params: { id: fundraiser.id } }"
+          class="btn small"
+          :class="{ ghost: drawFinished(raffle) }"
+        >
+          <PhTrophy aria-hidden="true" />{{
+            drawFinished(raffle) ? 'Sorteio' : drawn ? 'Continuar sorteio' : 'Sortear'
+          }}
+        </RouterLink>
         <button type="button" class="btn small" :class="{ ghost: auth.isAdmin }" @click="raffleOpen = true">
           {{ raffleAction }}
+        </button>
+        <button
+          v-if="auth.isAdmin && !salesClosed && !closed"
+          type="button"
+          class="btn small ghost"
+          :disabled="raffleBusy"
+          @click="closeSales"
+        >
+          Encerrar vendas
         </button>
         <RouterLink :to="{ name: 'raffle-card', params: { id: fundraiser.id } }" class="btn small ghost">
           <PhImage aria-hidden="true" />Imagem
@@ -152,11 +213,16 @@ function onDeleted(fundraiser: Fundraiser) {
     @saved="onEdited"
     @deleted="onDeleted"
   />
-  <RaffleSheet
-    v-if="raffleOpen && fundraiser.raffle"
+  <RaffleSalesSheet
+    v-if="raffleOpen && fundraiser.raffle && auth.isAdmin"
     :fundraiser="{ ...fundraiser, raffle: fundraiser.raffle }"
     @close="raffleOpen = false"
     @saved="onRaffleSaved"
+  />
+  <RaffleSheet
+    v-else-if="raffleOpen && fundraiser.raffle"
+    :fundraiser="{ ...fundraiser, raffle: fundraiser.raffle }"
+    @close="raffleOpen = false"
   />
 </template>
 
@@ -232,6 +298,15 @@ h3 {
 }
 .winners strong {
   margin-right: 0.3rem;
+}
+.winner-buyer {
+  margin-left: 0.3rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.winners .winner-buyer svg {
+  color: var(--green);
+  margin-right: 0.2rem;
 }
 .spending,
 .helper {

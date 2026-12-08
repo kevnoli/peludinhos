@@ -315,6 +315,23 @@ export interface Raffle {
   draw_at: Timestamp | null
   prizes: RafflePrize[]
   sold_numbers: number[]
+  /** "Vendas encerradas": the public can't pick numbers; the draw can start. */
+  sales_closed_at: Timestamp | null
+  /** Admin only. Who bought which numbers; sold numbers may have no buyer. */
+  buyers?: RaffleBuyer[]
+}
+
+export interface RaffleBuyer {
+  name: string
+  /** Digits with the country code (the API normalizes any format), or null. */
+  whatsapp: string | null
+  numbers: number[]
+}
+
+/** Replaces a raffle's sales: the buyers, and the numbers sold without a name. */
+export interface RaffleSales {
+  buyers: RaffleBuyer[]
+  numbers: number[]
 }
 
 export interface RaffleInput {

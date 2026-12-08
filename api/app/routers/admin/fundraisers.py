@@ -26,8 +26,10 @@ from app.models.fundraiser import (
     FundraiserStatus,
     FundraiserUpdate,
     Raffle,
+    RaffleAdmin,
     RaffleInput,
-    RaffleSold,
+    RaffleSales,
+    RaffleWinner,
 )
 from app.queries import admin_fundraiser_reads
 from app.routers.admin import admin_router
@@ -45,14 +47,34 @@ def _check_animal(session: Session, animal_id: uuid.UUID | None) -> None:
         get_or_404(session, Animal, animal_id, msg="Animal não encontrado.")
 
 
-def _raffle(f: Fundraiser, body: RaffleInput | None, sold: list[int]) -> dict | None:
-    """The raffle to store, checked against the request and its sold numbers."""
+def _raffle(f: Fundraiser, body: RaffleInput | None, sales: RaffleAdmin | None) -> dict | None:
+    """The raffle to store, checked against the request and its sales."""
     if body is None:
         return None
     if f.type not in RAFFLE_TYPES:
         raise unprocessable("Rifa só em pedidos de dinheiro (vaquinha, medicação ou ração).")
-    _check_numbers(body, sold)
-    return body.stored(sold)
+    _check_numbers(body, sales.sold_numbers if sales else [])
+    if any(p.winning_number is not None for p in body.prizes) and not (sales and sales.sales_closed_at):
+        raise conflict(SALES_OPEN)
+    return body.stored(sales)
+
+
+SALES_OPEN = "Encerre as vendas antes do sorteio."
+
+
+def _raffle_of(f: Fundraiser) -> RaffleAdmin:
+    if not f.raffle:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Este pedido não tem rifa.")
+    return RaffleAdmin.model_validate(f.raffle)
+
+
+def _save_raffle(session: Session, f: Fundraiser, raffle: RaffleAdmin) -> FundraiserAdminRead:
+    f.raffle = raffle.model_dump(mode="json")
+    _sync_raised(f)
+    session.add(f)
+    session.commit()
+    session.refresh(f)
+    return _fundraiser_read(session, f)
 
 
 def _check_numbers(raffle: RaffleInput | Raffle, sold: list[int]) -> None:
@@ -90,7 +112,7 @@ def admin_list_fundraisers(session: SessionDep, status: FundraiserStatus | None 
 def create_fundraiser(body: FundraiserCreate, session: SessionDep):
     _check_animal(session, body.animal_id)
     f = Fundraiser.model_validate(row_values(body, exclude={"raffle"}))
-    f.raffle = _raffle(f, body.raffle, [])
+    f.raffle = _raffle(f, body.raffle, None)
     _sync_raised(f)
     session.add(f)
     session.commit()
@@ -111,8 +133,8 @@ def update_fundraiser(fundraiser_id: uuid.UUID, body: FundraiserUpdate, session:
     apply(f, values)
     if "raffle" in body.model_fields_set:
         # Editing keeps the numbers already sold; null removes the raffle.
-        sold = Raffle.model_validate(f.raffle).sold_numbers if f.raffle else []
-        f.raffle = _raffle(f, body.raffle, sold)
+        sales = RaffleAdmin.model_validate(f.raffle) if f.raffle else None
+        f.raffle = _raffle(f, body.raffle, sales)
     elif f.raffle and f.type not in RAFFLE_TYPES:
         raise unprocessable("Rifa só em pedidos de dinheiro (vaquinha, medicação ou ração).")
     _sync_raised(f)
@@ -126,24 +148,64 @@ def update_fundraiser(fundraiser_id: uuid.UUID, body: FundraiserUpdate, session:
     return _fundraiser_read(session, f)
 
 
-@router.put("/{fundraiser_id}/raffle/sold", response_model=FundraiserAdminRead)
-def set_raffle_sold(fundraiser_id: uuid.UUID, body: RaffleSold, session: SessionDep):
-    """Marks which numbers were sold (the crossed-out ones on the flyer)."""
+@router.put("/{fundraiser_id}/raffle/sales", response_model=FundraiserAdminRead)
+def set_raffle_sales(fundraiser_id: uuid.UUID, body: RaffleSales, session: SessionDep):
+    """Who bought which numbers (the crossed-out ones on the flyer)."""
     f = get_or_404(session, Fundraiser, fundraiser_id, lock=True)
-    if not f.raffle:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Este pedido não tem rifa.")
-    raffle = Raffle.model_validate(f.raffle)
-    sold = sorted(set(body.numbers))
+    raffle = _raffle_of(f)
+    owner: dict[int, str] = {}
+    for b in body.buyers:
+        b.numbers = sorted(set(b.numbers))
+        for n in b.numbers:
+            if n in owner:
+                raise conflict(f"O número {n} está com {owner[n]} e com {b.name}.")
+            owner[n] = b.name
+    sold = sorted(set(body.numbers) | owner.keys())
     if sold and sold[0] < 1:
         raise unprocessable("Os números começam em 1.")
     _check_numbers(raffle, sold)
     raffle.sold_numbers = sold
-    f.raffle = raffle.model_dump(mode="json")
-    _sync_raised(f)
-    session.add(f)
-    session.commit()
-    session.refresh(f)
-    return _fundraiser_read(session, f)
+    raffle.buyers = body.buyers
+    return _save_raffle(session, f, raffle)
+
+
+@router.post("/{fundraiser_id}/raffle/close", response_model=FundraiserAdminRead)
+def close_raffle_sales(fundraiser_id: uuid.UUID, session: SessionDep):
+    """Encerrar vendas: no more numbers for the public; the draw can start."""
+    f = get_or_404(session, Fundraiser, fundraiser_id, lock=True)
+    raffle = _raffle_of(f)
+    raffle.sales_closed_at = raffle.sales_closed_at or utcnow()
+    return _save_raffle(session, f, raffle)
+
+
+@router.post("/{fundraiser_id}/raffle/reopen", response_model=FundraiserAdminRead)
+def reopen_raffle_sales(fundraiser_id: uuid.UUID, session: SessionDep):
+    f = get_or_404(session, Fundraiser, fundraiser_id, lock=True)
+    raffle = _raffle_of(f)
+    if raffle.drawn:
+        raise conflict("O sorteio já começou; desfaça os prêmios sorteados antes de reabrir as vendas.")
+    raffle.sales_closed_at = None
+    return _save_raffle(session, f, raffle)
+
+
+@router.put("/{fundraiser_id}/raffle/prizes/{index}/winner", response_model=FundraiserAdminRead)
+def set_raffle_winner(fundraiser_id: uuid.UUID, index: int, body: RaffleWinner, session: SessionDep):
+    """One prize of the draw: the number that won it, or null to undo."""
+    f = get_or_404(session, Fundraiser, fundraiser_id, lock=True)
+    raffle = _raffle_of(f)
+    if not 0 <= index < len(raffle.prizes):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Prêmio não encontrado.")
+    n = body.number
+    if n is not None:
+        if not raffle.sales_closed_at:
+            raise conflict(SALES_OPEN)
+        if n not in raffle.sold_numbers:
+            raise conflict(f"O número {n} não foi vendido.")
+        other = next((p for i, p in enumerate(raffle.prizes) if i != index and p.winning_number == n), None)
+        if other:
+            raise conflict(f"O número {n} já ganhou {other.name}.")
+    raffle.prizes[index].winning_number = n
+    return _save_raffle(session, f, raffle)
 
 
 @router.post("/{fundraiser_id}/close", response_model=FundraiserAdminRead)

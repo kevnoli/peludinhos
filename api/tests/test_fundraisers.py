@@ -134,18 +134,22 @@ def test_raffle_sold_numbers_and_winners(admin_client, client):
     f = admin_client.post("/api/admin/fundraisers", json={"type": "vaquinha", "title": "Vaquinha"}).json()
     assert f["raffle"] is None
     url = f"/api/admin/fundraisers/{f['id']}"
-    assert admin_client.put(f"{url}/raffle/sold", json={"numbers": [1]}).status_code == 404
+    assert admin_client.put(f"{url}/raffle/sales", json={"numbers": [1]}).status_code == 404
 
     # Added to an existing request.
     assert admin_client.patch(url, json={"raffle": RAFFLE}).status_code == 200
-    r = admin_client.put(f"{url}/raffle/sold", json={"numbers": [24, 6, 6, 300]})
+    r = admin_client.put(f"{url}/raffle/sales", json={"numbers": [24, 6, 6, 300]})
     assert r.json()["raffle"]["sold_numbers"] == [6, 24, 300]
     assert client.get("/api/fundraisers").json()[0]["raffle"]["sold_numbers"] == [6, 24, 300]
-    assert admin_client.put(f"{url}/raffle/sold", json={"numbers": [301]}).status_code == 409
-    assert admin_client.put(f"{url}/raffle/sold", json={"numbers": [0]}).status_code == 422
+    assert admin_client.put(f"{url}/raffle/sales", json={"numbers": [301]}).status_code == 409
+    assert admin_client.put(f"{url}/raffle/sales", json={"numbers": [0]}).status_code == 422
 
+    # The draw waits for the sales to close.
+    prizes = [{"name": "Pizza", "winning_number": 24}, {"name": "Bolo", "winning_number": 6}]
+    assert admin_client.patch(url, json={"raffle": RAFFLE | {"prizes": prizes}}).status_code == 409
+    assert admin_client.post(f"{url}/raffle/close").json()["raffle"]["sales_closed_at"]
     # Winners must be sold, distinct and inside the raffle.
-    prizes = [{"name": "Pizza", "winning_number": 24}, {"name": "Bolo", "winning_number": 7}]
+    prizes[1]["winning_number"] = 7
     assert admin_client.patch(url, json={"raffle": RAFFLE | {"prizes": prizes}}).status_code == 409
     prizes[1]["winning_number"] = 24
     assert admin_client.patch(url, json={"raffle": RAFFLE | {"prizes": prizes}}).status_code == 422
@@ -155,7 +159,7 @@ def test_raffle_sold_numbers_and_winners(admin_client, client):
     assert r.json()["raffle"]["sold_numbers"] == [6, 24, 300]
     assert [p["winning_number"] for p in r.json()["raffle"]["prizes"]] == [24, 6]
     # A winner can't be unsold, and sold numbers can't fall outside the raffle.
-    assert admin_client.put(f"{url}/raffle/sold", json={"numbers": [6, 300]}).status_code == 409
+    assert admin_client.put(f"{url}/raffle/sales", json={"numbers": [6, 300]}).status_code == 409
     assert admin_client.patch(url, json={"raffle": RAFFLE | {"number_count": 100}}).status_code == 409
     # Other edits leave the raffle alone; null removes it.
     assert admin_client.patch(url, json={"title": "Rifa de Natal"}).json()["raffle"]["sold_numbers"] == [
@@ -173,7 +177,7 @@ def test_raffle_sales_are_the_amount_raised(admin_client, client):
     ).json()
     assert f["raised_cents"] == 0
     url = f"/api/admin/fundraisers/{f['id']}"
-    r = admin_client.put(f"{url}/raffle/sold", json={"numbers": [1, 2, 3]}).json()
+    r = admin_client.put(f"{url}/raffle/sales", json={"numbers": [1, 2, 3]}).json()
     assert r["raised_cents"] == 3000 and r["raised_updated_at"]
     assert client.get("/api/fundraisers").json()[0]["missing_cents"] == 2000
     # Not by hand while there's a raffle; a new price counts at once.
@@ -182,3 +186,76 @@ def test_raffle_sales_are_the_amount_raised(admin_client, client):
     assert r["raised_cents"] == 6000 and r["missing_cents"] == 0
     # Without the raffle, back to the hand-updated number.
     assert admin_client.patch(url, json={"raffle": None, "raised_cents": 100}).json()["raised_cents"] == 100
+
+
+def test_raffle_buyers(admin_client, client):
+    f = admin_client.post(
+        "/api/admin/fundraisers", json={"type": "vaquinha", "title": "Rifa", "raffle": RAFFLE}
+    ).json()
+    url = f"/api/admin/fundraisers/{f['id']}"
+    ana = {"name": " Ana ", "whatsapp": "(77) 99999-0001", "numbers": [20, 6, 6]}
+    bia = {"name": "Bia", "numbers": [7]}
+    r = admin_client.put(f"{url}/raffle/sales", json={"buyers": [ana, bia], "numbers": [1]})
+    assert r.status_code == 200, r.text
+    raffle = r.json()["raffle"]
+    # A buyer's numbers count as sold, with the ones sold without a name.
+    assert raffle["sold_numbers"] == [1, 6, 7, 20]
+    assert raffle["buyers"] == [
+        {"name": "Ana", "whatsapp": "5577999990001", "numbers": [6, 20]},
+        {"name": "Bia", "whatsapp": None, "numbers": [7]},
+    ]
+    assert r.json()["raised_cents"] == 4000
+    pub = client.get("/api/fundraisers").json()[0]["raffle"]
+    assert pub["sold_numbers"] == [1, 6, 7, 20] and "buyers" not in pub
+    # A number has one buyer at most, inside the raffle, and a buyer has a name.
+    bia_too = bia | {"numbers": [6]}
+    assert admin_client.put(f"{url}/raffle/sales", json={"buyers": [ana, bia_too]}).status_code == 409
+    assert (
+        admin_client.put(f"{url}/raffle/sales", json={"buyers": [bia | {"numbers": [301]}]}).status_code
+        == 409
+    )
+    assert admin_client.put(f"{url}/raffle/sales", json={"buyers": [bia | {"name": " "}]}).status_code == 422
+    assert (
+        admin_client.put(f"{url}/raffle/sales", json={"buyers": [bia | {"numbers": []}]}).status_code == 422
+    )
+    # Editing the raffle keeps the buyers; a winner's buyer can be looked up.
+    admin_client.post(f"{url}/raffle/close")
+    r = admin_client.patch(
+        url, json={"raffle": RAFFLE | {"prizes": [{"name": "Pizza", "winning_number": 20}]}}
+    )
+    assert r.status_code == 200, r.text
+    assert [b["name"] for b in r.json()["raffle"]["buyers"]] == ["Ana", "Bia"]
+
+
+def test_raffle_draw(admin_client, client):
+    raffle = RAFFLE | {"prizes": [{"name": "Pizza"}, {"name": "Bolo"}]}
+    f = admin_client.post(
+        "/api/admin/fundraisers", json={"type": "vaquinha", "title": "Rifa", "raffle": raffle}
+    ).json()
+    url = f"/api/admin/fundraisers/{f['id']}"
+    sales = {"buyers": [{"name": "Ana", "numbers": [6, 20]}], "numbers": [7]}
+    assert admin_client.put(f"{url}/raffle/sales", json=sales).status_code == 200
+    win = f"{url}/raffle/prizes/0/winner"
+    # Sales first close: the public can't pick numbers any more.
+    assert admin_client.put(win, json={"number": 20}).status_code == 409
+    closed = admin_client.post(f"{url}/raffle/close").json()["raffle"]["sales_closed_at"]
+    assert client.get("/api/fundraisers").json()[0]["raffle"]["sales_closed_at"] == closed
+    # Closing again keeps the first time.
+    assert admin_client.post(f"{url}/raffle/close").json()["raffle"]["sales_closed_at"] == closed
+    # Prize by prize: a sold number that hasn't won yet.
+    assert admin_client.put(win, json={"number": 8}).status_code == 409
+    r = admin_client.put(win, json={"number": 20})
+    assert r.status_code == 200 and r.json()["raffle"]["prizes"][0]["winning_number"] == 20
+    assert admin_client.put(f"{url}/raffle/prizes/1/winner", json={"number": 20}).status_code == 409
+    assert admin_client.put(f"{url}/raffle/prizes/2/winner", json={"number": 7}).status_code == 404
+    assert admin_client.put(f"{url}/raffle/prizes/1/winner", json={"number": 7}).status_code == 200
+    # Editing the raffle keeps the closing and the draw.
+    prizes = [{"name": "Pizza", "winning_number": 20}, {"name": "Bolo de pote", "winning_number": 7}]
+    r = admin_client.patch(url, json={"raffle": RAFFLE | {"prizes": prizes}}).json()["raffle"]
+    assert r["sales_closed_at"] == closed and r["prizes"] == prizes
+    # No reopening once a prize was drawn; undoing them allows it.
+    assert admin_client.post(f"{url}/raffle/reopen").status_code == 409
+    admin_client.put(win, json={"number": None})
+    admin_client.put(f"{url}/raffle/prizes/1/winner", json={"number": None})
+    r = admin_client.post(f"{url}/raffle/reopen")
+    assert r.status_code == 200 and r.json()["raffle"]["sales_closed_at"] is None

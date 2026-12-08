@@ -17,6 +17,7 @@ import type {
   NewAnimal,
   NewExpense,
   NewFundraiser,
+  RaffleSales,
   NewAdoption,
   NewTimelineEntry,
   Person,
@@ -131,9 +132,14 @@ export const api = {
   closeFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/close`),
   reopenFundraiser: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/reopen`),
   deleteFundraiser: (id: ID) => http<void>('DELETE', `/api/admin/fundraisers/${id}`),
-  /** Replaces the raffle's sold numbers. */
-  setRaffleSold: (id: ID, numbers: number[]) =>
-    http<Fundraiser>('PUT', `/api/admin/fundraisers/${id}/raffle/sold`, { numbers }),
+  /** Replaces the raffle's buyers and sold numbers. */
+  setRaffleSales: (id: ID, sales: RaffleSales) =>
+    http<Fundraiser>('PUT', `/api/admin/fundraisers/${id}/raffle/sales`, sales),
+  closeRaffleSales: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/raffle/close`),
+  reopenRaffleSales: (id: ID) => http<Fundraiser>('POST', `/api/admin/fundraisers/${id}/raffle/reopen`),
+  /** One prize of the draw; null undoes it. */
+  setRaffleWinner: (id: ID, prize: number, number: number | null) =>
+    http<Fundraiser>('PUT', `/api/admin/fundraisers/${id}/raffle/prizes/${prize}/winner`, { number }),
 
   // --- bazar (spec §6) ---
   /** The public showcase: sold items left out. */

@@ -26,6 +26,18 @@ class FundraiserStatus(StrEnum):
     closed = "closed"
 
 
+def _whatsapp(v):
+    """Digits with the country code; empty becomes null."""
+    if not isinstance(v, str):
+        return v
+    return normalize_whatsapp(v) or None
+
+
+def _name(v):
+    """Null clears the name, like an empty string (the column is not nullable)."""
+    return (v or "").strip() if v is None or isinstance(v, str) else v
+
+
 # Raffles ("rifas") only go with requests for money (spec §4).
 RAFFLE_TYPES = {FundraiserType.vaquinha, FundraiserType.medication, FundraiserType.food}
 MAX_RAFFLE_NUMBERS = 1000
@@ -67,12 +79,14 @@ class RaffleInput(RaffleBase):
 
     draw_on: date | None = None  # "Sorteio em", optional
 
-    def stored(self, sold: list[int]) -> dict:
-        """The JSON kept in `fundraisers.raffle`."""
-        data = Raffle(
+    def stored(self, sales: "RaffleAdmin | None") -> dict:
+        """The JSON kept in `fundraisers.raffle`, keeping the sales so far."""
+        data = RaffleAdmin(
             **self.model_dump(exclude={"draw_on"}),
             draw_at=day_at_noon(self.draw_on) if self.draw_on else None,
-            sold_numbers=sold,
+            sold_numbers=sales.sold_numbers if sales else [],
+            buyers=sales.buyers if sales else [],
+            sales_closed_at=sales.sales_closed_at if sales else None,
         )
         return data.model_dump(mode="json")
 
@@ -82,12 +96,47 @@ class Raffle(RaffleBase):
 
     draw_at: datetime | None = None
     sold_numbers: list[int] = Field(default_factory=list)
+    # "Vendas encerradas": the public can't pick numbers, and the draw can start.
+    sales_closed_at: datetime | None = None
+
+    @property
+    def drawn(self) -> bool:
+        return any(p.winning_number is not None for p in self.prizes)
 
 
-class RaffleSold(SQLModel):
-    """Replaces the list of sold numbers."""
+class RaffleBuyer(SQLModel):
+    """Who bought which numbers. Admin only: never sent to the public."""
 
-    numbers: list[int] = Field(max_length=MAX_RAFFLE_NUMBERS)
+    name: str = Field(min_length=1, max_length=80)
+    whatsapp: str | None = Field(default=None, max_length=20)  # digits with country code
+    numbers: list[int] = Field(min_length=1, max_length=MAX_RAFFLE_NUMBERS)
+
+    _normalize_whatsapp = field_validator("whatsapp", mode="before")(_whatsapp)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
+class RaffleAdmin(Raffle):
+    # Each sold number belongs to at most one buyer; sold numbers without a
+    # buyer are fine (marked before names were kept, or not known yet).
+    buyers: list[RaffleBuyer] = Field(default_factory=list)
+
+
+class RaffleWinner(SQLModel):
+    """The number drawn for one prize; null undoes it."""
+
+    number: int | None = Field(default=None, ge=1, le=MAX_RAFFLE_NUMBERS)
+
+
+class RaffleSales(SQLModel):
+    """Replaces the sales: the buyers with their numbers, and the numbers sold
+    without a name."""
+
+    buyers: list[RaffleBuyer] = Field(default_factory=list, max_length=MAX_RAFFLE_NUMBERS)
+    numbers: list[int] = Field(default_factory=list, max_length=MAX_RAFFLE_NUMBERS)
 
 
 class FundraiserBase(SQLModel):
@@ -99,18 +148,6 @@ class FundraiserBase(SQLModel):
     # adoption contact; empty means the adoption contact from the settings.
     contact_name: str = Field(default="", max_length=80)
     contact_whatsapp: str | None = Field(default=None, max_length=20)  # digits with country code
-
-
-def _whatsapp(v):
-    """Empty means the adoption contact."""
-    if not isinstance(v, str):
-        return v
-    return normalize_whatsapp(v) or None
-
-
-def _name(v):
-    """Null clears the name, like an empty string (the column is not nullable)."""
-    return (v or "").strip() if v is None or isinstance(v, str) else v
 
 
 class Fundraiser(FundraiserBase, TimestampMixin, SoftDeleteMixin, table=True):
@@ -164,9 +201,7 @@ class FundraiserAnimal(SQLModel):
     name: str
 
 
-class FundraiserRead(FundraiserBase):
-    """Public: `missing_cents` instead of the amount raised."""
-
+class FundraiserReadBase(FundraiserBase):
     id: uuid.UUID
     animal: FundraiserAnimal | None = None
     status: FundraiserStatus
@@ -174,10 +209,17 @@ class FundraiserRead(FundraiserBase):
     raised_updated_at: datetime | None
     closed_at: datetime | None
     created_at: datetime
-    raffle: Raffle | None = None
     # Concluded vaquinhas list what was done with the help (spec §4).
     expenses: list[ExpenseRead] = Field(default_factory=list)
 
 
-class FundraiserAdminRead(FundraiserRead):
+class FundraiserRead(FundraiserReadBase):
+    """Public: `missing_cents` instead of the amount raised, and the raffle
+    without its buyers."""
+
+    raffle: Raffle | None = None
+
+
+class FundraiserAdminRead(FundraiserReadBase):
     raised_cents: int | None
+    raffle: RaffleAdmin | None = None

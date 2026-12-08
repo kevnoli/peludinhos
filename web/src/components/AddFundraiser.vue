@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhArrowCounterClockwise, PhCheckCircle, PhPlus, PhTrash, PhX } from '@phosphor-icons/vue'
+import { PhArrowCounterClockwise, PhCheckCircle, PhPlus, PhTrash, PhTrophy, PhX } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import { moneyTypes } from '@/lib/animal'
@@ -365,22 +365,17 @@ async function remove() {
         </label>
         <fieldset class="prizes">
           <legend>Prêmios <span class="hint-public">Aparecem para todos.</span></legend>
-          <div v-for="(p, i) in prizes" :key="i" class="prize" :class="{ drawn: soldCount }">
+          <div v-for="(p, i) in prizes" :key="i" class="prize" :class="{ drawn: p.winner }">
             <input
               v-model="p.name"
               maxlength="120"
               :aria-label="`Prêmio ${i + 1}`"
               placeholder="Ex.: 1 pizza família"
             />
-            <!-- The winner needs a sold number, so it only makes sense once there are some. -->
-            <input
-              v-if="soldCount"
-              v-model="p.winner"
-              inputmode="numeric"
-              class="winner"
-              placeholder="Nº"
-              :aria-label="`Número sorteado do prêmio ${i + 1}`"
-            />
+            <!-- Set in the draw (Sortear on the card), kept as is here. -->
+            <span v-if="p.winner" class="winner" :title="`Sorteado: nº ${p.winner}`"
+              ><PhTrophy weight="fill" aria-hidden="true" />{{ p.winner }}</span
+            >
             <button
               type="button"
               class="remove"
@@ -393,9 +388,6 @@ async function remove() {
           <button type="button" class="btn small ghost" @click="prizes.push({ name: '', winner: '' })">
             <PhPlus aria-hidden="true" />Prêmio
           </button>
-          <small v-if="soldCount" class="muted"
-            >Depois do sorteio, ponha o número que ganhou cada prêmio.</small
-          >
         </fieldset>
         <small v-if="raffleBody === undefined" class="bad">
           De 2 a 1000 números, com valor; números sorteados dentro da rifa.
@@ -477,6 +469,17 @@ async function remove() {
 }
 .prize.drawn {
   grid-template-columns: 1fr 4rem 2.5rem;
+}
+.prize .winner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  font: 600 1rem var(--font-head);
+  color: var(--green-dark);
+}
+.prize .winner svg {
+  color: var(--orange);
 }
 .remove {
   display: grid;

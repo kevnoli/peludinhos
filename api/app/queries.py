@@ -38,6 +38,7 @@ from app.models.fundraiser import (
     FundraiserAdminRead,
     FundraiserAnimal,
     FundraiserRead,
+    FundraiserReadBase,
     FundraiserStatus,
 )
 from app.models.person import ADOPTER_FIELDS, Person, PersonBadge, PersonListItem, PersonRef
@@ -167,7 +168,9 @@ def admin_fundraiser_reads(session: Session, rows: list[Fundraiser]) -> list[Fun
     return _fundraiser_reads(session, rows, FundraiserAdminRead)
 
 
-def _fundraiser_reads[M: FundraiserRead](session: Session, rows: list[Fundraiser], model: type[M]) -> list[M]:
+def _fundraiser_reads[M: FundraiserReadBase](
+    session: Session, rows: list[Fundraiser], model: type[M]
+) -> list[M]:
     animal_ids = {f.animal_id for f in rows if f.animal_id}
     animals = (
         {a.id: a for a in session.exec(select(Animal).where(col(Animal.id).in_(animal_ids)))}
