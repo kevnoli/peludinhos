@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
+import { useNavSection } from '@/lib/navSection'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
+const section = useNavSection()
 </script>
 
 <template>
@@ -17,10 +19,12 @@ const route = useRoute()
         </span>
       </RouterLink>
       <nav class="desktop-nav">
-        <RouterLink to="/">Animais</RouterLink>
-        <RouterLink to="/ajude">Ajude</RouterLink>
-        <RouterLink to="/bazar">Bazar</RouterLink>
-        <RouterLink to="/prestacao-de-contas">Prestação de contas</RouterLink>
+        <RouterLink to="/" :class="{ on: section === 'animals' }">Animais</RouterLink>
+        <RouterLink to="/ajude" :class="{ on: section === 'help' }">Ajude</RouterLink>
+        <RouterLink to="/bazar" :class="{ on: section === 'bazaar' }">Bazar</RouterLink>
+        <RouterLink to="/prestacao-de-contas" :class="{ on: section === 'finances' }">
+          Prestação de contas
+        </RouterLink>
       </nav>
       <RouterLink v-if="auth.isAdmin" to="/admin" class="login-link" :class="{ active: route.meta.admin }">
         Admin
@@ -86,7 +90,7 @@ const route = useRoute()
   font-weight: 600;
   opacity: 0.85;
 }
-.desktop-nav a.router-link-exact-active,
+.desktop-nav a.on,
 .desktop-nav a:hover {
   opacity: 1;
   text-decoration: underline;
