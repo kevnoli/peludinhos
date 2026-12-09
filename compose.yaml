@@ -30,6 +30,8 @@ services:
       PELUDINHOS_ERASURE_LIST: /secrets/erasures.txt
       PELUDINHOS_CLOUDFLARE_ZONE_ID: ${PELUDINHOS_CLOUDFLARE_ZONE_ID:-}
       PELUDINHOS_CLOUDFLARE_API_TOKEN: ${PELUDINHOS_CLOUDFLARE_API_TOKEN:-}
+      PELUDINHOS_SENTRY_DSN: ${PELUDINHOS_SENTRY_DSN:-}
+      PELUDINHOS_WEB_SENTRY_DSN: ${PELUDINHOS_WEB_SENTRY_DSN:-}
     command:
       - uvicorn
       - app.main:app
@@ -44,7 +46,7 @@ services:
       - ${PELUDINHOS_DATA_DIR:?Set PELUDINHOS_DATA_DIR}/media:/media
       - ${PELUDINHOS_SECRET_DIR:?Set PELUDINHOS_SECRET_DIR}:/secrets
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/settings/public', timeout=3).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/monitoring/health', timeout=3).close()"]
       interval: 5s
       timeout: 4s
       retries: 12

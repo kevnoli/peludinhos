@@ -97,6 +97,31 @@ nightly() {
   return "$maintenance_status"
 }
 
+# Uptime Kuma push monitor: up after a good run, down with the reason after a
+# failed one, and Kuma itself flags a night with no run at all.
+push_status() {
+  [[ -n "${PELUDINHOS_NIGHTLY_PUSH_URL:-}" ]] || return 0
+  curl -fsS -m 10 -o /dev/null -G "$PELUDINHOS_NIGHTLY_PUSH_URL" \
+    --data-urlencode "status=$1" --data-urlencode "msg=$2" \
+    || echo "Could not reach the push monitor." >&2
+}
+
+nightly_monitored() {
+  local status
+  # Not `(nightly) || status=$?`: bash ignores set -e on the left of ||, and a
+  # failed step would go unnoticed.
+  set +e
+  (set -e; nightly)
+  status=$?
+  set -e
+  if [[ $status -eq 0 ]]; then
+    push_status up OK
+  else
+    push_status down "nightly falhou (saida $status)"
+  fi
+  return "$status"
+}
+
 restore_backup() {
   prepare
   load_restic
@@ -132,7 +157,7 @@ restore_backup() {
 
 case "${1:-}" in
   deploy) deploy ;;
-  nightly) nightly ;;
+  nightly) nightly_monitored ;;
   restore) restore_backup "${2:-latest}" ;;
   *) die "Usage: $0 deploy | nightly | restore [snapshot]" ;;
 esac

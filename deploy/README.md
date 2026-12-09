@@ -50,6 +50,26 @@ Agende `bash deploy/ops.sh nightly` no cron do servidor. O comando faz o dump, c
 
 Para ensaiar a restauração, use outro servidor ou um projeto Compose separado, com volume de banco novo e pastas de mídia vazias. Monte a chave mestre guardada à parte, construa as imagens e rode `bash deploy/ops.sh restore [snapshot]`. O comando carrega a base e a mídia, reaplica o snapshot de exclusões mais recente, invalida as sessões e reconcilia os arquivos. Revise com a administradora as fotos retiradas desde o snapshot e suba o serviço para o ensaio. Verifique CPF mascarado e revelação autorizada, um termo assinado, fotos públicas e privadas, e a ausência de pessoas apagadas.
 
+## Monitoramento
+
+Os erros vão para um [GlitchTip](https://glitchtip.com) (compatível com o Sentry), e a disponibilidade fica com um [Uptime Kuma](https://github.com/louislam/uptime-kuma). Os dois são opcionais: sem as variáveis abaixo, nada é enviado.
+
+No GlitchTip, crie dois projetos, um para a API (Python/FastAPI) e um para o site (Vue), e acrescente ao `.env`:
+
+```sh
+PELUDINHOS_SENTRY_DSN=https://CHAVE@glitchtip.example.com/1
+PELUDINHOS_WEB_SENTRY_DSN=https://CHAVE@glitchtip.example.com/2
+PELUDINHOS_NIGHTLY_PUSH_URL=https://kuma.example.com/api/push/TOKEN
+```
+
+O navegador não fala com o GlitchTip: o site envia os erros para `/api/monitoring/envelope`, e a API os repassa ao projeto do site. Basta que o servidor alcance o GlitchTip, sem mudar a CSP. Nenhum dado de pessoas sai do app: os relatórios não levam usuário, cookies, corpo das requisições, query strings, parâmetros SQL nem variáveis locais. Construa as imagens com `--build-arg PELUDINHOS_RELEASE=$(git rev-parse --short HEAD)` para que cada erro mostre o commit em produção.
+
+No Uptime Kuma, crie:
+
+- um monitor HTTP para `https://peludinhos-teste.example.com/api/monitoring/health`, que responde `{"status":"ok"}` quando a API e o banco estão de pé;
+- um monitor HTTP para a página inicial, que passa pelo proxy reverso e pelo nginx;
+- um monitor **Push** para o backup noturno, com intervalo de 25 horas. O `ops.sh nightly` chama a URL `PELUDINHOS_NIGHTLY_PUSH_URL` com `status=up` ao terminar e com `status=down` e o motivo se algum passo falhar; se a noite passar sem chamada, o Kuma também acusa. O host precisa do `curl`.
+
 ## Publicar no próprio domínio
 
 Hoje a produção roda em `peludinhos.myaddr.io`, sem Cloudflare, com as variáveis da Cloudflare vazias. Ao mudar de domínio, mantenha o endereço atual com o redirecionamento 301 de [openresty-redirect.conf](openresty-redirect.conf), apontando para o novo domínio, por pelo menos um ano. Links compartilhados no Instagram e no WhatsApp continuam funcionando. O PWA instalado e a sessão ficam presos à origem, então a administradora precisa reinstalar o app e entrar de novo.

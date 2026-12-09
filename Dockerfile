@@ -9,7 +9,8 @@ COPY web/public/ public/
 COPY web/scripts/brand.mjs scripts/
 COPY web/src/ src/
 COPY docs/brand/ ../docs/brand/
-RUN pnpm build
+ARG PELUDINHOS_RELEASE=dev
+RUN PELUDINHOS_RELEASE=$PELUDINHOS_RELEASE pnpm build
 
 FROM python:3.13-slim-trixie AS api
 WORKDIR /app
@@ -25,6 +26,8 @@ COPY api/app/ app/
 COPY api/alembic.ini ./
 COPY api/alembic/ alembic/
 COPY --from=frontend /src/web/dist/index.html /app/index.html
+ARG PELUDINHOS_RELEASE=dev
+ENV PELUDINHOS_RELEASE=$PELUDINHOS_RELEASE
 USER app
 
 FROM nginx:1.28-alpine AS web

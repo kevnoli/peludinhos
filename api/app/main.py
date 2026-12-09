@@ -2,8 +2,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.config import config
+from app.monitoring import init_monitoring
 from app.photos import ensure_dirs
-from app.routers import animals, auth, bazaar, fundraisers, preview, reports, settings
+from app.routers import animals, auth, bazaar, fundraisers, monitoring, preview, reports, settings
 from app.routers.admin import adoptions as admin_adoptions
 from app.routers.admin import animals as admin_animals
 from app.routers.admin import bazaar as admin_bazaar
@@ -18,6 +19,8 @@ from app.routers.admin import timeline as admin_timeline
 from app.routers.admin import trash as admin_trash
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+init_monitoring()
 
 # The interactive docs list every admin route; production turns them off.
 app = FastAPI(
@@ -55,6 +58,7 @@ for module in (
     bazaar,
     reports,
     settings,
+    monitoring,
     admin_animals,
     admin_timeline,
     admin_fundraisers,

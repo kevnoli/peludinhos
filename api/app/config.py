@@ -33,6 +33,14 @@ class Config(BaseSettings):
     erasure_upload_cmd: str = ""
     cloudflare_zone_id: str = ""
     cloudflare_api_token: str = ""
+    # GlitchTip (Sentry-compatible) error reporting. Empty: off.
+    sentry_dsn: str = ""
+    # The web app's project; its reports reach GlitchTip through the API
+    # (/api/monitoring/envelope), so the browser never needs the DSN.
+    web_sentry_dsn: str = ""
+    sentry_environment: str = "production"
+    # The deployed commit, baked into the images (Dockerfile build arg).
+    release: str = "dev"
     max_upload_bytes: int = 20 * 1024 * 1024
     login_attempts_per_minute: int = 5
 

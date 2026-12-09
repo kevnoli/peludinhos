@@ -40,6 +40,8 @@ function devPhotos(): Plugin {
 }
 
 export default defineConfig({
+  // The deployed commit, for error reports (Dockerfile build arg PELUDINHOS_RELEASE).
+  define: { __APP_RELEASE__: JSON.stringify(process.env.PELUDINHOS_RELEASE ?? 'dev') },
   plugins: [
     vue(),
     devPhotos(),

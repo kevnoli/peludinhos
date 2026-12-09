@@ -1,0 +1,77 @@
+import json
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import config
+from app.main import app
+from app.routers.monitoring import _envelope_target, envelope_limiter
+
+WEB_DSN = "https://abc123@glitchtip.example.com/7"
+HEADERS = {"X-Requested-With": "fetch"}
+
+
+@pytest.fixture(autouse=True)
+def _reset_limiter():
+    yield
+    envelope_limiter.reset()
+
+
+def envelope(dsn: str = "https://public@peludinhos.invalid/1") -> bytes:
+    header = json.dumps({"event_id": "a" * 32, "dsn": dsn})
+    item = json.dumps({"type": "event"})
+    return f'{header}\n{item}\n{{"message": "boom"}}\n'.encode()
+
+
+def test_health(client):
+    assert client.get("/api/monitoring/health").json() == {"status": "ok"}
+
+
+def test_envelope_target():
+    assert _envelope_target(WEB_DSN) == (
+        "https://glitchtip.example.com/api/7/envelope/",
+        "Sentry sentry_version=7, sentry_key=abc123, sentry_client=peludinhos-tunnel",
+    )
+    assert _envelope_target("http://k@localhost:8001/3")[0] == "http://localhost:8001/api/3/envelope/"
+
+
+def test_envelope_without_dsn_is_dropped(client):
+    with patch("app.routers.monitoring._forward") as forward:
+        r = client.post("/api/monitoring/envelope", content=envelope(), headers=HEADERS)
+    assert r.status_code == 204
+    forward.assert_not_called()
+
+
+def test_envelope_needs_the_csrf_header(monkeypatch):
+    monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
+    bare = TestClient(app, base_url="https://testserver")
+    assert bare.post("/api/monitoring/envelope", content=envelope()).status_code == 403
+
+
+def test_envelope_goes_to_the_configured_project(client, monkeypatch):
+    monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
+    with patch("app.routers.monitoring._forward") as forward:
+        r = client.post(
+            "/api/monitoring/envelope", content=envelope("https://x@evil.example/9"), headers=HEADERS
+        )
+    assert r.status_code == 204
+    url, auth, data = forward.call_args.args
+    assert url == "https://glitchtip.example.com/api/7/envelope/"
+    assert "sentry_key=abc123" in auth
+    header, rest = data.split(b"\n", 1)
+    assert json.loads(header)["dsn"] == WEB_DSN
+    assert rest.startswith(b'{"type": "event"}')
+
+
+def test_envelope_rejects_garbage_and_floods(client, monkeypatch):
+    monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
+    with patch("app.routers.monitoring._forward"):
+        assert client.post("/api/monitoring/envelope", content=b"nope\n", headers=HEADERS).status_code == 400
+        big = envelope() + b"x" * 300_000
+        assert client.post("/api/monitoring/envelope", content=big, headers=HEADERS).status_code == 413
+        codes = [
+            client.post("/api/monitoring/envelope", content=envelope(), headers=HEADERS).status_code
+            for _ in range(40)
+        ]
+    assert 429 in codes
