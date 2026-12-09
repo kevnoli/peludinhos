@@ -3,9 +3,16 @@
 People's data (spec §7) never goes out: no user info, cookies, request or
 response bodies, query strings, SQL parameters or stack frame variables. Only
 the exception, its stack trace and the request's method, path and user agent.
+
+The app's own warnings and errors (`logging`) also go out, to GlitchTip's Logs;
+an error also opens an issue. Info logs stay local: uvicorn's request log is off,
+and nothing at that level is worth keeping.
 """
 
+import logging
+
 import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 from app.config import config
 
@@ -18,6 +25,7 @@ def init_monitoring() -> None:
         environment=config.sentry_environment,
         release=config.release,
         traces_sample_rate=0,
+        integrations=[LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR)],
         max_request_body_size="never",
         data_collection={
             "user_info": False,

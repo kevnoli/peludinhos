@@ -75,3 +75,20 @@ def test_envelope_rejects_garbage_and_floods(client, monkeypatch):
             for _ in range(40)
         ]
     assert 429 in codes
+
+
+def test_logs_go_out_from_warning_up(monkeypatch):
+    """Warnings reach GlitchTip's Logs and errors open an issue; info stays local."""
+    import logging
+
+    import sentry_sdk
+
+    from app import monitoring
+
+    sent = []
+    monkeypatch.setattr(monitoring.config, "sentry_dsn", "https://key@glitchtip.example.com/1")
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: sent.append(kwargs))
+    monitoring.init_monitoring()
+    [integration] = sent[0]["integrations"]
+    assert integration._logs_handler.level == logging.WARNING
+    assert integration._event_handler.level == logging.ERROR
