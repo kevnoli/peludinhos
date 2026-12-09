@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import BackLink from '@/components/BackLink.vue'
+import ExpandableText from '@/components/ExpandableText.vue'
 import PhotoCarousel from '@/components/PhotoCarousel.vue'
 import AnimalDetailSkeleton from '@/components/skeletons/AnimalDetailSkeleton.vue'
 import BazaarStatusBadge from '@/components/bazaar/BazaarStatusBadge.vue'
@@ -104,7 +105,7 @@ async function share() {
         {{ priceLabel(item) }}
       </p>
       <p v-if="item.details" class="details">{{ item.details }}</p>
-      <p v-if="item.description" class="description">{{ item.description }}</p>
+      <ExpandableText v-if="item.description" :text="item.description" />
 
       <div class="actions">
         <template v-if="item.status === 'sold'">
@@ -193,9 +194,6 @@ async function share() {
 .details {
   margin: 0 0 0.6rem;
   font-weight: 700;
-  white-space: pre-line;
-}
-.description {
   white-space: pre-line;
 }
 .actions {
