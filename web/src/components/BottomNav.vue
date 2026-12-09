@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { PhChartBar, PhHandHeart, PhPawPrint, PhStorefront } from '@phosphor-icons/vue'
+import { useNavSection } from '@/lib/navSection'
+
+const section = useNavSection()
 </script>
 
 <template>
   <nav class="bottom" aria-label="Navegação principal">
-    <RouterLink to="/" :class="{ on: $route.name === 'animals' || $route.name === 'animal' }">
+    <RouterLink to="/" :class="{ on: section === 'animals' }">
       <PhPawPrint aria-hidden="true" />Animais
     </RouterLink>
-    <RouterLink to="/ajude"><PhHandHeart aria-hidden="true" />Ajude</RouterLink>
-    <RouterLink to="/bazar" :class="{ on: $route.name === 'bazaar' || $route.name === 'bazaar-item' }">
+    <RouterLink to="/ajude" :class="{ on: section === 'help' }">
+      <PhHandHeart aria-hidden="true" />Ajude
+    </RouterLink>
+    <RouterLink to="/bazar" :class="{ on: section === 'bazaar' }">
       <PhStorefront aria-hidden="true" />Bazar
     </RouterLink>
-    <RouterLink to="/prestacao-de-contas" :class="{ on: $route.name === 'finances' }">
+    <RouterLink to="/prestacao-de-contas" :class="{ on: section === 'finances' }">
       <PhChartBar aria-hidden="true" />Contas
     </RouterLink>
   </nav>
@@ -54,7 +59,6 @@ a svg {
   width: 1.5rem;
   height: 1.5rem;
 }
-a.router-link-exact-active,
 a.on {
   color: var(--green);
 }
