@@ -3,8 +3,10 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from app.config import config
+from app.db import get_session
 from app.main import app
 from app.routers.monitoring import _envelope_target, envelope_limiter
 
@@ -26,6 +28,20 @@ def envelope(dsn: str = "https://public@peludinhos.invalid/1") -> bytes:
 
 def test_health(client):
     assert client.get("/api/monitoring/health").json() == {"status": "ok", "release": "dev"}
+
+
+def test_health_with_the_database_down():
+    class DownSession:
+        def connection(self):
+            raise OperationalError("SELECT 1", None, Exception("connection refused"))
+
+    app.dependency_overrides[get_session] = DownSession
+    try:
+        r = TestClient(app).get("/api/monitoring/health")
+    finally:
+        del app.dependency_overrides[get_session]
+    assert r.status_code == 503
+    assert r.json() == {"status": "db_down"}
 
 
 def test_envelope_target():
