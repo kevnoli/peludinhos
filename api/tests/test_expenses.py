@@ -1,5 +1,9 @@
+import io
 import uuid
 from datetime import UTC, datetime
+
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DictionaryObject, NameObject, TextStringObject
 
 from app.models.expense import Expense
 from tests.helpers import adopt, image_bytes, new_animal, new_person
@@ -15,12 +19,30 @@ def create_expense(client, **fields):
     return response.json()
 
 
-def upload_receipt(client):
-    response = client.post(
-        "/api/admin/photos",
-        data={"owner_kind": "receipt"},
-        files={"file": ("recibo.jpg", image_bytes(size=(120, 90)), "image/jpeg")},
+def pdf_bytes(password: str | None = None) -> bytes:
+    writer = PdfWriter()
+    writer.add_blank_page(200, 100)
+    writer.add_metadata({"/Author": "Fulano de Tal", "/Producer": "Banco Exemplo"})
+    writer.root_object[NameObject("/OpenAction")] = DictionaryObject(
+        {NameObject("/S"): NameObject("/JavaScript"), NameObject("/JS"): TextStringObject("app.alert(1)")}
     )
+    if password is not None:
+        writer.encrypt(user_password=password, owner_password="dono")
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+PDF = pdf_bytes()
+
+
+def upload_receipt(client, pdf: bytes | None = None):
+    file = (
+        ("recibo.pdf", pdf, "application/pdf")
+        if pdf
+        else ("recibo.jpg", image_bytes(size=(120, 90)), "image/jpeg")
+    )
+    response = client.post("/api/admin/photos", data={"owner_kind": "receipt"}, files={"file": file})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -142,3 +164,55 @@ def test_receipt_privacy_and_restore_follow_expense(admin_client, client, media_
     assert updated["receipt"]["url"] == replacement["url"]
     assert not (media_dir / "public" / filename).exists()
     assert admin_client.post(f"{photo_url}/restore").json()["is_public"] is False
+
+
+def test_pdf_receipt_follows_expense(admin_client, client, media_dir):
+    receipt = upload_receipt(admin_client, pdf=PDF)
+    assert receipt["is_pdf"] is True
+    assert receipt["url"] == f"/api/admin/files/{receipt['id']}"
+    private = admin_client.get(receipt["url"])
+    assert private.headers["content-type"] == "application/pdf"
+    stored = private.content
+    assert b"Fulano" not in stored and b"Banco Exemplo" not in stored and b"alert" not in stored
+    assert len(PdfReader(io.BytesIO(stored)).pages) == 1
+    assert client.get(receipt["url"]).status_code == 401
+
+    expense = create_expense(admin_client, receipt_photo_id=receipt["id"])
+    url = f"{EXPENSES}/{expense['id']}"
+    assert client.get(REPORT).json()["expenses"][0]["receipt"] is None
+    published = admin_client.patch(url, json={"receipt_public": True}).json()["receipt"]
+    filename = published["url"].removeprefix("/photos/")
+    assert filename.endswith(".pdf") and published["thumb_url"] == published["url"]
+    assert (media_dir / "public" / filename).read_bytes() == stored
+    public = client.get(REPORT).json()["expenses"][0]["receipt"]
+    assert public["url"] == published["url"] and public["is_pdf"] is True
+
+    assert admin_client.delete(url).status_code == 204
+    assert (media_dir / "private" / filename).is_file()
+    assert not (media_dir / "public" / filename).exists()
+
+
+def test_pdf_only_for_receipts(admin_client):
+    animal = new_animal(admin_client)
+    response = admin_client.post(
+        "/api/admin/photos",
+        data={"owner_kind": "animal", "animal_id": animal["id"]},
+        files={"file": ("x.pdf", PDF, "application/pdf")},
+    )
+    assert response.status_code == 422
+    assert "recibos" in response.json()["detail"]
+    bad = admin_client.post(
+        "/api/admin/photos", data={"owner_kind": "receipt"}, files={"file": ("x.txt", b"oi", "text/plain")}
+    )
+    assert bad.status_code == 422
+    assert "PDF" in bad.json()["detail"]
+    for data, message in ((b"%PDF-1.4 quebrado", "ler o PDF"), (pdf_bytes("1234"), "senha")):
+        response = admin_client.post(
+            "/api/admin/photos",
+            data={"owner_kind": "receipt"},
+            files={"file": ("r.pdf", data, "application/pdf")},
+        )
+        assert response.status_code == 422 and message in response.json()["detail"], response.text
+    # A bank PDF locked only against editing opens with an empty password.
+    unlocked = upload_receipt(admin_client, pdf=pdf_bytes(password=""))
+    assert unlocked["is_pdf"] is True

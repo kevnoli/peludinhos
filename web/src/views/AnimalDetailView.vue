@@ -130,6 +130,7 @@ const photos = computed<Photo[]>(() => {
       caption: '',
       is_cover: true,
       position: 0,
+      is_pdf: false,
     },
   ]
 })

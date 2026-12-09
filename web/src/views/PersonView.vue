@@ -198,7 +198,14 @@ function onSaved(p: Person) {
     <PersonSheet v-if="editing" :person="person" @close="editing = false" @saved="onSaved" />
     <div v-if="toast" class="toast" role="status">{{ toast }}</div>
   </article>
-  <PhotoViewer v-if="term" :src="term" alt="Termo de adoção" document @close="term = ''" />
+  <PhotoViewer
+    v-if="term"
+    :src="term"
+    alt="Termo de adoção"
+    document
+    filename="termo-de-adocao.pdf"
+    @close="term = ''"
+  />
 </template>
 
 <style scoped>

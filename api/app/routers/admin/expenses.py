@@ -49,12 +49,12 @@ def _set_receipt(session: Session, expense: Expense, values: dict) -> None:
     photo = photos.get(new_id) if new_id is not None else None
     if new_id is not None and replacing:
         if photo is None or photo.deleted_at is not None or photo.owner_kind != PhotoOwnerKind.receipt:
-            raise unprocessable("Selecione uma foto de recibo disponível.")
+            raise unprocessable("Selecione um recibo disponível.")
         attached = session.exec(
             select(Expense.id).where(Expense.receipt_photo_id == new_id).execution_options(**INCLUDE_DELETED)
         ).first()
         if attached is not None:
-            raise conflict("Essa foto já está em outro gasto.")
+            raise conflict("Esse recibo já está em outro gasto.")
 
     old = photos.get(old_id) if old_id is not None else None
     if replacing and old is not None:

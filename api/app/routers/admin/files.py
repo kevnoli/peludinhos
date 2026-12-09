@@ -12,7 +12,7 @@ from app.crud import unprocessable
 from app.db import INCLUDE_DELETED, SessionDep, audit
 from app.models.photo import Photo
 from app.models.private_file import PrivateFile, PrivateFileKind, PrivateFileRead
-from app.photos import VARIANTS, BadImage, locate, private_dir
+from app.photos import PDF_SUFFIX, VARIANTS, BadImage, locate, private_dir
 from app.private_files import store_term
 from app.routers.admin import admin_router
 from app.routers.admin.photos import read_limited
@@ -69,8 +69,12 @@ def get_file(file_id: uuid.UUID, session: SessionDep, v: Literal["1600", "480", 
     ).first()
     if photo is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Arquivo não encontrado.")
-    suffix, _, fmt = VARIANTS[v]
+    if photo.is_pdf:
+        suffix, media_type = PDF_SUFFIX, "application/pdf"
+    else:
+        suffix, _, fmt = VARIANTS[v]
+        media_type = "image/webp" if fmt == "WEBP" else "image/jpeg"
     found = locate(photo.path, suffix)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Arquivo não encontrado.")
-    return FileResponse(found, media_type="image/webp" if fmt == "WEBP" else "image/jpeg")
+    return FileResponse(found, media_type=media_type)

@@ -4,10 +4,10 @@ import { ref } from 'vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { dateShort, money } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
-import type { Expense } from '@/types/models'
+import type { Expense, Photo } from '@/types/models'
 
 defineProps<{ expenses: Expense[]; hideAnimal?: boolean }>()
-const viewing = ref('')
+const viewing = ref<Photo | null>(null)
 </script>
 
 <template>
@@ -28,7 +28,7 @@ const viewing = ref('')
           v-if="expense.receipt"
           type="button"
           class="text-action receipt"
-          @click="viewing = expense.receipt.url"
+          @click="viewing = expense.receipt"
         >
           <PhReceipt aria-hidden="true" /> Ver recibo
         </button>
@@ -39,7 +39,14 @@ const viewing = ref('')
       </div>
     </li>
   </ul>
-  <PhotoViewer v-if="viewing" :src="viewing" alt="Recibo do gasto" @close="viewing = ''" />
+  <PhotoViewer
+    v-if="viewing"
+    :src="viewing.url"
+    alt="Recibo do gasto"
+    :document="viewing.is_pdf"
+    filename="recibo.pdf"
+    @close="viewing = null"
+  />
 </template>
 
 <style scoped>

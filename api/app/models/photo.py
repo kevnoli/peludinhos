@@ -24,8 +24,9 @@ class PhotoBase(SQLModel):
 
 class Photo(PhotoBase, TimestampMixin, SoftDeleteMixin, table=True):
     """Files are `{path}.webp` (1600px), `{path}_480.webp` and `{path}.jpg`
-    (1200px, link previews). Which folder holds them follows the photo's state
-    (app.photos); `path` itself never changes."""
+    (1200px, link previews), or a single `{path}.pdf` for a PDF receipt. Which
+    folder holds them follows the photo's state (app.photos); `path` itself
+    never changes."""
 
     __tablename__ = "photos"
     __table_args__ = (
@@ -41,6 +42,7 @@ class Photo(PhotoBase, TimestampMixin, SoftDeleteMixin, table=True):
             "owner_kind IN ('animal', 'bazaar') OR (position IS NULL AND NOT is_cover)",
             name="photos_gallery_fields_only_for_gallery",
         ),
+        CheckConstraint("owner_kind = 'receipt' OR NOT is_pdf", name="photos_pdf_only_for_receipts"),
     )
 
     id: uuid.UUID = uuid_pk()
@@ -53,6 +55,7 @@ class Photo(PhotoBase, TimestampMixin, SoftDeleteMixin, table=True):
     position: int | None = None
     is_cover: bool = False
     is_public: bool = True
+    is_pdf: bool = False  # a receipt sent as PDF: no variants, width and height are 0
 
 
 class PhotoRead(PhotoBase):
@@ -63,6 +66,7 @@ class PhotoRead(PhotoBase):
     height: int
     is_cover: bool = False
     position: int | None = None
+    is_pdf: bool = False
 
 
 class PhotoAdminRead(PhotoRead):

@@ -3,7 +3,10 @@ import { PhArrowLeft } from '@phosphor-icons/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useOverlay } from '@/lib/overlay'
 
-const props = defineProps<{ src: string; alt: string; document?: boolean }>()
+const props = withDefaults(
+  defineProps<{ src: string; alt: string; document?: boolean; filename?: string }>(),
+  { filename: 'documento.pdf' },
+)
 const emit = defineEmits<{ close: [] }>()
 const back = ref<HTMLButtonElement | null>(null)
 const mediaUrl = ref(props.document ? '' : props.src)
@@ -18,11 +21,11 @@ useOverlay(back)
 async function loadDocument() {
   try {
     const response = await fetch(props.src, { cache: 'no-store', signal: request.signal })
-    if (!response.ok) throw new Error('Não foi possível abrir o termo.')
+    if (!response.ok) throw new Error('Não foi possível abrir o arquivo.')
     const file = await response.blob()
     if (request.signal.aborted) return
     isPdf.value = file.type === 'application/pdf'
-    if (!isPdf.value && !file.type.startsWith('image/')) throw new Error('Formato do termo indisponível.')
+    if (!isPdf.value && !file.type.startsWith('image/')) throw new Error('Formato do arquivo indisponível.')
     blobUrl = URL.createObjectURL(file)
     mediaUrl.value = blobUrl
   } catch (e) {
@@ -53,7 +56,7 @@ onBeforeUnmount(() => {
         <button ref="back" class="back-link" type="button" @click="emit('close')">
           <PhArrowLeft aria-hidden="true" />Voltar
         </button>
-        <a v-if="isPdf && mediaUrl" class="btn small ghost" :href="mediaUrl" download="termo-de-adocao.pdf">
+        <a v-if="isPdf && mediaUrl" class="btn small ghost" :href="mediaUrl" :download="filename">
           Baixar PDF
         </a>
       </header>
