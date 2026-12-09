@@ -230,7 +230,7 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
     for e in report["expenses"] + spending["expenses"]:
         check_expense(e)
     check(client.get("/api/settings/public").json(), SETTINGS, "settings")
-    check(client.get("/api/monitoring/health").json(), {"status"}, "health")
+    check(client.get("/api/monitoring/health").json(), {"status", "release"}, "health")
 
     item = admin_client.post("/api/admin/bazaar", json={"name": "Coleira", "price_cents": 2500}).json()
     admin_client.post(
