@@ -97,15 +97,10 @@ nightly() {
   return "$maintenance_status"
 }
 
-# Uptime Kuma push monitor: up after a good run, down with the reason after a
-# failed one, and Kuma itself flags a night with no run at all.
-push_status() {
-  [[ -n "${PELUDINHOS_NIGHTLY_PUSH_URL:-}" ]] || return 0
-  curl -fsS -m 10 -o /dev/null -G "$PELUDINHOS_NIGHTLY_PUSH_URL" \
-    --data-urlencode "status=$1" --data-urlencode "msg=$2" \
-    || echo "Could not reach the push monitor." >&2
-}
-
+# Heartbeat monitor (GlitchTip caps the interval at about 9 hours, below the
+# nightly's 24): a good nightly marks the time, and `ops.sh heartbeat`, run
+# hourly from cron, checks in only while that mark is under 25 hours old. A
+# failed or missing run stops the check-ins, and the monitor goes down.
 nightly_monitored() {
   local status
   # Not `(nightly) || status=$?`: bash ignores set -e on the left of ||, and a
@@ -115,11 +110,17 @@ nightly_monitored() {
   status=$?
   set -e
   if [[ $status -eq 0 ]]; then
-    push_status up OK
-  else
-    push_status down "nightly falhou (saida $status)"
+    touch "$PELUDINHOS_BACKUP_DIR/.nightly.ok"
   fi
   return "$status"
+}
+
+heartbeat() {
+  : "${PELUDINHOS_HEARTBEAT_URL:?Set PELUDINHOS_HEARTBEAT_URL}"
+  : "${PELUDINHOS_BACKUP_DIR:?Set PELUDINHOS_BACKUP_DIR}"
+  local mark="$PELUDINHOS_BACKUP_DIR/.nightly.ok"
+  [[ -n "$(find "$mark" -mmin -1500 2>/dev/null)" ]] || die "No successful nightly in the last 25 hours."
+  curl -fsS -m 10 -o /dev/null -X POST "$PELUDINHOS_HEARTBEAT_URL"
 }
 
 restore_backup() {
@@ -158,6 +159,7 @@ restore_backup() {
 case "${1:-}" in
   deploy) deploy ;;
   nightly) nightly_monitored ;;
+  heartbeat) heartbeat ;;
   restore) restore_backup "${2:-latest}" ;;
-  *) die "Usage: $0 deploy | nightly | restore [snapshot]" ;;
+  *) die "Usage: $0 deploy | nightly | heartbeat | restore [snapshot]" ;;
 esac

@@ -52,23 +52,23 @@ Para ensaiar a restauração, use outro servidor ou um projeto Compose separado,
 
 ## Monitoramento
 
-Os erros vão para um [GlitchTip](https://glitchtip.com) (compatível com o Sentry), e a disponibilidade fica com um [Uptime Kuma](https://github.com/louislam/uptime-kuma). Os dois são opcionais: sem as variáveis abaixo, nada é enviado.
+Os erros e a disponibilidade ficam num [GlitchTip](https://glitchtip.com) (compatível com o Sentry). É opcional: sem as variáveis abaixo, nada é enviado.
 
 No GlitchTip, crie dois projetos, um para a API (Python/FastAPI) e um para o site (Vue), e acrescente ao `.env`:
 
 ```sh
 PELUDINHOS_SENTRY_DSN=https://CHAVE@glitchtip.example.com/1
 PELUDINHOS_WEB_SENTRY_DSN=https://CHAVE@glitchtip.example.com/2
-PELUDINHOS_NIGHTLY_PUSH_URL=https://kuma.example.com/api/push/TOKEN
+PELUDINHOS_HEARTBEAT_URL=https://glitchtip.example.com/api/0/organizations/ORG/heartbeat_check/ID/
 ```
 
 O navegador não fala com o GlitchTip: o site envia os erros para `/api/monitoring/envelope`, e a API os repassa ao projeto do site. Basta que o servidor alcance o GlitchTip, sem mudar a CSP. Nenhum dado de pessoas sai do app: os relatórios não levam usuário, cookies, corpo das requisições, query strings, parâmetros SQL nem variáveis locais. Construa as imagens com `--build-arg PELUDINHOS_RELEASE=$(git rev-parse --short HEAD)` para que cada erro mostre o commit em produção.
 
-No Uptime Kuma, crie:
+Nos monitores de disponibilidade do GlitchTip, crie:
 
-- um monitor HTTP para `https://peludinhos-teste.example.com/api/monitoring/health`, que responde `{"status":"ok"}` quando a API e o banco estão de pé;
-- um monitor HTTP para a página inicial, que passa pelo proxy reverso e pelo nginx;
-- um monitor **Push** para o backup noturno, com intervalo de 25 horas. O `ops.sh nightly` chama a URL `PELUDINHOS_NIGHTLY_PUSH_URL` com `status=up` ao terminar e com `status=down` e o motivo se algum passo falhar; se a noite passar sem chamada, o Kuma também acusa. O host precisa do `curl`.
+- um GET para `https://peludinhos-teste.example.com/api/monitoring/health`, que responde `{"status":"ok"}` quando a API e o banco estão de pé;
+- um GET para a página inicial, que passa pelo proxy reverso e pelo nginx;
+- um **Heartbeat** para o backup noturno, com intervalo de 2 horas. O GlitchTip não aceita intervalos acima de cerca de 9 horas, então o backup não avisa direto: cada `ops.sh nightly` bem-sucedido marca a hora, e `bash deploy/ops.sh heartbeat`, agendado de hora em hora no cron, faz o check-in só enquanto o último backup bom tiver menos de 25 horas. O host precisa do `curl`.
 
 ## Publicar no próprio domínio
 
