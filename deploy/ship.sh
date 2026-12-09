@@ -38,8 +38,14 @@ remote() {
   ssh -o BatchMode=yes "$PELUDINHOS_SHIP_SSH" $exec_prefix sh -c "$(printf %q "$1")"
 }
 
-image_id() { docker image inspect -f '{{.Id}}' "$1"; }
-remote_image_id() { remote "docker image inspect -f '{{.Id}}' $1 2>/dev/null || true" </dev/null; }
+# Identifies an image by its creation time and layers. Not by ID: with the
+# containerd image store the ID is the manifest digest, and with the classic
+# store it is the config digest, so the same image has two IDs.
+fingerprint_format='{{.Created}}{{range .RootFS.Layers}} {{.}}{{end}}'
+image_id() { docker image inspect -f "$fingerprint_format" "$1"; }
+remote_image_id() {
+  remote "docker image inspect -f '$fingerprint_format' $1 2>/dev/null || true" </dev/null
+}
 
 ship() {
   git fetch -q origin main
