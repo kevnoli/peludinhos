@@ -13,7 +13,7 @@ export type CardFormat = 'feed' | 'story'
 export const FORMATS: Record<CardFormat, { label: string; h: number; safeTop: number; safeBottom: number }> =
   {
     feed: { label: 'Feed 3:4', h: 1440, safeTop: 0, safeBottom: 0 },
-    story: { label: 'Stories 9:16', h: 1920, safeTop: 210, safeBottom: 100 },
+    story: { label: 'Stories 9:16', h: 1920, safeTop: 160, safeBottom: 100 },
   }
 
 /** Same values as the app's tokens (styles.css, spec §11). */
