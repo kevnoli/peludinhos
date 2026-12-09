@@ -49,7 +49,8 @@ remote_image_id() {
 
 ship() {
   git fetch -q origin main
-  local commit sha build svc local_id remote_id
+  # build stays global: the EXIT trap removes it after this function returns.
+  local commit sha svc local_id running
   commit=$(git rev-parse --verify "${1:-origin/main}^{commit}")
   git merge-base --is-ancestor "$commit" origin/main \
     || die "$commit is not on origin/main: merge the PR first."
@@ -72,11 +73,15 @@ ship() {
     ids[$svc]=$local_id
   done
 
-  # Keep what is running under rollback-<sha>, unless it is this same build.
+  # Keep the image each running container uses under rollback-<sha>, unless it
+  # is this same build. Not `latest`: a deploy stopped after loading leaves a
+  # `latest` that never ran.
   for svc in api web; do
-    remote_id=$(remote_image_id "$project-$svc:latest")
-    if [[ -n "$remote_id" && "$remote_id" != "${ids[$svc]}" ]]; then
-      remote "docker tag $project-$svc:latest $project-$svc:rollback-$sha" </dev/null
+    running=$(remote "docker ps -q --filter label=com.docker.compose.project=$project \
+      --filter label=com.docker.compose.service=$svc | head -n 1 \
+      | xargs -r docker inspect -f '{{.Image}}'" </dev/null)
+    if [[ -n "$running" && "$(remote_image_id "$running")" != "${ids[$svc]}" ]]; then
+      remote "docker tag $running $project-$svc:rollback-$sha" </dev/null
     fi
   done
 
