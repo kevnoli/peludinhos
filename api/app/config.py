@@ -20,6 +20,8 @@ class Config(BaseSettings):
     # Off only for plain-HTTP local development; the cookie is then `session`
     # instead of `__Host-session`.
     cookie_secure: bool = True
+    # /api/docs and /api/openapi.json; off in production (compose.yaml).
+    api_docs: bool = True
     # Master secret for CPF encryption and its blind index (spec §7). Lives on
     # a backup=0 mount, outside the database and the container's backups.
     secret_file: Path = Path("var/secret/master.key")

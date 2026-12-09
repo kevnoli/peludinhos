@@ -23,6 +23,7 @@ function ascii(s: string, max: number): string {
     .replace(/[^\x20-\x7E]/g, '')
     .trim()
     .slice(0, max)
+    .trimEnd()
 }
 
 function field(id: string, value: string): string {

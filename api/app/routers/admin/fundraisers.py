@@ -163,6 +163,10 @@ def set_raffle_sales(fundraiser_id: uuid.UUID, body: RaffleSales, session: Sessi
     sold = sorted(set(body.numbers) | owner.keys())
     if sold and sold[0] < 1:
         raise unprocessable("Os números começam em 1.")
+    # Closed sales are final: names can still be given or fixed, numbers can't
+    # be sold or freed (the draw is based on them).
+    if raffle.sales_closed_at and set(sold) != set(raffle.sold_numbers):
+        raise conflict("As vendas estão encerradas. Reabra as vendas para vender ou liberar números.")
     _check_numbers(raffle, sold)
     raffle.sold_numbers = sold
     raffle.buyers = body.buyers

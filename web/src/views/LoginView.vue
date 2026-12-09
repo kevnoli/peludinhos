@@ -13,13 +13,16 @@ const password = ref('')
 const error = ref('')
 const busy = ref(false)
 
+/** A path on this site: "//host" and "/\host" would point to another origin. */
+const isLocalPath = (p: string) => p.startsWith('/') && !p.startsWith('//') && !p.startsWith('/\\')
+
 async function submit() {
   busy.value = true
   error.value = ''
   try {
     await auth.login(email.value.trim(), password.value)
     const next =
-      typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/admin'
+      typeof route.query.next === 'string' && isLocalPath(route.query.next) ? route.query.next : '/admin'
     router.replace(next)
   } catch (e) {
     error.value = (e as Error).message

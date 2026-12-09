@@ -75,13 +75,16 @@ async function save() {
     <label class="field"><span>Chave Pix</span><input v-model="form.pix_key" required /></label>
     <div class="row">
       <label class="field"
-        ><span>Favorecido (como no banco)</span><input v-model="form.pix_holder" maxlength="25"
+        ><span>Favorecido (como no banco)</span><input v-model="form.pix_holder" maxlength="120"
       /></label>
       <label class="field"
         ><span>Cidade</span><input v-model="form.pix_city" maxlength="15" required
       /></label>
     </div>
-    <p class="muted small">Nome e cidade entram no QR code do Pix (até 25 e 15 letras, sem acento).</p>
+    <p class="muted small">
+      Nome e cidade entram no QR code do Pix sem acento. O nome vai nele só até a 25ª letra; a cidade tem até
+      15.
+    </p>
     <div class="row">
       <label class="field"><span>Contato adoção</span><input v-model="form.adoption_contact_name" /></label>
       <label class="field"
