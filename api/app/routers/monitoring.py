@@ -1,0 +1,80 @@
+"""Health check for the uptime monitor, and the tunnel that takes the web
+app's error reports to GlitchTip (app.monitoring)."""
+
+import json
+import logging
+from urllib.error import URLError
+from urllib.parse import urlsplit
+from urllib.request import Request as UrlRequest
+from urllib.request import urlopen
+
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
+from sqlmodel import text
+
+from app.auth import RateLimiter, client_ip
+from app.config import config
+from app.db import SessionDep
+
+router = APIRouter(prefix="/api/monitoring", tags=["monitoring"])
+log = logging.getLogger(__name__)
+
+MAX_ENVELOPE_BYTES = 256 * 1024
+envelope_limiter = RateLimiter(30)
+
+
+@router.get("/health")
+def health(session: SessionDep):
+    """Up when the API answers and the database runs a query."""
+    session.connection().execute(text("SELECT 1")).one()
+    return {"status": "ok"}
+
+
+def _envelope_target(dsn: str) -> tuple[str, str]:
+    """GlitchTip's envelope URL and auth header for a DSN
+    (`https://KEY@HOST/PROJECT_ID`)."""
+    parts = urlsplit(dsn)
+    project = parts.path.rstrip("/").rsplit("/", 1)[-1]
+    if not (parts.scheme and parts.hostname and parts.username and project.isdigit()):
+        raise ValueError("invalid DSN")
+    netloc = parts.hostname + (f":{parts.port}" if parts.port else "")
+    url = f"{parts.scheme}://{netloc}/api/{project}/envelope/"
+    return url, f"Sentry sentry_version=7, sentry_key={parts.username}, sentry_client=peludinhos-tunnel"
+
+
+def _forward(url: str, auth: str, data: bytes) -> None:
+    req = UrlRequest(
+        url,
+        data=data,
+        method="POST",
+        headers={"Content-Type": "application/x-sentry-envelope", "X-Sentry-Auth": auth},
+    )
+    try:
+        urlopen(req, timeout=5).close()
+    except (URLError, TimeoutError) as exc:
+        log.warning("GlitchTip did not take an error report: %s", exc)
+
+
+@router.post("/envelope", status_code=status.HTTP_204_NO_CONTENT)
+async def envelope(request: Request):
+    """The web app's Sentry `tunnel`. The browser's own DSN is a placeholder:
+    the envelope always goes to PELUDINHOS_WEB_SENTRY_DSN, whatever it says."""
+    if not config.web_sentry_dsn:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    if not envelope_limiter.hit(f"ip:{client_ip(request)}"):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitos relatórios de erro.")
+    body = await request.body()
+    if len(body) > MAX_ENVELOPE_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Relatório grande demais.")
+    first, _, rest = body.partition(b"\n")
+    try:
+        header = json.loads(first)
+        if not isinstance(header, dict):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Relatório inválido.") from None
+    url, auth = _envelope_target(config.web_sentry_dsn)
+    header["dsn"] = config.web_sentry_dsn
+    data = json.dumps(header).encode() + b"\n" + rest
+    await run_in_threadpool(_forward, url, auth, data)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
