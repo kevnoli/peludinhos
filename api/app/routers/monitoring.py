@@ -10,6 +10,8 @@ from urllib.request import urlopen
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from sqlmodel import text
 
 from app.auth import RateLimiter, client_ip
@@ -26,8 +28,17 @@ envelope_limiter = RateLimiter(30)
 @router.get("/health")
 def health(session: SessionDep):
     """Up when the API answers and the database runs a query. The release (the
-    public commit) lets a deploy check which version is serving."""
-    session.connection().execute(text("SELECT 1")).one()
+    public commit) lets a deploy check which version is serving.
+
+    A database that is down answers 503 instead of raising: the monitors still
+    see the failure, but a few seconds of restart (a deploy that recreates the
+    db container) doesn't open an issue in GlitchTip. Returned, not raised as an
+    HTTPException, which the Sentry SDK would report as an error."""
+    try:
+        session.connection().execute(text("SELECT 1")).one()
+    except OperationalError as exc:
+        log.warning("Health check: database unreachable: %s", exc.orig)
+        return JSONResponse({"status": "db_down"}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
     return {"status": "ok", "release": config.release}
 
 
