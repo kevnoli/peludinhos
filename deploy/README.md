@@ -30,9 +30,22 @@ bash deploy/ops.sh deploy
 docker compose exec api python -m app.cli invite   # envie o link: vale 24 h, para uma conta
 ```
 
-O deploy aplica as migrações antes de trocar os serviços e mantém os arquivos com hash do build anterior. A cópia do `index.html` para o preview de links é feita no mesmo build. A partir do checkout de deploy, `pnpm deploy:site` em `web/` executa o mesmo comando.
+O deploy aplica as migrações antes de trocar os serviços e mantém os arquivos com hash do build anterior. Se houver migração pendente, ele antes grava um dump do banco em `PELUDINHOS_BACKUP_DIR` (ou `PELUDINHOS_DATA_DIR`), como `pre-deploy-<data>.dump`, porque migrações não voltam sozinhas. A cópia do `index.html` para o preview de links é feita no mesmo build. A partir do checkout de deploy, `pnpm deploy:site` em `web/` executa o mesmo comando.
 
-Configure o vhost do proxy reverso (OpenResty ou nginx) com [openresty-location.conf](openresty-location.conf). Um endereço antigo usa [openresty-redirect.conf](openresty-redirect.conf). Com um nome do [myaddr](https://myaddr.tools), agende a atualização do IP: o myaddr desativa um IP sem atualização por 90 dias e libera o nome após 120. A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx do Compose confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
+### Servidor pequeno: build em outra máquina
+
+Com pouca memória (1 GB), o servidor não consegue construir as imagens. Nesse caso, publique de uma máquina de desenvolvimento com [ship.sh](ship.sh), que entra no servidor por SSH. Crie `deploy/ship.env` (ignorado pelo git):
+
+```sh
+PELUDINHOS_SHIP_SSH=root@IP_DO_SERVIDOR
+PELUDINHOS_SHIP_EXEC="pct exec ID_DO_CONTAINER --"   # só se o app roda num contêiner do Proxmox e o SSH chega ao host
+PELUDINHOS_SHIP_DIR=/opt/peludinhos
+PELUDINHOS_SHIP_URL=https://peludinhos-teste.example.com
+```
+
+`deploy/ship.sh` publica o `origin/main` (ou `deploy/ship.sh <commit>`, que precisa estar na `main`). O script constrói as imagens a partir do commit, e não da cópia de trabalho, com o commit como release. Antes de reiniciar qualquer coisa, ele marca as imagens em uso como `rollback-<commit>`, envia as novas e confere que o servidor tem exatamente essas imagens. Depois copia os arquivos e roda `ops.sh deploy --prebuilt`, que faz o dump antes de migrações pendentes. Por fim, confere que o endereço público responde com o novo commit em `/api/monitoring/health`. Para voltar: `deploy/ship.sh rollback rollback-<commit>` (ou `bash deploy/ops.sh rollback <tag>` no servidor). O rollback não desfaz migrações; para isso, restaure o dump.
+
+Configure o vhost do proxy reverso (OpenResty ou nginx) com [openresty-location.conf](openresty-location.conf). Um endereço antigo usa [openresty-redirect.conf](openresty-redirect.conf). Com um nome do [myaddr](https://myaddr.tools), agende a atualização do IP com [myaddr.sh](myaddr.sh) no host que guarda a chave: o myaddr desativa um IP sem atualização por 90 dias e libera o nome após 120 (veja o monitoramento abaixo). A porta publicada no servidor deve aceitar tráfego do proxy. No domínio de produção, configure o proxy da Cloudflare com TLS Full (strict). No vhost TLS, use `real_ip_header CF-Connecting-IP` com `set_real_ip_from` para as [faixas IPv4 e IPv6 publicadas pela Cloudflare](https://www.cloudflare.com/ips/). O nginx do Compose confia no endereço do OpenResty em `PELUDINHOS_EDGE_IP` e o uvicorn confia no IP fixo desse nginx. Se o subnet padrão `172.29.97.0/24` conflitar com outra rede, ajuste `PELUDINHOS_PROXY_SUBNET`, `PELUDINHOS_DYNAMIC_RANGE` e `PELUDINHOS_WEB_IP` juntos. O IP estático do nginx fica fora da faixa dinâmica.
 
 ## Backups e restauração
 
@@ -60,15 +73,19 @@ No GlitchTip, crie dois projetos, um para a API (Python/FastAPI) e um para o sit
 PELUDINHOS_SENTRY_DSN=https://CHAVE@glitchtip.example.com/1
 PELUDINHOS_WEB_SENTRY_DSN=https://CHAVE@glitchtip.example.com/2
 PELUDINHOS_HEARTBEAT_URL=https://glitchtip.example.com/api/0/organizations/ORG/heartbeat_check/ID/
+PELUDINHOS_TLS_HEARTBEAT_URL=https://glitchtip.example.com/api/0/organizations/ORG/heartbeat_check/ID2/
+PELUDINHOS_TLS_HOSTS="peludinhos-teste.example.com antigo.example.com"   # opcional; padrão: o nome de PELUDINHOS_PUBLIC_BASE_URL
 ```
 
 O navegador não fala com o GlitchTip: o site envia os erros para `/api/monitoring/envelope`, e a API os repassa ao projeto do site. Basta que o servidor alcance o GlitchTip, sem mudar a CSP. Nenhum dado de pessoas sai do app: os relatórios não levam usuário, cookies, corpo das requisições, query strings, parâmetros SQL nem variáveis locais. Construa as imagens com `--build-arg PELUDINHOS_RELEASE=$(git rev-parse --short HEAD)` para que cada erro mostre o commit em produção.
 
 Nos monitores de disponibilidade do GlitchTip, crie:
 
-- um GET para `https://peludinhos-teste.example.com/api/monitoring/health`, que responde `{"status":"ok"}` quando a API e o banco estão de pé;
+- um GET para `https://peludinhos-teste.example.com/api/monitoring/health`, que responde `{"status":"ok","release":"<commit>"}` quando a API e o banco estão de pé;
 - um GET para a página inicial, que passa pelo proxy reverso e pelo nginx;
-- um **Heartbeat** para o backup noturno, com intervalo de 2 horas. O GlitchTip não aceita intervalos acima de cerca de 9 horas, então o backup não avisa direto: cada `ops.sh nightly` bem-sucedido marca a hora, e `bash deploy/ops.sh heartbeat`, agendado de hora em hora no cron, faz o check-in só enquanto o último backup bom tiver menos de 25 horas. O host precisa do `curl`.
+- um **Heartbeat** para o backup noturno, com intervalo de 2 horas. O GlitchTip não aceita intervalos acima de cerca de 9 horas, então o backup não avisa direto: cada `ops.sh nightly` bem-sucedido marca a hora, e `bash deploy/ops.sh heartbeat`, agendado de hora em hora no cron, faz o check-in só enquanto o último backup bom tiver menos de 25 horas. O host precisa do `curl`;
+- um **Heartbeat** de 2 horas para os certificados: `bash deploy/ops.sh tls-heartbeat`, de hora em hora no cron, conecta em cada nome de `PELUDINHOS_TLS_HOSTS` pela porta 443, como um visitante, e faz o check-in só se todos os certificados forem válidos por mais 14 dias. Uma renovação que falhar avisa duas semanas antes de o site quebrar. O host precisa do `openssl`;
+- com myaddr, um **Heartbeat** de 2 horas para a atualização do IP. No host que guarda a chave, crie `/etc/default/peludinhos-myaddr` com `MYADDR_KEY_FILE`, `MYADDR_IP` (o IP público por onde os visitantes entram) e `MYADDR_HEARTBEAT_URL`, e agende `myaddr.sh update` a cada 6 horas e `myaddr.sh heartbeat` de hora em hora. O check-in só acontece enquanto a última atualização boa tiver menos de 25 horas, então uma falha isolada não avisa, mas um dia inteiro sem atualizar, sim.
 
 ## Publicar no próprio domínio
 

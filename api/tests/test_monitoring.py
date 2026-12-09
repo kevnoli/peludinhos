@@ -25,7 +25,7 @@ def envelope(dsn: str = "https://public@peludinhos.invalid/1") -> bytes:
 
 
 def test_health(client):
-    assert client.get("/api/monitoring/health").json() == {"status": "ok"}
+    assert client.get("/api/monitoring/health").json() == {"status": "ok", "release": "dev"}
 
 
 def test_envelope_target():

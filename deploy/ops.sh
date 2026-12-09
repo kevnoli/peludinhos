@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 env_file=${PELUDINHOS_ENV_FILE:-.env}
 if [[ -f "$env_file" ]]; then
   set -a
+  # shellcheck source=/dev/null
   source "$env_file"
   set +a
 fi
@@ -39,8 +40,12 @@ prepare() {
 }
 
 deploy() {
+  # --prebuilt: the images were built elsewhere and loaded here (deploy/ship.sh).
+  local prebuilt=${1:-}
   prepare
-  compose build api web
+  if [[ "$prebuilt" != --prebuilt ]]; then
+    compose build api web
+  fi
   if [[ -n "$(compose ps -q web)" ]]; then
     assets=$(mktemp -d "$PELUDINHOS_DATA_DIR/.assets.XXXXXXXX")
     trap 'rm -rf -- "$assets"' EXIT
@@ -52,13 +57,40 @@ deploy() {
   fi
   compose up -d --wait db
   compose run --rm --no-deps -T api test -s /secrets/master.key
+  dump_before_migrations
   compose run --rm --no-deps -T api alembic upgrade head
-  compose up -d --wait api web
+  compose up -d --wait --no-build api web
+}
+
+# Migrations don't roll back, so a deploy that brings any takes a dump first.
+dump_before_migrations() {
+  local current dump
+  current=$(compose run --rm --no-deps -T api alembic current 2>/dev/null)
+  # Empty on a fresh database, which has nothing to keep.
+  [[ -n "$current" && "$current" != *"(head)"* ]] || return 0
+  dump="${PELUDINHOS_BACKUP_DIR:-$PELUDINHOS_DATA_DIR}/pre-deploy-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+  compose exec -T db pg_dump -U peludinhos -d peludinhos --format=custom >"$dump"
+  echo "Migrations pending: database dumped to $dump"
+}
+
+# Puts back the images under TAG (a commit, or rollback-<commit> for the ones
+# that commit replaced). The database stays as it is.
+rollback() {
+  local tag=${1:-} svc
+  [[ -n "$tag" ]] || die "Usage: $0 rollback TAG"
+  for svc in api web; do
+    docker image inspect "$project-$svc:$tag" >/dev/null || die "No image $project-$svc:$tag."
+  done
+  for svc in api web; do
+    docker tag "$project-$svc:$tag" "$project-$svc:latest"
+  done
+  compose up -d --wait --no-build api web
 }
 
 load_restic() {
   : "${PELUDINHOS_RESTIC_ENV_FILE:?Set PELUDINHOS_RESTIC_ENV_FILE}"
   set -a
+  # shellcheck source=/dev/null
   source "$PELUDINHOS_RESTIC_ENV_FILE"
   set +a
   : "${RESTIC_REPOSITORY:?Set RESTIC_REPOSITORY}"
@@ -123,6 +155,27 @@ heartbeat() {
   curl -fsS -m 10 -o /dev/null -X POST "$PELUDINHOS_HEARTBEAT_URL"
 }
 
+# The certificates a visitor gets, through the reverse proxy. Run hourly with a
+# heartbeat monitor like the one above: it checks in only while every name's
+# certificate verifies and is good for 14 more days, so a failed renewal alerts
+# two weeks before the site breaks.
+tls_heartbeat() {
+  : "${PELUDINHOS_TLS_HEARTBEAT_URL:?Set PELUDINHOS_TLS_HEARTBEAT_URL}"
+  local hosts=${PELUDINHOS_TLS_HOSTS:-} host
+  if [[ -z "$hosts" ]]; then
+    hosts=${PELUDINHOS_PUBLIC_BASE_URL:?Set PELUDINHOS_PUBLIC_BASE_URL or PELUDINHOS_TLS_HOSTS}
+    hosts=${hosts#*://}
+    hosts=${hosts%%[/:]*}
+  fi
+  for host in $hosts; do
+    timeout 20 openssl s_client -connect "$host:443" -servername "$host" \
+      -verify_hostname "$host" -verify_return_error </dev/null 2>/dev/null \
+      | openssl x509 -noout -checkend $((14 * 86400)) >/dev/null 2>&1 \
+      || die "The certificate of $host fails to verify or expires within 14 days."
+  done
+  curl -fsS -m 10 -o /dev/null -X POST "$PELUDINHOS_TLS_HEARTBEAT_URL"
+}
+
 restore_backup() {
   prepare
   load_restic
@@ -157,9 +210,11 @@ restore_backup() {
 }
 
 case "${1:-}" in
-  deploy) deploy ;;
+  deploy) deploy "${2:-}" ;;
+  rollback) rollback "${2:-}" ;;
   nightly) nightly_monitored ;;
   heartbeat) heartbeat ;;
+  tls-heartbeat) tls_heartbeat ;;
   restore) restore_backup "${2:-latest}" ;;
-  *) die "Usage: $0 deploy | nightly | heartbeat | restore [snapshot]" ;;
+  *) die "Usage: $0 deploy [--prebuilt] | rollback TAG | nightly | heartbeat | tls-heartbeat | restore [snapshot]" ;;
 esac

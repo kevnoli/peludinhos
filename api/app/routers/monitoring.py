@@ -25,9 +25,10 @@ envelope_limiter = RateLimiter(30)
 
 @router.get("/health")
 def health(session: SessionDep):
-    """Up when the API answers and the database runs a query."""
+    """Up when the API answers and the database runs a query. The release (the
+    public commit) lets a deploy check which version is serving."""
     session.connection().execute(text("SELECT 1")).one()
-    return {"status": "ok"}
+    return {"status": "ok", "release": config.release}
 
 
 def _envelope_target(dsn: str) -> tuple[str, str]:
