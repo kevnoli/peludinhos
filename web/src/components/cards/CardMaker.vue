@@ -103,6 +103,9 @@ const seed = computed(() => {
   const v = Number(route.query.v)
   return Number.isInteger(v) && v > 0 ? v : undefined
 })
+// Only the poster has variations worth choosing; the other designs keep their default
+// look, even with a ?v chosen on the poster.
+const varies = computed(() => layout.value === 'poster')
 function choose(patch: { t?: string; l?: LayoutId; s?: CardFormat; f?: string; c?: string; v?: number }) {
   router.replace({ query: { ...route.query, ...patch } })
 }
@@ -155,7 +158,7 @@ async function renderOnce() {
       instagram: props.instagram,
     },
     {
-      seed: seed.value,
+      seed: varies.value ? seed.value : undefined,
       photoCrop: { ...crop },
       photoId: photoId.value,
       collageIds: collageIds.value,
@@ -335,7 +338,7 @@ function share() {
     <button v-if="cropped" class="link" @click="Object.assign(crop, CENTERED)">Centralizar</button>
   </details>
 
-  <div class="variation">
+  <div v-if="varies" class="variation">
     <button class="btn small ghost" :disabled="rendering" @click="choose({ v: newSeed() })">
       <PhDiceFive aria-hidden="true" />Outra versão
     </button>
