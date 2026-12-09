@@ -6,12 +6,14 @@ export type CardFormat = 'feed' | 'story'
 
 /**
  * Canvas height per format (the width is always 1080). `safeTop`/`safeBottom` keep
- * text and photos clear of what Instagram draws over stories (profile bar, reply box).
+ * text and photos clear of what Instagram draws over stories. The profile bar covers
+ * the top; on today's tall phones the reply box sits below the image, so the bottom
+ * only needs a small margin.
  */
 export const FORMATS: Record<CardFormat, { label: string; h: number; safeTop: number; safeBottom: number }> =
   {
     feed: { label: 'Feed 3:4', h: 1440, safeTop: 0, safeBottom: 0 },
-    story: { label: 'Stories 9:16', h: 1920, safeTop: 210, safeBottom: 250 },
+    story: { label: 'Stories 9:16', h: 1920, safeTop: 210, safeBottom: 100 },
   }
 
 /** Same values as the app's tokens (styles.css, spec §11). */
