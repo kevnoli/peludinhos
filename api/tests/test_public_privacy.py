@@ -4,7 +4,7 @@ private file URL, including inside list summaries."""
 
 from tests.helpers import image_bytes, new_animal, upload
 
-PHOTO = {"id", "caption", "url", "thumb_url", "width", "height", "is_cover", "position"}
+PHOTO = {"id", "caption", "url", "thumb_url", "width", "height", "is_cover", "position", "is_pdf"}
 ANIMAL = {
     "id",
     "slug",

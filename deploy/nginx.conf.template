@@ -58,7 +58,7 @@ server {
         include /etc/nginx/snippets/peludinhos-headers.conf;
         return 404;
     }
-    location ~ "^/photos/([a-f0-9]{32}(?:_480)?\.webp|[a-f0-9]{32}\.jpg)$" {
+    location ~ "^/photos/([a-f0-9]{32}(?:_480)?\.webp|[a-f0-9]{32}\.(?:jpg|pdf))$" {
         alias /srv/photos/$1;
         error_page 404 = @photo_missing;
         add_header Cache-Control "public, max-age=3600";

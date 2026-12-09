@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhLock, PhReceipt } from '@phosphor-icons/vue'
+import { PhFilePdf, PhLock, PhReceipt } from '@phosphor-icons/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
@@ -7,7 +7,15 @@ import { ask } from '@/lib/confirm'
 import { moneyInput, parseMoney, toDay, todayISO } from '@/lib/format'
 import { categoryLabel } from '@/lib/labels'
 import { api } from '@/services/api'
-import type { Animal, ExpenseAdmin, ExpenseCategory, Fundraiser, ID, NewExpense } from '@/types/models'
+import type {
+  Animal,
+  ExpenseAdmin,
+  ExpenseCategory,
+  Fundraiser,
+  ID,
+  NewExpense,
+  PhotoAdmin,
+} from '@/types/models'
 import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
 
 const props = defineProps<{ expenseId?: ID; animalId?: ID }>()
@@ -26,7 +34,7 @@ const description = ref('')
 const animalId = ref<ID | null>(props.animalId ?? null)
 const fundraiserId = ref<ID | null>(null)
 const receiptPublic = ref(false)
-const viewingReceipt = ref('')
+const viewingReceipt = ref<PhotoAdmin | null>(null)
 const removeReceipt = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const file = ref<File | null>(null)
@@ -70,9 +78,10 @@ const existingReceipt = computed(() => (removeReceipt.value ? null : original.va
 function clearPreview() {
   if (preview.value) URL.revokeObjectURL(preview.value)
 }
+const filePdf = computed(() => file.value?.type === 'application/pdf' || !!file.value?.name.match(/\.pdf$/i))
 watch(file, (selected) => {
   clearPreview()
-  preview.value = selected ? URL.createObjectURL(selected) : ''
+  preview.value = selected && !filePdf.value ? URL.createObjectURL(selected) : ''
 })
 onBeforeUnmount(clearPreview)
 
@@ -218,16 +227,22 @@ async function remove() {
       </label>
 
       <label class="field">
-        <span>{{ existingReceipt ? 'Trocar foto do recibo' : 'Foto do recibo (opcional)' }}</span>
-        <input ref="fileInput" type="file" accept="image/*,.heic,.heif" @change="chooseReceipt" />
+        <span>{{ existingReceipt ? 'Trocar recibo' : 'Recibo: foto ou PDF (opcional)' }}</span>
+        <input
+          ref="fileInput"
+          type="file"
+          accept="application/pdf,image/*,.heic,.heif"
+          @change="chooseReceipt"
+        />
       </label>
       <div v-if="file || existingReceipt" class="receipt">
         <img v-if="preview" :src="preview" alt="Prévia do recibo" />
+        <span v-else-if="file" class="pdf-name"><PhFilePdf aria-hidden="true" /> {{ file.name }}</span>
         <button
           v-else-if="existingReceipt"
           type="button"
           class="text-action"
-          @click="viewingReceipt = existingReceipt.url"
+          @click="viewingReceipt = existingReceipt"
         >
           <PhReceipt aria-hidden="true" /> Ver recibo
         </button>
@@ -250,9 +265,11 @@ async function remove() {
   </BottomSheet>
   <PhotoViewer
     v-if="viewingReceipt"
-    :src="viewingReceipt"
+    :src="viewingReceipt.url"
     alt="Recibo do gasto"
-    @close="viewingReceipt = ''"
+    :document="viewingReceipt.is_pdf"
+    filename="recibo.pdf"
+    @close="viewingReceipt = null"
   />
 </template>
 
@@ -290,6 +307,13 @@ fieldset {
   width: 1.2rem;
   min-height: 1.2rem;
   margin: 0;
+}
+.pdf-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .receipt img {
   width: 6rem;

@@ -37,6 +37,8 @@ export interface Photo {
   url: string
   /** 480px WebP. */
   thumb_url: string
+  /** A receipt sent as PDF: `url` and `thumb_url` are the PDF itself, width and height are 0. */
+  is_pdf: boolean
   width: number
   height: number
   caption: string

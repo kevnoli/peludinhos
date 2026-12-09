@@ -17,6 +17,9 @@ from pathlib import Path
 
 import pillow_heif
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PyPdfError
+from pypdf.generic import NameObject
 from sqlalchemy import event, inspect
 from sqlmodel import Session, select
 
@@ -36,7 +39,8 @@ VARIANTS = {
     "480": ("_480.webp", 480, "WEBP"),
     "og": (".jpg", 1200, "JPEG"),
 }
-_PHOTO_FILENAME = re.compile(r"([0-9a-f]{32})(?:\.webp|_480\.webp|\.jpg)")
+PDF_SUFFIX = ".pdf"
+_PHOTO_FILENAME = re.compile(r"([0-9a-f]{32})(?:\.webp|_480\.webp|\.jpg|\.pdf)")
 
 
 def public_dir() -> Path:
@@ -53,7 +57,8 @@ def ensure_dirs() -> None:
 
 
 def file_names(path: str) -> list[str]:
-    return [path + suffix for suffix, _, _ in VARIANTS.values()]
+    """Every file a photo may have; a PDF receipt has only the last one."""
+    return [path + suffix for suffix, _, _ in VARIANTS.values()] + [path + PDF_SUFFIX]
 
 
 class BadImage(ValueError):
@@ -108,6 +113,53 @@ def process_upload(data: bytes) -> tuple[str, int, int]:
             if variant == "1600":
                 width, height = img.size
     return path, width, height
+
+
+def is_pdf(data: bytes) -> bool:
+    return data.startswith(b"%PDF-")
+
+
+# Catalog and page entries dropped from a receipt: XMP metadata, editor data and
+# anything that runs when the file opens. Pages, fonts and images stay.
+_PDF_ROOT_DROP = ("/Metadata", "/PieceInfo", "/OpenAction", "/AA", "/Names", "/AcroForm")
+_PDF_PAGE_DROP = ("/Metadata", "/PieceInfo", "/AA")
+
+
+def clean_pdf(data: bytes) -> bytes:
+    """Rewrite a PDF without its document info (author, creator...), XMP
+    metadata, scripts or form fields. Encrypted files open only with an
+    empty password (banks lock editing, not reading) and are saved unlocked."""
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise BadImage("PDF protegido por senha. Envie o PDF sem senha ou uma foto do recibo.")
+        writer = PdfWriter(clone_from=reader)
+        writer.metadata = None
+        root = writer.root_object
+        for key in _PDF_ROOT_DROP:
+            root.pop(NameObject(key), None)
+        for page in writer.pages:
+            for key in _PDF_PAGE_DROP:
+                page.pop(NameObject(key), None)
+        if not writer.pages:
+            raise BadImage("O PDF não tem páginas.")
+        out = io.BytesIO()
+        writer.write(out)
+    except BadImage:
+        raise
+    except (PyPdfError, ValueError, KeyError, TypeError, OSError, RecursionError) as e:
+        raise BadImage("Não foi possível ler o PDF.") from e
+    return out.getvalue()
+
+
+def store_pdf(data: bytes) -> str:
+    """Write a PDF receipt, without metadata, to the private folder. Returns its path."""
+    clean = clean_pdf(data)
+    ensure_dirs()
+    path = uuid.uuid4().hex
+    with media_lock():
+        (private_dir() / (path + PDF_SUFFIX)).write_bytes(clean)
+    return path
 
 
 def should_be_public(photo: Photo) -> bool:
@@ -239,23 +291,34 @@ def _release_on_close(session: Session, transaction) -> None:
 # --- response models --------------------------------------------------------
 
 
+def _public_urls(photo: Photo) -> tuple[str, str]:
+    if photo.is_pdf:
+        url = f"/photos/{photo.path}{PDF_SUFFIX}"
+        return url, url
+    return f"/photos/{photo.path}.webp", f"/photos/{photo.path}_480.webp"
+
+
 def photo_read(photo: Photo) -> PhotoRead:
+    url, thumb = _public_urls(photo)
     return PhotoRead(
         id=photo.id,
         caption=photo.caption,
-        url=f"/photos/{photo.path}.webp",
-        thumb_url=f"/photos/{photo.path}_480.webp",
+        url=url,
+        thumb_url=thumb,
         width=photo.width,
         height=photo.height,
         is_cover=photo.is_cover,
         position=photo.position,
+        is_pdf=photo.is_pdf,
     )
 
 
 def photo_admin_read(photo: Photo) -> PhotoAdminRead:
     """Admin always gets URLs that work, public or not."""
     if should_be_public(photo):
-        url, thumb = f"/photos/{photo.path}.webp", f"/photos/{photo.path}_480.webp"
+        url, thumb = _public_urls(photo)
+    elif photo.is_pdf:
+        url = thumb = f"/api/admin/files/{photo.id}"
     else:
         url, thumb = f"/api/admin/files/{photo.id}?v=1600", f"/api/admin/files/{photo.id}?v=480"
     return PhotoAdminRead(
@@ -267,6 +330,7 @@ def photo_admin_read(photo: Photo) -> PhotoAdminRead:
         height=photo.height,
         is_cover=photo.is_cover,
         position=photo.position,
+        is_pdf=photo.is_pdf,
         owner_kind=photo.owner_kind,
         animal_id=photo.animal_id,
         bazaar_item_id=photo.bazaar_item_id,

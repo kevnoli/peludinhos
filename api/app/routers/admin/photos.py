@@ -24,7 +24,7 @@ from app.models.bazaar import MAX_BAZAAR_PHOTOS, BazaarItem
 from app.models.expense import Expense
 from app.models.photo import GALLERY_KINDS, Photo, PhotoAdminRead, PhotoOwnerKind, PhotoUpdate
 from app.models.timeline import TimelineEntry
-from app.photos import BadImage, photo_admin_read, process_upload
+from app.photos import BadImage, is_pdf, photo_admin_read, process_upload, store_pdf
 from app.routers.admin import admin_router
 
 router = admin_router("/photos")
@@ -74,7 +74,8 @@ async def upload_photo(
     caption: Annotated[str, Form(max_length=300)] = "",
 ):
     """Gallery photos (animal or bazaar item) are public at once; timeline and
-    receipt photos stay private until their entry or expense makes them public."""
+    receipt photos stay private until their entry or expense makes them public.
+    A receipt may also be a PDF, kept as sent."""
     data = await read_limited(file)
     return await run_in_threadpool(_save_photo, session, data, owner_kind, animal_id, bazaar_item_id, caption)
 
@@ -112,10 +113,20 @@ def _save_photo(
     existing = _gallery(session, photo)
     if owner_kind == PhotoOwnerKind.bazaar and len(existing) >= MAX_BAZAAR_PHOTOS:
         raise unprocessable(f"Cada item do bazar tem até {MAX_BAZAAR_PHOTOS} fotos.")
-    try:
-        photo.path, photo.width, photo.height = process_upload(data)
-    except BadImage as e:
-        raise unprocessable(str(e)) from e
+    if is_pdf(data):
+        if owner_kind != PhotoOwnerKind.receipt:
+            raise unprocessable("PDF só é aceito em recibos. Envie uma foto (JPEG, PNG, WebP ou HEIC).")
+        try:
+            photo.path, photo.is_pdf = store_pdf(data), True
+        except BadImage as e:
+            raise unprocessable(str(e)) from e
+    else:
+        try:
+            photo.path, photo.width, photo.height = process_upload(data)
+        except BadImage as e:
+            if owner_kind == PhotoOwnerKind.receipt:
+                raise unprocessable("Envie um PDF ou uma foto (JPEG, PNG, WebP ou HEIC).") from e
+            raise unprocessable(str(e)) from e
     if owner_kind in GALLERY_KINDS:
         photo.position = max((p.position or 0 for p in existing), default=-1) + 1
         photo.is_cover = not any(p.is_cover for p in existing)
