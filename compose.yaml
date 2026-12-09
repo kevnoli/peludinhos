@@ -1,6 +1,14 @@
+# Container logs (docker logs) are capped, so they can't fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   db:
     image: postgres:17
+    logging: *logging
     environment:
       POSTGRES_USER: peludinhos
       POSTGRES_DB: peludinhos
@@ -17,6 +25,7 @@ services:
   api:
     build:
       target: api
+    logging: *logging
     env_file:
       - path: ${PELUDINHOS_ERASURE_ENV_FILE:-./deploy/erasures.env}
         required: false
@@ -55,6 +64,7 @@ services:
   web:
     build:
       target: web
+    logging: *logging
     environment:
       PELUDINHOS_EDGE_IP: ${PELUDINHOS_EDGE_IP:-127.0.0.1}
     depends_on:

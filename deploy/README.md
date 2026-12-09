@@ -77,6 +77,8 @@ PELUDINHOS_TLS_HEARTBEAT_URL=https://glitchtip.example.com/api/0/organizations/O
 PELUDINHOS_TLS_HOSTS="peludinhos-teste.example.com antigo.example.com"   # opcional; padrão: o nome de PELUDINHOS_PUBLIC_BASE_URL
 ```
 
+Além dos erros, os avisos e erros que a API registra com o `logging` do Python vão para os Logs do GlitchTip (um erro também abre um issue). Os logs de nível info e os acessos do nginx ficam só no `docker logs`, que o Compose limita a 3 arquivos de 10 MB por contêiner.
+
 O navegador não fala com o GlitchTip: o site envia os erros para `/api/monitoring/envelope`, e a API os repassa ao projeto do site. Basta que o servidor alcance o GlitchTip, sem mudar a CSP. Nenhum dado de pessoas sai do app: os relatórios não levam usuário, cookies, corpo das requisições, query strings, parâmetros SQL nem variáveis locais. Construa as imagens com `--build-arg PELUDINHOS_RELEASE=$(git rev-parse --short HEAD)` para que cada erro mostre o commit em produção.
 
 Nos monitores de disponibilidade do GlitchTip, crie:
