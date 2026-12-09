@@ -9,6 +9,7 @@ import {
   drawCover,
   drawLogo,
   fitFont,
+  fitTitle,
   bone,
   fish,
   heart,
@@ -139,13 +140,24 @@ async function posterChrome(g: G, c: CardContent, brand: string, v: Variation, f
     g.fillStyle = C.brown
   }
   g.fillText(c.kicker, W / 2, 125 + T)
-  fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 138, 70, W - 140)
+  // long names (bazar items) wrap to more lines, pushing the photo down
+  const name = fitTitle(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, {
+    start: 138,
+    oneLineMin: 96,
+    min: 56,
+    maxWidth: W - 140,
+    maxLines: 3,
+  })
+  const nameLH = Math.round(name.px * 1.2)
+  const firstBaseline = 160 + Math.round(name.px * 0.8) + T
   g.lineWidth = 14
   g.strokeStyle = C.white
   g.lineJoin = 'round'
-  g.strokeText(c.name, W / 2, 270 + T)
   g.fillStyle = c.theme.accent === C.yellow ? C.brown : c.theme.accent
-  g.fillText(c.name, W / 2, 270 + T)
+  // all the white outlines first, so one line's outline never covers the other's letters
+  name.lines.forEach((line, i) => g.strokeText(line, W / 2, firstBaseline + i * nameLH))
+  name.lines.forEach((line, i) => g.fillText(line, W / 2, firstBaseline + i * nameLH))
+  const nameBottom = firstBaseline + (name.lines.length - 1) * nameLH + Math.round(30 + name.px * 0.15)
 
   // measure everything below the photo first, then give the photo the rest
   const fh = qr ? 240 : 150
@@ -155,7 +167,7 @@ async function posterChrome(g: G, c: CardContent, brand: string, v: Variation, f
   g.font = '700 34px Nunito, sans-serif'
   const info = c.info ? wrapLines(g, c.info, W - 140, 2) : []
   const contentH = chips.height + (info.length ? 24 + info.length * 44 : 0) + (c.progress ? 30 + 26 + 50 : 0)
-  const top = 320 + T
+  const top = nameBottom
   // 40 between the photo block and the chips; 40 between the content and the band
   const room = fy - 40 - contentH - 40 - top
 
@@ -412,14 +424,24 @@ const collage: CardLayout = {
       g.fillText(c.headline.lead, left + 14, y)
       y -= 62
     }
-    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 104, 60, W - 120)
-    const nameW = g.measureText(c.name).width
-    g.fillText(c.name, Math.min(left + 14, (W - nameW) / 2), y)
+    const name = fitTitle(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, {
+      start: 104,
+      oneLineMin: 72,
+      min: 52,
+      maxWidth: W - 120,
+      maxLines: 2,
+    })
+    const nameSize = name.px
+    const nameLH = Math.round(nameSize * 1.2)
+    const nameW = Math.max(...name.lines.map((l) => g.measureText(l).width))
+    // the lines stack upwards from y, the last one on it
+    const nameX = Math.min(left + 14, (W - nameW) / 2)
+    name.lines.forEach((line, i) => g.fillText(line, nameX, y - (name.lines.length - 1 - i) * nameLH))
     noShadow()
 
     // brand pill above the name
     const brandH = 110
-    const brandY = y - nameSize * 1.05 - brandH - 16
+    const brandY = y - (name.lines.length - 1) * nameLH - nameSize * 1.05 - brandH - 16
     g.font = '600 40px Fredoka, sans-serif'
     const brandW = 24 + 84 + 16 + g.measureText('Peludinhos').width + 32
     const bx = (W - brandW) / 2
@@ -520,8 +542,18 @@ const photoLayout: CardLayout = {
     const sideW = W - pad * 2 - 360
     const kickerH = 58
     const kickerY = 40 + T
-    const nameSize = fitFont(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, 124, 44, sideW)
-    const nameH = Math.round(nameSize * 1.42) // Pacifico descenders (p, g, j) are deep
+    const name = fitTitle(g, c.name, (px) => `400 ${px}px Pacifico, cursive`, {
+      start: 124,
+      oneLineMin: 72,
+      min: 48,
+      maxWidth: sideW,
+      maxLines: 3,
+    })
+    const nameSize = name.px
+    const nameLH = Math.round(nameSize * 1.2)
+    const nameW = Math.max(...name.lines.map((l) => g.measureText(l).width))
+    // Pacifico descenders (p, g, j) are deep
+    const nameH = Math.round(nameSize * 1.42) + (name.lines.length - 1) * nameLH
     const chipFont = '600 30px Fredoka, sans-serif'
     const chipH = 50
     const chipColors = rotate(c.theme.chipColors, v.chipOffset).map((col) =>
@@ -530,8 +562,7 @@ const photoLayout: CardLayout = {
     const chipText = (bg: string) => (bg.startsWith('rgba(255') ? C.brown : C.white)
     const chips = layoutChips(g, c.chips, W - pad * 2, chipFont, chipH, 10)
     // the chip row under the pill must stop short of the name beside it
-    g.font = `400 ${nameSize}px Pacifico, cursive`
-    const topChipsW = W - pad * 2 - g.measureText(c.name).width - 40
+    const topChipsW = W - pad * 2 - nameW - 40
     const chipsOnTop =
       c.chips.length > 0 && layoutChips(g, c.chips, topChipsW, chipFont, chipH, 10).rows.length === 1
     const topChipsY = 148 + T
@@ -584,7 +615,7 @@ const photoLayout: CardLayout = {
     g.font = `400 ${nameSize}px Pacifico, cursive`
     g.fillStyle = C.white
     g.textAlign = 'left'
-    g.fillText(c.name, pad, kickerY + kickerH + nameSize * 0.98)
+    name.lines.forEach((line, i) => g.fillText(line, pad, kickerY + kickerH + nameSize * 0.98 + i * nameLH))
     if (chipsOnTop)
       drawChips(g, chips.rows, {
         x: 40, // right edge flush with the brand pill's

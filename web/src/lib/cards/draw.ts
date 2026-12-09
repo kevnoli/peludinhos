@@ -356,6 +356,45 @@ export function fitFont(
   return px
 }
 
+/**
+ * Fits a title in `maxWidth`: one line, shrinking from `start` down to `oneLineMin`; then
+ * word-wrapped to the fewest lines (up to `maxLines`) that fit without shrinking much
+ * further, the last allowed line count shrinking on down to `min`; at `min`, whatever
+ * still doesn't fit is ellipsized. Leaves the font set to the size used.
+ */
+export function fitTitle(
+  g: G,
+  text: string,
+  font: (px: number) => string,
+  opts: { start: number; oneLineMin: number; min: number; maxWidth: number; maxLines: number },
+): { px: number; lines: string[] } {
+  const { start, oneLineMin, min, maxWidth, maxLines } = opts
+  const fits = (lines: string[]) => lines.every((l) => g.measureText(l).width <= maxWidth)
+  for (let px = start; px >= oneLineMin; px -= 4) {
+    g.font = font(px)
+    if (fits([text])) return { px, lines: [text] }
+  }
+  // a dash between words stays at the end of a line ("Título -" / "Autor"), never starts one
+  const JOIN = '\u2060'
+  const glued = text.replace(/ ([-–—]) /g, `${JOIN}$1 `)
+  const wrap = (n: number) => wrapLines(g, glued, maxWidth, n).map((l) => l.replaceAll(JOIN, ' '))
+  for (let n = 2; n <= maxLines; n++) {
+    const floor = n === maxLines ? min : Math.max(min, oneLineMin - 20)
+    for (let px = oneLineMin; px >= floor; px -= 4) {
+      g.font = font(px)
+      const lines = wrap(n + 1)
+      if (lines.length <= n && fits(lines)) return { px, lines }
+    }
+  }
+  g.font = font(min)
+  const lines = wrap(maxLines).map((l) => {
+    // a single word wider than the line
+    while (g.measureText(l).width > maxWidth && l.length > 1) l = `${l.slice(0, -2)}…`
+    return l
+  })
+  return { px: min, lines }
+}
+
 /** Word-wraps `text` to at most `maxLines` lines (last one ellipsized). Uses the current font. */
 export function wrapLines(g: G, text: string, maxWidth: number, maxLines: number): string[] {
   const words = text.split(/\s+/).filter(Boolean)
