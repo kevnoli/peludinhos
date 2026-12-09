@@ -259,3 +259,26 @@ def test_raffle_draw(admin_client, client):
     admin_client.put(f"{url}/raffle/prizes/1/winner", json={"number": None})
     r = admin_client.post(f"{url}/raffle/reopen")
     assert r.status_code == 200 and r.json()["raffle"]["sales_closed_at"] is None
+
+
+def test_raffle_sales_are_final_once_closed(admin_client):
+    f = admin_client.post(
+        "/api/admin/fundraisers", json={"type": "vaquinha", "title": "Rifa", "raffle": RAFFLE}
+    ).json()
+    url = f"/api/admin/fundraisers/{f['id']}"
+    ana = {"name": "Ana", "numbers": [6]}
+    assert admin_client.put(f"{url}/raffle/sales", json={"buyers": [ana], "numbers": [7]}).status_code == 200
+    admin_client.post(f"{url}/raffle/close")
+    # No selling or freeing numbers after the close.
+    more = {"buyers": [ana], "numbers": [7, 8]}
+    assert admin_client.put(f"{url}/raffle/sales", json=more).status_code == 409
+    assert admin_client.put(f"{url}/raffle/sales", json={"buyers": [ana]}).status_code == 409
+    # A nameless number can still get a buyer, and names can be fixed.
+    named = {"buyers": [ana | {"name": "Ana Souza"}, {"name": "Bia", "numbers": [7]}]}
+    r = admin_client.put(f"{url}/raffle/sales", json=named)
+    assert r.status_code == 200, r.text
+    assert r.json()["raffle"]["sold_numbers"] == [6, 7]
+    assert [b["name"] for b in r.json()["raffle"]["buyers"]] == ["Ana Souza", "Bia"]
+    # Reopening allows sales again.
+    admin_client.post(f"{url}/raffle/reopen")
+    assert admin_client.put(f"{url}/raffle/sales", json=more).status_code == 200

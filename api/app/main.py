@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.config import config
 from app.photos import ensure_dirs
 from app.routers import animals, auth, bazaar, fundraisers, preview, reports, settings
 from app.routers.admin import adoptions as admin_adoptions
@@ -18,7 +19,13 @@ from app.routers.admin import trash as admin_trash
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
-app = FastAPI(title="Peludinhos API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+# The interactive docs list every admin route; production turns them off.
+app = FastAPI(
+    title="Peludinhos API",
+    docs_url="/api/docs" if config.api_docs else None,
+    openapi_url="/api/openapi.json" if config.api_docs else None,
+    redoc_url=None,
+)
 
 
 @app.middleware("http")

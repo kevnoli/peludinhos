@@ -50,6 +50,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSR
 | `PUBLIC_BASE_URL` | `http://localhost:5173` (usado no `og:image`) |
 | `INDEX_HTML` | `var/index.html` (o `index.html` do build, para a rota de preview) |
 | `COOKIE_SECURE` | `true` |
+| `API_DOCS` | `true` (`/api/docs` e `/api/openapi.json`; o `compose.yaml` desliga em produção) |
 | `SECRET_FILE` | `var/secret/master.key` (segredo mestre dos CPFs; fora dos backups, com cópia própria no gerenciador de senhas) |
 | `ERASURE_LIST` | `var/secret/erasures.txt` (ids de pessoas apagadas, ao lado do segredo) |
 | `ERASURE_UPLOAD_CMD` | vazio; em produção, o comando que copia a lista para o B2 (ex.: `restic backup --tag erasures`; o caminho da lista vai no fim) |

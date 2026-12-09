@@ -76,10 +76,18 @@ const animals = computed(() => {
   let list = ofSpecies.value
   if (selected.value === 'help') list = list.filter(needsHelp)
   else if (selected.value !== 'all') list = list.filter((a) => a.status === selected.value)
-  const term = q.value.trim().toLowerCase()
-  if (term) list = list.filter((a) => a.name.toLowerCase().includes(term))
+  const term = searchable(q.value.trim())
+  if (term) list = list.filter((a) => searchable(a.name).includes(term))
   return [...list].sort((a, b) => rank(a) - rank(b) || lastUpdate(b) - lastUpdate(a))
 })
+
+/** Lower case without accents, so "kaio cesar" finds "Kaio César". */
+function searchable(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+}
 
 // Default order: needs help → up for adoption → the other statuses (statusOrder);
 // within a group, most recently updated first.

@@ -23,6 +23,7 @@ services:
     environment:
       PELUDINHOS_DATABASE_URL: postgresql+psycopg://peludinhos:${PELUDINHOS_DB_PASSWORD}@db/peludinhos
       PELUDINHOS_PUBLIC_BASE_URL: ${PELUDINHOS_PUBLIC_BASE_URL:?Set PELUDINHOS_PUBLIC_BASE_URL}
+      PELUDINHOS_API_DOCS: "false"
       PELUDINHOS_MEDIA_DIR: /media
       PELUDINHOS_INDEX_HTML: /app/index.html
       PELUDINHOS_SECRET_FILE: /secrets/master.key

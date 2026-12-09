@@ -9,7 +9,8 @@ from app.models.person import normalize_whatsapp
 
 class SettingsBase(SQLModel):
     pix_key: str = Field(default="", max_length=100)
-    pix_holder: str = Field(default="", max_length=25)  # BR Code limit
+    # Shown in full; the Pix payload cuts it to the BR Code's 25 characters.
+    pix_holder: str = Field(default="", max_length=120)
     pix_city: str = Field(default="VITORIA DA CONQ", max_length=15)  # BR Code limit
     adoption_contact_name: str = Field(default="", max_length=80)
     adoption_contact_phone: str = Field(default="", max_length=20)

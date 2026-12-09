@@ -1,6 +1,6 @@
 # Deploy da Peludinhos
 
-O Compose executa Postgres, FastAPI e nginx. API e banco ficam na rede interna. O nginx publica a porta usada pelo OpenResty. Os dois contêineres da aplicação usam o mesmo build do frontend.
+O Compose executa Postgres, FastAPI e nginx. API e banco ficam na rede interna. O nginx publica a porta usada pelo OpenResty. Os dois contêineres da aplicação usam o mesmo build do frontend. O nginx comprime o texto (gzip) e envia os cabeçalhos de segurança de [nginx-headers.conf](nginx-headers.conf), mais a CSP das páginas de [nginx-page-headers.conf](nginx-page-headers.conf); o proxy reverso não precisa repeti-los. A documentação interativa da API (`/api/docs`) fica desligada em produção.
 
 ## Preparar o servidor
 

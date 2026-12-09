@@ -40,9 +40,10 @@ def test_animal_preview_tags(admin_client, client):
 def test_unknown_or_deleted_slug_gets_static_index(admin_client, client):
     a = new_animal(admin_client)
     admin_client.delete(f"/api/admin/animals/{a['id']}")
-    assert client.get("/animais/billi").text == INDEX
+    r = client.get("/animais/billi")
+    assert r.status_code == 404 and r.text == INDEX
     r = client.get("/animais/nada")
-    assert r.text == INDEX and r.headers["cache-control"] == "no-store"
+    assert r.status_code == 404 and r.text == INDEX and r.headers["cache-control"] == "no-store"
 
 
 def test_bazaar_preview_tags(admin_client, client):
@@ -57,4 +58,5 @@ def test_bazaar_preview_tags(admin_client, client):
     admin_client.patch(f"/api/admin/bazaar/{item['id']}", json={"status": "sold"})
     assert 'content="Vendido · Couro"' in client.get("/bazar/coleira").text
     admin_client.delete(f"/api/admin/bazaar/{item['id']}")
-    assert client.get("/bazar/coleira").text == INDEX
+    r = client.get("/bazar/coleira")
+    assert r.status_code == 404 and r.text == INDEX

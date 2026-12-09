@@ -29,4 +29,6 @@ USER app
 
 FROM nginx:1.28-alpine AS web
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY deploy/nginx-headers.conf /etc/nginx/snippets/peludinhos-headers.conf
+COPY deploy/nginx-page-headers.conf /etc/nginx/snippets/peludinhos-page-headers.conf
 COPY --from=frontend /src/web/dist/ /usr/share/nginx/html/

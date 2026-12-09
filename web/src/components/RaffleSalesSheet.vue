@@ -19,6 +19,9 @@ const emit = defineEmits<{ close: []; saved: [fundraiser: Fundraiser] }>()
 
 const raffle = computed(() => props.fundraiser.raffle)
 const price = computed(() => raffle.value.price_cents)
+// After "Encerrar vendas" the sold numbers are final: no selling or freeing,
+// but the nameless ones can still get a buyer and names can be corrected.
+const salesClosed = computed(() => !!raffle.value.sales_closed_at)
 
 const original = raffle.value.buyers ?? []
 const buyers = ref<RaffleBuyer[]>(original.map((b) => ({ ...b, numbers: [...b.numbers] })))
@@ -49,8 +52,10 @@ const states = computed<NumberState[]>(() =>
   Array.from({ length: raffle.value.number_count }, (_, i) => {
     const n = i + 1
     const owner = ownerOf.value.get(n)
+    const sold = !!owner || loose.value.has(n)
     return {
-      sold: !!owner || loose.value.has(n),
+      sold,
+      disabled: salesClosed.value && !sold,
       loose: loose.value.has(n),
       picked: selected.value.has(n),
       ring: !!owner && owner === focused.value,
@@ -69,6 +74,7 @@ function tap(n: number) {
     return
   }
   if (owner) return // finish the picked numbers first
+  if (salesClosed.value && !loose.value.has(n)) return
   focused.value = null
   const next = new Set(selected.value)
   if (!next.delete(n)) next.add(n)
@@ -152,6 +158,7 @@ async function edit(b: RaffleBuyer) {
 }
 
 function freeNumber(b: RaffleBuyer, n: number) {
+  if (salesClosed.value) return
   b.numbers = b.numbers.filter((x) => x !== n)
   if (!b.numbers.length) removeBuyer(b)
 }
@@ -246,7 +253,10 @@ async function submit() {
     </div>
 
     <template v-if="tab === 'numbers'">
-      <p class="muted hint">
+      <p v-if="salesClosed" class="muted hint">
+        Vendas encerradas: os números vendidos não mudam mais. Dá para dizer quem comprou os sem nome.
+      </p>
+      <p v-else class="muted hint">
         Toque nos números que alguém comprou e diga quem foi. Num número vendido, veja de quem é.
       </p>
       <RaffleGrid :states="states" label="Números da rifa" @tap="tap" />
@@ -291,7 +301,12 @@ async function submit() {
           <button v-if="pickedFree.length" type="button" class="btn small ghost" @click="sellNameless">
             Sem nome
           </button>
-          <button v-if="pickedLoose.length" type="button" class="btn small ghost" @click="release">
+          <button
+            v-if="pickedLoose.length && !salesClosed"
+            type="button"
+            class="btn small ghost"
+            @click="release"
+          >
             Liberar
           </button>
         </div>
@@ -348,13 +363,13 @@ async function submit() {
                 @input="b.whatsapp = normalizeWhatsapp(($event.target as HTMLInputElement).value) || null"
               />
             </label>
-            <p class="muted small">Toque no × para liberar um número.</p>
+            <p v-if="!salesClosed" class="muted small">Toque no × para liberar um número.</p>
             <div class="chips">
               <span v-for="n in b.numbers" :key="n" class="chip">
                 {{ n }}
                 <PhTrophy v-if="prizeOf.has(n)" weight="fill" aria-label="sorteado" />
                 <button
-                  v-else
+                  v-else-if="!salesClosed"
                   type="button"
                   class="x"
                   :aria-label="`Liberar o número ${n}`"
@@ -366,7 +381,12 @@ async function submit() {
             </div>
             <div class="row-actions">
               <button type="button" class="btn small" @click="editing = null">Pronto</button>
-              <button v-if="!hasWinner(b)" type="button" class="btn small ghost" @click="removeBuyer(b)">
+              <button
+                v-if="!hasWinner(b) && !salesClosed"
+                type="button"
+                class="btn small ghost"
+                @click="removeBuyer(b)"
+              >
                 Remover e liberar números
               </button>
             </div>

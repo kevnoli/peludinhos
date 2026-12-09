@@ -31,6 +31,8 @@ docs/brand/**
 !deploy/
 deploy/**
 !deploy/nginx.conf.template
+!deploy/nginx-headers.conf
+!deploy/nginx-page-headers.conf
 **/__pycache__
 **/.env
 **/*.env

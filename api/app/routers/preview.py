@@ -1,6 +1,7 @@
 """Link previews (spec §9): WhatsApp doesn't run JavaScript, so nginx sends
 /animais/{slug} and /bazar/{slug} here and gets the built index.html with
-that page's og: tags. Unknown or deleted slugs get the static index.html unchanged."""
+that page's og: tags. Unknown or deleted slugs get the static index.html
+unchanged, with a 404 so search engines don't keep them."""
 
 import re
 from functools import lru_cache
@@ -60,7 +61,7 @@ def animal_preview(slug: str, session: SessionDep):
     headers = {"Cache-Control": "no-store"}
     animal = session.exec(select(Animal).where(Animal.slug == slug)).first()
     if animal is None:
-        return HTMLResponse(html, headers=headers)
+        return HTMLResponse(html, status_code=status.HTTP_404_NOT_FOUND, headers=headers)
     base = config.public_base_url.rstrip("/")
     photos = gallery(session, [animal.id]).get(animal.id, [])
     cover = next((p for p in photos if p.is_cover), photos[0] if photos else None)
@@ -80,7 +81,7 @@ def bazaar_preview(slug: str, session: SessionDep):
     headers = {"Cache-Control": "no-store"}
     item = session.exec(select(BazaarItem).where(BazaarItem.slug == slug)).first()
     if item is None:
-        return HTMLResponse(html, headers=headers)
+        return HTMLResponse(html, status_code=status.HTTP_404_NOT_FOUND, headers=headers)
     base = config.public_base_url.rstrip("/")
     photos = [
         p
