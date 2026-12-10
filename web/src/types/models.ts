@@ -377,6 +377,46 @@ export interface User {
   role: 'admin'
 }
 
+/** An account on the Admins screen. */
+export interface AdminAccount extends User {
+  is_active: boolean
+  last_login_at: Timestamp | null
+  created_at: Timestamp
+}
+
+/** An invite link not used yet and not expired. */
+export interface PendingInvite {
+  id: ID
+  created_at: Timestamp
+  expires_at: Timestamp
+  created_by_name: string | null
+}
+
+/** The only time the link is seen: the API keeps its hash. */
+export interface NewInvite extends PendingInvite {
+  url: string
+}
+
+/** One line of the audit log (Atividade). The log keeps field names, never values. */
+export interface AuditEntry {
+  id: ID
+  at: Timestamp
+  user_id: ID | null
+  user_name: string | null
+  action: string
+  entity: string
+  entity_id: string
+  changed: string[]
+  label: string | null
+  animal_slug: string | null
+}
+
+export interface AuditPage {
+  items: AuditEntry[]
+  /** Cursor for the next page; null at the end. */
+  next: string | null
+}
+
 export interface TrashItem {
   entity: 'animal' | 'bazaar' | 'fundraiser' | 'photo' | 'timeline' | 'expense'
   id: ID

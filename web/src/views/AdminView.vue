@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PhCaretRight,
+  PhClockCounterClockwise,
   PhGearSix,
   PhHeart,
   PhPassword,
@@ -8,6 +9,7 @@ import {
   PhSignOut,
   PhStorefront,
   PhTrash,
+  PhUserGear,
   PhUsers,
 } from '@phosphor-icons/vue'
 import { computed, reactive, ref } from 'vue'
@@ -31,6 +33,8 @@ const { toast, flash } = useToast()
 const fundraisers = ref<Fundraiser[] | null>(null)
 const trashCount = ref<number | null>(null)
 const bazaar = ref<BazaarItem[] | null>(null)
+/** Admins with access. */
+const admins = ref<number | null>(null)
 const addingRequest = ref(false)
 const addingExpense = ref(false)
 const addingAnimal = computed(() => route.query.novo === 'animal')
@@ -54,7 +58,7 @@ function setAddingAnimal(open: boolean) {
 }
 
 // Each summary loads on its own: a failure only blanks its row's subtitle.
-const failed = reactive({ fundraisers: false, trash: false, bazaar: false })
+const failed = reactive({ fundraisers: false, trash: false, bazaar: false, admins: false })
 function load() {
   api.listFundraisers().then(
     (f) => (fundraisers.value = f),
@@ -63,6 +67,10 @@ function load() {
   api.adminListBazaar().then(
     (b) => (bazaar.value = b),
     () => (failed.bazaar = true),
+  )
+  api.listAdmins().then(
+    (a) => (admins.value = a.filter((u) => u.is_active).length),
+    () => (failed.admins = true),
   )
   api.listTrash().then(
     (t) => (trashCount.value = t.length),
@@ -142,6 +150,14 @@ const system = computed<Row[]>(() => [
           : 'Vazia',
     pending: trashCount.value === null && !failed.trash,
   },
+  {
+    to: { name: 'admins' },
+    icon: PhUserGear,
+    title: 'Admins',
+    sub: admins.value === null ? undefined : plural(admins.value, 'com acesso', 'com acesso'),
+    pending: admins.value === null && !failed.admins,
+  },
+  { to: { name: 'activity' }, icon: PhClockCounterClockwise, title: 'Atividade', sub: 'Quem mudou o quê' },
   { to: { name: 'account' }, icon: PhPassword, title: 'Trocar senha' },
 ])
 </script>

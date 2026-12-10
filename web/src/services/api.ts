@@ -1,6 +1,8 @@
 /** Data/service layer. Views and stores talk to the backend through `api`. */
 import type {
+  AdminAccount,
   Adoption,
+  AuditPage,
   Animal,
   AnimalExpenses,
   AnimalStatus,
@@ -13,10 +15,13 @@ import type {
   Fundraiser,
   FundraiserStatus,
   ID,
+  ISODate,
   MonthlyReport,
   NewAnimal,
   NewExpense,
   NewFundraiser,
+  NewInvite,
+  PendingInvite,
   RaffleSales,
   NewAdoption,
   NewTimelineEntry,
@@ -196,6 +201,29 @@ export const api = {
   termUrl: (fileId: ID) => `/api/admin/files/${fileId}`,
 
   // --- Lixeira ---
+  // --- admins and activity ---
+  listAdmins: () => http<AdminAccount[]>('GET', '/api/admin/users'),
+  listInvites: () => http<PendingInvite[]>('GET', '/api/admin/users/invites'),
+  createInvite: (current_password: string) =>
+    http<NewInvite>('POST', '/api/admin/users/invites', { current_password }),
+  cancelInvite: (id: ID) => http<void>('DELETE', `/api/admin/users/invites/${id}`),
+  setAdminActive: (id: ID, active: boolean, current_password: string) =>
+    http<AdminAccount>('POST', `/api/admin/users/${id}/${active ? 'reactivate' : 'deactivate'}`, {
+      current_password,
+    }),
+  /** `since`/`until`: `YYYY-MM-DD` in America/Bahia, both included. */
+  listActivity(
+    opts: { before?: string | null; userId?: ID | null; since?: ISODate | null; until?: ISODate | null } = {},
+  ) {
+    const q = new URLSearchParams()
+    if (opts.before) q.set('before', opts.before)
+    if (opts.userId) q.set('user_id', opts.userId)
+    if (opts.since) q.set('since', opts.since)
+    if (opts.until) q.set('until', opts.until)
+    const qs = q.toString()
+    return http<AuditPage>('GET', `/api/admin/audit${qs ? `?${qs}` : ''}`)
+  },
+
   listTrash: () => http<TrashItem[]>('GET', '/api/admin/trash'),
   restore(item: Pick<TrashItem, 'entity' | 'id'>) {
     const base = {
