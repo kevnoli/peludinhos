@@ -159,6 +159,18 @@ export const router = createRouter({
       meta: { title: 'Lixeira', admin: true, hideFooter: true },
     },
     {
+      path: '/admin/admins',
+      name: 'admins',
+      component: () => import('@/views/AdminsView.vue'),
+      meta: { title: 'Admins', admin: true, hideFooter: true },
+    },
+    {
+      path: '/admin/atividade',
+      name: 'activity',
+      component: () => import('@/views/ActivityView.vue'),
+      meta: { title: 'Atividade', admin: true, hideFooter: true },
+    },
+    {
       path: '/admin/conta',
       name: 'account',
       component: () => import('@/views/AccountView.vue'),

@@ -7,6 +7,7 @@ from app.photos import ensure_dirs
 from app.routers import animals, auth, bazaar, fundraisers, monitoring, preview, reports, settings
 from app.routers.admin import adoptions as admin_adoptions
 from app.routers.admin import animals as admin_animals
+from app.routers.admin import audit as admin_audit
 from app.routers.admin import bazaar as admin_bazaar
 from app.routers.admin import expenses as admin_expenses
 from app.routers.admin import files as admin_files
@@ -17,6 +18,7 @@ from app.routers.admin import photos as admin_photos
 from app.routers.admin import settings as admin_settings
 from app.routers.admin import timeline as admin_timeline
 from app.routers.admin import trash as admin_trash
+from app.routers.admin import users as admin_users
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -71,6 +73,8 @@ for module in (
     admin_adoptions,
     admin_foster_stays,
     admin_bazaar,
+    admin_users,
+    admin_audit,
     preview,
 ):
     app.include_router(module.router)
