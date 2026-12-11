@@ -108,3 +108,23 @@ def test_logs_go_out_from_warning_up(monkeypatch):
     [integration] = sent[0]["integrations"]
     assert integration._logs_handler.level == logging.WARNING
     assert integration._event_handler.level == logging.ERROR
+
+
+def test_responses_carry_the_source_header(client):
+    assert client.get("/api/monitoring/health").headers["X-Peludinhos-API"] == "1"
+    # Refused by the CSRF check, before any route runs.
+    assert TestClient(app).post("/api/auth/login").headers["X-Peludinhos-API"] == "1"
+
+
+def test_unhandled_error_carries_the_source_header():
+    class BrokenSession:
+        def connection(self):
+            raise RuntimeError("boom")
+
+    app.dependency_overrides[get_session] = BrokenSession
+    try:
+        r = TestClient(app, raise_server_exceptions=False).get("/api/monitoring/health")
+    finally:
+        app.dependency_overrides.pop(get_session)
+    assert r.status_code == 500
+    assert r.headers["X-Peludinhos-API"] == "1"
