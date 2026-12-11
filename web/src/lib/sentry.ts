@@ -1,4 +1,4 @@
-import { init } from '@sentry/vue'
+import { captureMessage, init } from '@sentry/vue'
 import type { App } from 'vue'
 
 // Error reports go to the API's tunnel (api/app/routers/monitoring.py), which
@@ -40,4 +40,9 @@ export function startSentry(app: App): void {
       return event
     },
   })
+}
+
+/** A handled error worth an alert, as a GlitchTip issue at level error. */
+export function reportMessage(message: string, tags: Record<string, string>): void {
+  captureMessage(message, { level: 'error', tags })
 }

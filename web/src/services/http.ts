@@ -1,3 +1,4 @@
+import { reportUpstreamError } from '@/lib/monitoring'
 import { ApiError } from './errors'
 
 const SAFE = new Set(['GET', 'HEAD'])
@@ -43,6 +44,11 @@ export async function http<T>(method: string, path: string, body?: unknown): Pro
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    // The API answers JSON, or plain text for an unhandled error (which it
+    // reports itself). HTML means the proxy answered in its place.
+    if (res.status >= 500 && res.headers.get('Content-Type')?.includes('text/html')) {
+      reportUpstreamError(method, path, res.status)
+    }
     const detail = (data as { detail?: unknown } | null)?.detail
     const structured = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : null
     throw new ApiError(
