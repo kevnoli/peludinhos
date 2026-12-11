@@ -1,3 +1,4 @@
+import { reportUpstreamError } from '@/lib/monitoring'
 import { ApiError } from './errors'
 
 const SAFE = new Set(['GET', 'HEAD'])
@@ -43,6 +44,11 @@ export async function http<T>(method: string, path: string, body?: unknown): Pro
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    // The API marks all its responses (api/app/main.py) and reports its own
+    // errors. A 5xx without the mark came from something in between, like the proxy.
+    if (res.status >= 500 && res.headers.get('X-Peludinhos-API') !== '1') {
+      reportUpstreamError(method, path, res.status)
+    }
     const detail = (data as { detail?: unknown } | null)?.detail
     const structured = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : null
     throw new ApiError(

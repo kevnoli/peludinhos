@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.config import config
 from app.monitoring import init_monitoring
@@ -22,6 +22,11 @@ from app.routers.admin import users as admin_users
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
+# Marks every response the API itself sends. The site reports a 5xx without it
+# (web/src/services/http.ts): something between the browser and the API, such
+# as the proxy, answered in its place, and the API's own reports never saw it.
+SOURCE_HEADER = {"X-Peludinhos-API": "1"}
+
 init_monitoring()
 
 # The interactive docs list every admin route; production turns them off.
@@ -43,12 +48,21 @@ async def csrf_and_cache_headers(request: Request, call_next):
         return JSONResponse(
             {"detail": "Cabeçalho X-Requested-With ausente."},
             status_code=403,
-            headers={"Cache-Control": "no-store"},
+            headers={"Cache-Control": "no-store", **SOURCE_HEADER},
         )
     response = await call_next(request)
+    response.headers.update(SOURCE_HEADER)
     if is_api:
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, exc: Exception):
+    """The 500 for an unhandled error skips the middleware above, so it gets the
+    header here. Starlette still raises the error afterwards, for the logs and
+    GlitchTip."""
+    return PlainTextResponse("Internal Server Error", status_code=500, headers=SOURCE_HEADER)
 
 
 ensure_dirs()
