@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { PhArrowLeft } from '@phosphor-icons/vue'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useOverlay } from '@/lib/overlay'
+
+const PdfPages = defineAsyncComponent(() => import('@/components/PdfPages.vue'))
+// Browsers on Android have no PDF viewer of their own: an iframe stays empty.
+const nativePdf = navigator.pdfViewerEnabled === true
 
 const props = withDefaults(
   defineProps<{ src: string; alt: string; document?: boolean; filename?: string }>(),
@@ -11,6 +15,7 @@ const emit = defineEmits<{ close: [] }>()
 const back = ref<HTMLButtonElement | null>(null)
 const mediaUrl = ref(props.document ? '' : props.src)
 const isPdf = ref(false)
+const pdfFile = shallowRef<Blob | null>(null)
 const loading = ref(!!props.document)
 const error = ref('')
 const request = new AbortController()
@@ -26,6 +31,7 @@ async function loadDocument() {
     if (request.signal.aborted) return
     isPdf.value = file.type === 'application/pdf'
     if (!isPdf.value && !file.type.startsWith('image/')) throw new Error('Formato do arquivo indisponível.')
+    if (isPdf.value) pdfFile.value = file
     blobUrl = URL.createObjectURL(file)
     mediaUrl.value = blobUrl
   } catch (e) {
@@ -63,7 +69,13 @@ onBeforeUnmount(() => {
       <div class="media">
         <p v-if="loading" role="status">Carregando…</p>
         <p v-else-if="error" role="alert">{{ error }}</p>
-        <iframe v-else-if="isPdf" :src="mediaUrl" :title="alt"></iframe>
+        <iframe v-else-if="isPdf && nativePdf" :src="mediaUrl" :title="alt"></iframe>
+        <PdfPages
+          v-else-if="isPdf && pdfFile"
+          :file="pdfFile"
+          :title="alt"
+          @error="error = 'Não foi possível abrir o PDF. Use Baixar PDF.'"
+        />
         <img
           v-else-if="mediaUrl"
           :src="mediaUrl"
