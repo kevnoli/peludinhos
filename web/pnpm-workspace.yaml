@@ -3,3 +3,7 @@
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest@*: 5.1.1
+
+# pdf.js only needs @napi-rs/canvas in Node; the app renders PDFs in the browser.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'

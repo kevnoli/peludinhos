@@ -1,4 +1,4 @@
-import { createReadStream, statSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import basicSsl from '@vitejs/plugin-basic-ssl'
@@ -39,12 +39,51 @@ function devPhotos(): Plugin {
   }
 }
 
+// pdf.js loads these at run time, from wasmUrl and standardFontDataUrl
+// (PdfPages.vue): decoders for scanned pages (JBIG2, JPEG 2000, ICC colours)
+// and the standard fonts a PDF may leave out. Served at /pdfjs/<folder>/.
+// quickjs runs a PDF's own scripts, which the viewer never does.
+const pdfjsDir = fileURLToPath(new URL('./node_modules/pdfjs-dist/', import.meta.url))
+const PDFJS_FOLDERS = ['wasm', 'standard_fonts']
+
+function pdfjsFiles(): Plugin {
+  const files = () =>
+    PDFJS_FOLDERS.flatMap((folder) =>
+      readdirSync(join(pdfjsDir, folder))
+        .filter((name) => !name.startsWith('LICENSE') && !name.startsWith('quickjs'))
+        .map((name) => `${folder}/${name}`),
+    )
+  return {
+    name: 'peludinhos-pdfjs-files',
+    configureServer(server) {
+      const known = new Set(files())
+      server.middlewares.use('/pdfjs', (req, res, next) => {
+        const rel = decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/^\/+/, '')
+        if (!known.has(rel)) return next()
+        const type = rel.endsWith('.wasm')
+          ? 'application/wasm'
+          : rel.endsWith('.js')
+            ? 'text/javascript'
+            : 'application/octet-stream'
+        res.setHeader('Content-Type', type)
+        createReadStream(join(pdfjsDir, rel)).pipe(res)
+      })
+    },
+    generateBundle() {
+      for (const rel of files()) {
+        this.emitFile({ type: 'asset', fileName: `pdfjs/${rel}`, source: readFileSync(join(pdfjsDir, rel)) })
+      }
+    },
+  }
+}
+
 export default defineConfig({
   // The deployed commit, for error reports (Dockerfile build arg PELUDINHOS_RELEASE).
   define: { __APP_RELEASE__: JSON.stringify(process.env.PELUDINHOS_RELEASE ?? 'dev') },
   plugins: [
     vue(),
     devPhotos(),
+    pdfjsFiles(),
     // PWA (spec §9): installable, app-shell-only precache. Never /api or /photos.
     VitePWA({
       injectRegister: false,
@@ -71,6 +110,8 @@ export default defineConfig({
         skipWaiting: true,
         // woff2 isn't in the plugin's defaults; the fonts must open offline too.
         globPatterns: ['**/*.{js,css,html,woff2,svg}', 'brand/*.{png,webp}'],
+        // The PDF viewer opens only files from /api, so it's never needed offline.
+        globIgnores: ['pdfjs/**', 'assets/pdf.worker*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
         // No runtimeCaching: /api and /photos always go to the network.
