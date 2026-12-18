@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { PhStar, PhTrash, PhUploadSimple } from '@phosphor-icons/vue'
+import './photoForm.css'
+import { PhTrash } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PhotoEditor from '@/components/PhotoEditor.vue'
 import BackLink from '@/components/BackLink.vue'
 import FormSkeleton from '@/components/skeletons/FormSkeleton.vue'
 import { ask, useLeaveGuard } from '@/lib/confirm'
@@ -157,27 +159,6 @@ async function onFiles(ev: Event) {
   }
 }
 
-async function photoAction(action: () => Promise<unknown>, msg: string) {
-  error.value = ''
-  try {
-    await action()
-    flash(msg)
-  } catch (e) {
-    error.value = (e as Error).message
-  }
-  await reload()
-}
-const makeCover = (p: Photo) => photoAction(() => api.updatePhoto(p.id, { is_cover: true }), 'Nova capa!')
-async function removePhoto(p: Photo) {
-  const ok = await ask({
-    title: 'Excluir esta foto?',
-    message: 'Dá para restaurar pela Lixeira por 30 dias.',
-    confirm: 'Excluir',
-    danger: true,
-  })
-  if (ok) photoAction(() => api.deletePhoto(p.id), 'Foto excluída.')
-}
-
 async function removeItem() {
   if (!item.value) return
   const ok = await ask({
@@ -209,39 +190,19 @@ const back = computed(() =>
   <FormSkeleton v-if="loading" :fields="4" />
   <p v-else-if="id && !item" class="empty">{{ error }}</p>
   <template v-else>
-    <section v-if="item" class="card box">
-      <div class="photos-head">
-        <h2>Fotos <small class="muted">{{ photos.length }}/{{ MAX_PHOTOS }}</small></h2>
-        <label v-if="photos.length < MAX_PHOTOS" class="btn small" :class="{ disabled: !!uploading }">
-          <PhUploadSimple aria-hidden="true" />{{ uploading || 'Adicionar' }}
-          <input
-            type="file"
-            accept="image/*,.heic,.heif"
-            multiple
-            class="visually-hidden"
-            :disabled="!!uploading"
-            @change="onFiles"
-          />
-        </label>
-      </div>
-      <p v-if="!photos.length" class="muted small">Sem fotos ainda. Elas aparecem para todos.</p>
-      <ul v-else class="photos">
-        <li v-for="p in photos" :key="p.id" :class="{ cover: p.is_cover }">
-          <img :src="p.thumb_url" :alt="p.caption || 'Foto'" loading="lazy" />
-          <span v-if="p.is_cover" class="chip green tag">Capa</span>
-          <div class="photo-actions">
-            <button v-if="!p.is_cover" type="button" aria-label="Usar como capa" @click="makeCover(p)">
-              <PhStar aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Excluir foto" @click="removePhoto(p)">
-              <PhTrash aria-hidden="true" />
-            </button>
-          </div>
-        </li>
-      </ul>
-    </section>
+    <PhotoEditor
+      v-if="item"
+      :limit="MAX_PHOTOS"
+      class="photo-form-box"
+      :photos="photos"
+      :uploading="uploading"
+      @files="onFiles"
+      @error="error = $event"
+      @success="flash"
+      @refresh="reload()"
+    />
 
-    <form class="card box" @submit.prevent="canSave && save()">
+    <form class="card photo-form-box" @submit.prevent="canSave && save()">
       <label class="field">
         <span>Nome</span>
         <input v-model="name" maxlength="80" required placeholder="Coleira de couro" />
@@ -264,7 +225,7 @@ const back = computed(() =>
           A combinar
         </label>
       </div>
-      <p v-if="priceInvalid" class="error small">Preço inválido. Use, por exemplo, 25,00.</p>
+      <p v-if="priceInvalid" class="error photo-form-note">Preço inválido. Use, por exemplo, 25,00.</p>
       <label class="field">
         <span>Detalhes (opcional)</span>
         <input v-model="details" maxlength="300" placeholder="Tamanho M, pouco uso" />
@@ -282,7 +243,7 @@ const back = computed(() =>
           autocomplete="off"
           :placeholder="defaultPhone || '(77) 99999-0000'"
         />
-        <small class="muted small">
+        <small class="muted photo-form-note">
           Quem responde por este item.
           {{
             defaultPhone ? `Vazio: ${defaultPhone}, o padrão do bazar.` : 'Vazio: o padrão das Configurações.'
@@ -301,7 +262,7 @@ const back = computed(() =>
       </button>
     </form>
 
-    <button v-if="item" type="button" class="danger" @click="removeItem">
+    <button v-if="item" type="button" class="photo-form-delete" @click="removeItem">
       <PhTrash aria-hidden="true" />Excluir item
     </button>
   </template>
@@ -309,14 +270,6 @@ const back = computed(() =>
 </template>
 
 <style scoped>
-.box {
-  padding: 1rem;
-  margin-bottom: 1rem;
-  max-width: 640px;
-}
-.small {
-  font-size: 0.85rem;
-}
 .price-row {
   display: flex;
   align-items: end;
@@ -342,82 +295,5 @@ const back = computed(() =>
   width: 1.2rem;
   height: 1.2rem;
   accent-color: var(--green);
-}
-.photos-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.photos-head h2 {
-  margin: 0;
-}
-.photos-head small {
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-.photos-head .disabled {
-  opacity: 0.6;
-  pointer-events: none;
-}
-.photos {
-  list-style: none;
-  margin: 0.8rem 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 0.5rem;
-}
-.photos li {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--peach);
-}
-.photos li.cover {
-  outline: 3px solid var(--green);
-}
-.photos img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.tag {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  font-size: 0.7rem;
-  padding: 0 0.45rem;
-}
-.photo-actions {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  display: flex;
-  gap: 4px;
-}
-.photo-actions button {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--brown);
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
-  cursor: pointer;
-}
-.danger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  background: none;
-  border: none;
-  color: var(--error);
-  font: 700 0.9rem var(--font-body);
-  cursor: pointer;
-  min-height: 44px;
 }
 </style>

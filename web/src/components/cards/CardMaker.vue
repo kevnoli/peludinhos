@@ -5,14 +5,11 @@
  * templates and how to build each one; choices live in the URL (?t, ?l, ?s, ?f, ?c, ?v)
  * so a specific card can be linked.
  */
-import {
-  PhArrowsHorizontal,
-  PhArrowsVertical,
-  PhDiceFive,
-  PhDownloadSimple,
-  PhMagnifyingGlassPlus,
-  PhShareNetwork,
-} from '@phosphor-icons/vue'
+import { PhArrowsHorizontal, PhArrowsVertical, PhMagnifyingGlassPlus } from '@/lib/icons'
+import { download, shareCard } from '@/lib/cards/share'
+import CardActions from '@/components/cards/CardActions.vue'
+import CardChoices from '@/components/cards/CardChoices.vue'
+import { formats, useCardRenderer } from '@/lib/cards/useCardRenderer'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -21,7 +18,6 @@ import {
   FORMATS,
   canvasToBlob,
   layouts,
-  newSeed,
   renderCard,
   type CardContent,
   type CardFormat,
@@ -35,7 +31,7 @@ const props = defineProps<{
   /** Templates that apply right now; at least one. */
   templates: { id: string; label: string }[]
   /** Builds the chosen template. A new function (other request, settings…) redraws the card. */
-  build: (templateId: string) => Promise<CardContent>
+  build: (templateId: string) => CardContent
   /** Text copied when sharing the image (with the page's link). */
   caption: (templateId: string) => string
   /** Page link shared when the browser can't share files. */
@@ -56,15 +52,12 @@ const route = useRoute()
 const router = useRouter()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
-const rendering = ref(false)
 const ready = ref(false)
 const notice = ref('')
 // The PNG is prepared ahead of time: navigator.share() must run right after the tap
 // (iOS Safari rejects it if we await canvas.toBlob() first).
 let cardFile: File | null = null
 const canShareFiles = ref(false)
-// Desktop Linux and Firefox have no share menu: only Baixar shows there.
-const canShare = typeof navigator.share === 'function'
 
 const template = computed<string>(() => {
   const t = route.query.t as string | undefined
@@ -72,7 +65,6 @@ const template = computed<string>(() => {
 })
 const layout = computed<LayoutId>(() => layouts.find((l) => l.id === route.query.l)?.id ?? 'poster')
 const format = computed<CardFormat>(() => (route.query.s === 'story' ? 'story' : 'feed'))
-const formats = Object.entries(FORMATS).map(([id, f]) => ({ id: id as CardFormat, label: f.label }))
 const photos = computed(() => props.subject.photos)
 // ?f=<photo id>: the featured photo (first in a collage); absent = the cover.
 const photoId = computed(() => {
@@ -119,31 +111,9 @@ const hasPhoto = computed(() => photos.value.length > 0)
 // The framing was set for the previous photo.
 watch(photoId, () => Object.assign(crop, CENTERED))
 
-// One render at a time; changes made meanwhile collapse into a single follow-up render,
-// so dragging a slider never queues up dozens of redraws.
-let running = false
-let again = false
-async function redraw() {
-  if (running) {
-    again = true
-    return
-  }
-  running = true
-  rendering.value = true
-  try {
-    do {
-      again = false
-      await renderOnce()
-    } while (again)
-  } catch (e) {
-    notice.value = (e as Error).message
-  } finally {
-    running = false
-    rendering.value = false
-  }
-}
+const { rendering, redraw } = useCardRenderer(renderOnce, notice)
 
-async function renderOnce() {
+async function renderOnce(stale: () => boolean) {
   if (!canvas.value) return
   const t = template.value
   const l = layout.value
@@ -155,7 +125,7 @@ async function renderOnce() {
     {
       templateId: t,
       layoutId: l,
-      content: await props.build(t),
+      content: props.build(t),
       subject: props.subject,
       instagram: props.instagram,
     },
@@ -172,7 +142,7 @@ async function renderOnce() {
   canvas.value.height = off.height
   canvas.value.getContext('2d')!.drawImage(off, 0, 0)
   ready.value = true
-  if (again) return // stale already: skip encoding, the next pass will
+  if (stale()) return // stale already: skip encoding, the next pass will
   const file = new File([await canvasToBlob(off)], `${t}-${props.fileSlug}-${l}-${s}.png`, {
     type: 'image/png',
   })
@@ -199,16 +169,6 @@ watch(
 // The first draw: an immediate watcher would run during setup, before the canvas exists.
 onMounted(redraw)
 
-function download() {
-  if (!cardFile) return
-  const url = URL.createObjectURL(cardFile)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = cardFile.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function flash(msg: string) {
   notice.value = msg
   setTimeout(() => (notice.value = ''), 4000)
@@ -219,60 +179,25 @@ function onShareError(e: unknown) {
   flash('Não foi possível abrir o compartilhamento. Use "Baixar PNG".')
 }
 
-// Synchronous up to navigator.share() so the tap still counts as user activation.
 function share() {
-  if (!cardFile) return
-  const title = props.title
-  const caption = props.caption(template.value)
-  if (canShareFiles.value) {
-    // Image only: with text attached, apps like WhatsApp/Instagram on iOS drop the image.
-    // The caption (with the link) goes to the clipboard so it can be pasted.
-    navigator.clipboard?.writeText(caption).catch(() => undefined)
-    navigator.share({ files: [cardFile], title }).catch(onShareError)
-    return
-  }
-  navigator.share({ title, text: caption, url: props.pageUrl }).catch(onShareError)
+  if (cardFile)
+    shareCard(cardFile, canShareFiles.value, props.title, props.caption(template.value), props.pageUrl).catch(
+      onShareError,
+    )
 }
 </script>
 
 <template>
   <div class="pickers">
-    <div v-if="templates.length > 1" class="seg" role="radiogroup" aria-label="Modelo">
-      <button
-        v-for="o in templates"
-        :key="o.id"
-        role="radio"
-        :aria-checked="template === o.id"
-        :class="{ on: template === o.id }"
-        @click="choose({ t: o.id })"
-      >
-        {{ o.label }}
-      </button>
-    </div>
-    <div class="seg" role="radiogroup" aria-label="Layout">
-      <button
-        v-for="l in layouts"
-        :key="l.id"
-        role="radio"
-        :aria-checked="layout === l.id"
-        :class="{ on: layout === l.id }"
-        @click="choose({ l: l.id })"
-      >
-        {{ l.label }}
-      </button>
-    </div>
-    <div class="seg" role="radiogroup" aria-label="Formato">
-      <button
-        v-for="f in formats"
-        :key="f.id"
-        role="radio"
-        :aria-checked="format === f.id"
-        :class="{ on: format === f.id }"
-        @click="choose({ s: f.id })"
-      >
-        {{ f.label }}
-      </button>
-    </div>
+    <CardChoices
+      v-if="templates.length > 1"
+      label="Modelo"
+      :options="templates"
+      :selected="template"
+      @select="choose({ t: $event })"
+    />
+    <CardChoices label="Layout" :options="layouts" :selected="layout" @select="choose({ l: $event })" />
+    <CardChoices label="Formato" :options="formats" :selected="format" @select="choose({ s: $event })" />
     <div v-if="photos.length > 1 && collage" class="photos" role="group" aria-label="Fotos da colagem">
       <button
         v-for="(p, i) in photos"
@@ -332,31 +257,16 @@ function share() {
     <button v-if="cropped" class="link" @click="Object.assign(crop, CENTERED)">Centralizar</button>
   </details>
 
-  <div v-if="varies" class="variation">
-    <button class="btn small ghost" :disabled="rendering" @click="choose({ v: newSeed() })">
-      <PhDiceFive aria-hidden="true" />Outra versão
-    </button>
-    <button v-if="seed" class="link" :disabled="rendering" @click="choose({ v: undefined })">
-      Voltar ao padrão
-    </button>
-  </div>
-
-  <div class="actions">
-    <button v-if="canShare" class="btn orange" :disabled="!ready || rendering" @click="share">
-      <PhShareNetwork aria-hidden="true" />Compartilhar
-    </button>
-    <button
-      class="btn"
-      :class="canShare ? 'ghost' : 'orange'"
-      :disabled="!ready || rendering"
-      @click="download"
-    >
-      <PhDownloadSimple aria-hidden="true" />Baixar PNG
-    </button>
-  </div>
-  <p v-if="ready && canShareFiles" class="muted hint">
-    Ao compartilhar, a legenda com o link é copiada: é só colar.
-  </p>
+  <CardActions
+    :varies="varies"
+    :seed="seed"
+    :rendering="rendering"
+    :ready="ready"
+    :can-share-files="canShareFiles"
+    @variation="choose({ v: $event })"
+    @share="share"
+    @download="download(cardFile)"
+  />
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 </template>
 
@@ -366,27 +276,6 @@ function share() {
   margin: 0 auto;
   display: grid;
   gap: 0.5rem;
-}
-.seg {
-  display: flex;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px;
-}
-.seg button {
-  flex: 1;
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.seg button.on {
-  background: var(--green);
-  color: #fff;
 }
 .frame {
   position: relative;
@@ -463,13 +352,6 @@ canvas {
   margin: 0;
   color: var(--muted);
 }
-.variation {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.75rem;
-  margin: -0.25rem auto 0.9rem;
-}
 .adjust {
   max-width: 480px;
   margin: -0.25rem auto 0.9rem;
@@ -506,19 +388,6 @@ canvas {
   font: 600 0.85rem var(--font-body);
   text-decoration: underline;
   cursor: pointer;
-}
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  max-width: 480px;
-  margin: 0 auto;
-}
-.hint {
-  text-align: center;
-  font-size: 0.85rem;
-  margin: 0.6rem auto 0;
-  max-width: 480px;
 }
 .notice {
   max-width: 480px;

@@ -71,6 +71,12 @@ server {
         return 404;
     }
 
+    # PDF.js requests the original URLs. Clients without gzip get decoded bytes.
+    location ^~ /pdfjs/ {
+        gzip_static always;
+        gunzip on;
+    }
+
     location ^~ /assets/ {
         try_files $uri @previous_assets;
         add_header Cache-Control "public, max-age=31536000, immutable";

@@ -1,3 +1,31 @@
+@font-face {
+  font-family: 'Fredoka';
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/fredoka/files/fredoka-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/nunito/files/nunito-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/nunito/files/nunito-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pacifico';
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/pacifico/files/pacifico-latin-400-normal.woff2') format('woff2');
+}
+
 :root {
   /* Official palette (docs/identidade-visual.png, spec §11).
      60% creme + pêssego, 30% laranja + verde, 10% coral (calls to action only). */
@@ -335,6 +363,23 @@ textarea:disabled {
 }
 .section-title > .btn {
   flex: none;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+@media (min-width: 900px) {
+  .card-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .choices {

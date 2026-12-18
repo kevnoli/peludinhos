@@ -30,7 +30,7 @@ const item: CardTemplate<BazaarTemplateId, BazaarCardContext, Pick<BazaarCardCon
   label: 'Bazar',
   // Reserved and sold items aren't for sale: nothing to post.
   appliesTo: ({ item }) => item.status === 'available',
-  async build({ item, settings }) {
+  build({ item, settings }) {
     const price = item.price_cents ? priceLabel(item) : 'A combinar'
     const chips = detailChips(item.details)
     const phone = itemWhatsapp(settings, item)

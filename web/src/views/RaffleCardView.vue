@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { PhDiceFive, PhDownloadSimple, PhShareNetwork } from '@phosphor-icons/vue'
+import { download, shareCard } from '@/lib/cards/share'
+import CardActions from '@/components/cards/CardActions.vue'
+import CardChoices from '@/components/cards/CardChoices.vue'
+import { formats, useCardRenderer } from '@/lib/cards/useCardRenderer'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackLink from '@/components/BackLink.vue'
-import { FORMATS, canvasToBlob, newSeed, type CardFormat } from '@/lib/cards'
+import { FORMATS, canvasToBlob, type CardFormat } from '@/lib/cards'
 import { renderRaffleCard } from '@/lib/cards/raffle'
 import { money } from '@/lib/format'
 import { api } from '@/services/api'
@@ -18,7 +21,6 @@ const router = useRouter()
 
 // ?s=story and ?v=<seed>, like the other image pages, so a version can be linked.
 const format = computed<CardFormat>(() => (route.query.s === 'story' ? 'story' : 'feed'))
-const formats = Object.entries(FORMATS).map(([id, f]) => ({ id: id as CardFormat, label: f.label }))
 const seed = computed(() => {
   const v = Number(route.query.v)
   return Number.isInteger(v) && v > 0 ? v : undefined
@@ -26,7 +28,6 @@ const seed = computed(() => {
 function choose(patch: { s?: CardFormat; v?: number }) {
   router.replace({ query: { ...route.query, ...patch } })
 }
-const rendering = ref(false)
 
 const fundraiser = ref<(Fundraiser & { raffle: Raffle }) | null>(null)
 const loaded = ref(false)
@@ -36,8 +37,6 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 // Prepared ahead: navigator.share() must run right after the tap (iOS Safari).
 let file: File | null = null
 const canShareFiles = ref(false)
-// Desktop Linux and Firefox have no share menu: only Baixar shows there.
-const canShare = typeof navigator.share === 'function'
 
 const pageUrl = `${location.origin}/ajude`
 const caption = computed(() => {
@@ -60,30 +59,9 @@ onMounted(async () => {
   redraw()
 })
 
-// One render at a time; taps meanwhile collapse into one follow-up render.
-let running = false
-let again = false
-async function redraw() {
-  if (running) {
-    again = true
-    return
-  }
-  running = true
-  rendering.value = true
-  try {
-    do {
-      again = false
-      await renderOnce()
-    } while (again)
-  } catch (e) {
-    notice.value = (e as Error).message
-  } finally {
-    running = false
-    rendering.value = false
-  }
-}
+const { rendering, redraw } = useCardRenderer(renderOnce, notice)
 
-async function renderOnce() {
+async function renderOnce(stale: () => boolean) {
   const f = fundraiser.value
   const settings = settingsStore.settings
   if (!f || !settings || !canvas.value) return
@@ -100,39 +78,21 @@ async function renderOnce() {
   canvas.value.height = off.height
   canvas.value.getContext('2d')!.drawImage(off, 0, 0)
   ready.value = true
-  if (again) return
+  if (stale()) return
   file = new File([await canvasToBlob(off)], `rifa-${f.id.slice(0, 8)}-${s}.png`, { type: 'image/png' })
   canShareFiles.value = !!navigator.canShare?.({ files: [file] })
 }
 
 watch([format, seed], redraw, { flush: 'post' })
 
-function download() {
-  if (!file) return
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function onShareError(e: unknown) {
   if ((e as DOMException)?.name === 'AbortError') return
   notice.value = 'Não foi possível abrir o compartilhamento. Use "Baixar PNG".'
 }
 
-// Synchronous up to navigator.share() so the tap still counts as user activation.
 function share() {
-  if (!file || !fundraiser.value) return
-  const title = fundraiser.value.title
-  if (canShareFiles.value) {
-    // Image only (WhatsApp/Instagram on iOS drop it when text goes along); the caption goes to the clipboard.
-    navigator.clipboard?.writeText(caption.value).catch(() => undefined)
-    navigator.share({ files: [file], title }).catch(onShareError)
-  } else {
-    navigator.share({ title, text: caption.value, url: pageUrl }).catch(onShareError)
-  }
+  if (file && fundraiser.value)
+    shareCard(file, canShareFiles.value, fundraiser.value.title, caption.value, pageUrl).catch(onShareError)
 }
 </script>
 
@@ -143,18 +103,13 @@ function share() {
   <p v-if="loaded && !fundraiser && !notice" class="empty">Não encontramos essa rifa.</p>
 
   <template v-if="fundraiser">
-    <div class="seg" role="radiogroup" aria-label="Formato">
-      <button
-        v-for="f in formats"
-        :key="f.id"
-        role="radio"
-        :aria-checked="format === f.id"
-        :class="{ on: format === f.id }"
-        @click="choose({ s: f.id })"
-      >
-        {{ f.label }}
-      </button>
-    </div>
+    <CardChoices
+      class="format"
+      label="Formato"
+      :options="formats"
+      :selected="format"
+      @select="choose({ s: $event })"
+    />
     <div
       class="frame card"
       :class="{ story: format === 'story' }"
@@ -163,57 +118,24 @@ function share() {
       <canvas ref="canvas" aria-label="Prévia da imagem"></canvas>
       <p v-if="!ready" class="loading">Desenhando…</p>
     </div>
-    <div class="variation">
-      <button class="btn small ghost" :disabled="rendering" @click="choose({ v: newSeed() })">
-        <PhDiceFive aria-hidden="true" />Outra versão
-      </button>
-      <button v-if="seed" class="link" :disabled="rendering" @click="choose({ v: undefined })">
-        Voltar ao padrão
-      </button>
-    </div>
-    <div class="actions">
-      <button v-if="canShare" class="btn orange" :disabled="!ready || rendering" @click="share">
-        <PhShareNetwork aria-hidden="true" />Compartilhar
-      </button>
-      <button
-        class="btn"
-        :class="canShare ? 'ghost' : 'orange'"
-        :disabled="!ready || rendering"
-        @click="download"
-      >
-        <PhDownloadSimple aria-hidden="true" />Baixar PNG
-      </button>
-    </div>
-    <p v-if="ready && canShareFiles" class="muted hint">
-      Ao compartilhar, a legenda com o link é copiada: é só colar.
-    </p>
+    <CardActions
+      varies
+      :seed="seed"
+      :rendering="rendering"
+      :ready="ready"
+      :can-share-files="canShareFiles"
+      @variation="choose({ v: $event })"
+      @share="share"
+      @download="download(file)"
+    />
   </template>
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 </template>
 
 <style scoped>
-.seg {
-  display: flex;
+.format {
   max-width: 480px;
   margin: 0 auto;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px;
-}
-.seg button {
-  flex: 1;
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.seg button.on {
-  background: var(--green);
-  color: #fff;
 }
 .frame {
   position: relative;
@@ -223,21 +145,6 @@ function share() {
 }
 .frame.story {
   max-width: 360px;
-}
-.link {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font: 600 0.85rem var(--font-body);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.variation {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.75rem;
-  margin: -0.25rem auto 0.9rem;
 }
 canvas {
   display: block;
@@ -252,18 +159,6 @@ canvas {
   place-items: center;
   margin: 0;
   color: var(--muted);
-}
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  max-width: 480px;
-  margin: 0 auto;
-}
-.hint {
-  text-align: center;
-  font-size: 0.85rem;
-  margin: 0.6rem auto 0;
 }
 .notice {
   max-width: 480px;

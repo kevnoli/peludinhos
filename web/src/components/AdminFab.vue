@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhPlus } from '@phosphor-icons/vue'
+import { PhPlusBold } from '@/lib/icons'
 import type { RouteLocationRaw } from 'vue-router'
 
 /** Floating "+" for admins on a public list, above the bottom bar. */
@@ -8,7 +8,7 @@ defineProps<{ to: RouteLocationRaw; label: string }>()
 
 <template>
   <RouterLink :to="to" class="fab" :aria-label="label" :title="label">
-    <PhPlus weight="bold" aria-hidden="true" />
+    <PhPlusBold aria-hidden="true" />
   </RouterLink>
 </template>
 

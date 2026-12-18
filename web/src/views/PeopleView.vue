@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BackLink from '@/components/BackLink.vue'
-import { PhPlus, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhPlusRegular, PhWhatsappLogo } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PersonSheet from '@/components/PersonSheet.vue'
@@ -64,7 +64,7 @@ watch(query, async (q) => {
   <div class="section-title">
     <h1>Pessoas</h1>
     <button class="btn small" @click="creating = true">
-      <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> cadastro</span>
+      <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> cadastro</span>
     </button>
   </div>
   <input v-model="query" type="search" placeholder="Buscar por nome, WhatsApp ou CPF" aria-label="Buscar" />

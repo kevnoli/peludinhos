@@ -16,7 +16,6 @@ export type {
   PhotoCrop,
   TemplateId,
 }
-export const CARD_W = W
 
 /** Templates that make sense for this animal right now (e.g. "Procura-se" only when missing). */
 export function availableTemplates(ctx: Pick<CardContext, 'animal' | 'requests'>) {

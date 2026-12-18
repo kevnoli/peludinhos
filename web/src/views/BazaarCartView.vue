@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhBag, PhWhatsappLogo, PhX } from '@phosphor-icons/vue'
+import { PhBag, PhWhatsappLogo, PhX } from '@/lib/icons'
 import { computed, ref } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import BazaarPhoto from '@/components/bazaar/BazaarPhoto.vue'

@@ -66,12 +66,6 @@ def _idx_key() -> bytes:
     return _derive(b"cpf-idx")
 
 
-def reset_keys() -> None:
-    """Forget cached keys (tests, or after replacing the secret file)."""
-    for f in (_master, _enc_key, _idx_key):
-        f.cache_clear()
-
-
 def encrypt(digits: str) -> str:
     nonce = os.urandom(12)
     ct = AESGCM(_enc_key()).encrypt(nonce, digits.encode(), KEY_VERSION.encode())

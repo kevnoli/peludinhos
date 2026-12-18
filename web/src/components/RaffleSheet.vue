@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhTrophy } from '@phosphor-icons/vue'
+import { PhTrophyFill } from '@/lib/icons'
 import { computed, ref } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import RaffleGrid, { type NumberState } from '@/components/RaffleGrid.vue'
@@ -98,7 +98,7 @@ function submit() {
         <li v-for="(p, i) in raffle.prizes" :key="i">
           {{ p.name }}
           <strong v-if="p.winning_number" class="won"
-            ><PhTrophy weight="fill" aria-hidden="true" /> nº {{ p.winning_number }}</strong
+            ><PhTrophyFill aria-hidden="true" /> nº {{ p.winning_number }}</strong
           >
         </li>
       </ol>

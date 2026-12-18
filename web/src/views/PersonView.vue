@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhEye, PhFileText, PhNotePencil, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhEye, PhFileText, PhNotePencil, PhWhatsappLogo } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BackLink from '@/components/BackLink.vue'

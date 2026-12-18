@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { PhArrowCounterClockwise, PhCheckCircle, PhPlus, PhTrash, PhTrophy, PhX } from '@phosphor-icons/vue'
+import { PhArrowCounterClockwise, PhCheckCircle, PhPlus, PhTrash, PhTrophyFill, PhX } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import { moneyTypes } from '@/lib/animal'
 import { ask, choose } from '@/lib/confirm'
 import { dateShort, money, moneyInput, parseMoney, toDay } from '@/lib/format'
-import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
+import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/fundraiserLabels'
 import { whatsappDisplay } from '@/lib/people'
 import { api } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
@@ -374,7 +374,7 @@ async function remove() {
             />
             <!-- Set in the draw (Sortear on the card), kept as is here. -->
             <span v-if="p.winner" class="winner" :title="`Sorteado: nº ${p.winner}`"
-              ><PhTrophy weight="fill" aria-hidden="true" />{{ p.winner }}</span
+              ><PhTrophyFill aria-hidden="true" />{{ p.winner }}</span
             >
             <button
               type="button"

@@ -21,13 +21,13 @@ function failed() {
 }
 
 async function render() {
-  const pdfjs = await import('pdfjs-dist')
-  if (!pdfjs.GlobalWorkerOptions.workerPort) {
+  const { GlobalWorkerOptions, getDocument } = await import('pdfjs-dist')
+  if (!GlobalWorkerOptions.workerPort) {
     const { default: PdfWorker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?worker')
-    pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker()
+    GlobalWorkerOptions.workerPort = new PdfWorker()
   }
   if (stopped) return
-  task = pdfjs.getDocument({
+  task = getDocument({
     data: new Uint8Array(await props.file.arrayBuffer()),
     // Copied to /pdfjs/ by vite.config.ts: decoders for scanned pages and the
     // fonts a PDF may leave out.

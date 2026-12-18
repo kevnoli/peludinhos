@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhTrophy } from '@phosphor-icons/vue'
+import { PhTrophyFill } from '@/lib/icons'
 
 /** The raffle's numbers as a grid of toggle buttons. What each state means
  * is up to the sheet that shows it. */
@@ -35,7 +35,7 @@ const emit = defineEmits<{ tap: [n: number] }>()
       :title="s.prize"
       @click="emit('tap', i + 1)"
     >
-      <PhTrophy v-if="s.prize" weight="fill" aria-hidden="true" />
+      <PhTrophyFill v-if="s.prize" aria-hidden="true" />
       <span>{{ i + 1 }}</span>
     </button>
   </div>

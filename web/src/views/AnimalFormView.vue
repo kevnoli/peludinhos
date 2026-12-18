@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { PhStar, PhTrash, PhUploadSimple } from '@phosphor-icons/vue'
+import './photoForm.css'
+import { PhTrash } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AnimalFields from '@/components/AnimalFields.vue'
+import PhotoEditor from '@/components/PhotoEditor.vue'
 import BackLink from '@/components/BackLink.vue'
 import { emptyAnimalInput } from '@/lib/animal'
 import { toDay } from '@/lib/format'
@@ -115,29 +117,6 @@ async function onFiles(ev: Event) {
   }
 }
 
-async function photoAction(action: () => Promise<unknown>, msg: string) {
-  error.value = ''
-  try {
-    await action()
-    flash(msg)
-  } catch (e) {
-    error.value = (e as Error).message
-  }
-  await loadPhotos(props.id)
-}
-const makeCover = (p: PhotoAdmin) =>
-  photoAction(() => api.updatePhoto(p.id, { is_cover: true }), 'Nova capa!')
-async function removePhoto(p: PhotoAdmin) {
-  const ok = await ask({
-    title: 'Excluir esta foto?',
-    message: 'Dá para restaurar pela Lixeira por 30 dias.',
-    confirm: 'Excluir',
-    danger: true,
-  })
-  if (!ok) return
-  photoAction(() => api.deletePhoto(p.id), 'Foto excluída.')
-}
-
 async function removeAnimal() {
   if (!animal.value) return
   const ok = await ask({
@@ -168,42 +147,22 @@ const back = computed(() =>
   <FormSkeleton v-if="loading" :fields="6" />
   <p v-else-if="!animal" class="empty">{{ error }}</p>
   <template v-else>
-    <section class="card box">
-      <div class="photos-head">
-        <h2>Fotos</h2>
-        <label class="btn small" :class="{ disabled: !!uploading }">
-          <PhUploadSimple aria-hidden="true" />{{ uploading || 'Adicionar' }}
-          <input
-            type="file"
-            accept="image/*,.heic,.heif"
-            multiple
-            class="visually-hidden"
-            :disabled="!!uploading"
-            @change="onFiles"
-          />
-        </label>
-      </div>
-      <p v-if="!photos.length" class="muted small">Sem fotos ainda. Elas aparecem para todos.</p>
-      <ul v-else class="photos">
-        <li v-for="p in photos" :key="p.id" :class="{ cover: p.is_cover }">
-          <img :src="p.thumb_url" :alt="p.caption || 'Foto'" loading="lazy" />
-          <span v-if="p.is_cover" class="chip green tag">Capa</span>
-          <div class="photo-actions">
-            <button v-if="!p.is_cover" type="button" aria-label="Usar como capa" @click="makeCover(p)">
-              <PhStar aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Excluir foto" @click="removePhoto(p)">
-              <PhTrash aria-hidden="true" />
-            </button>
-          </div>
-        </li>
-      </ul>
-    </section>
+    <PhotoEditor
+      class="photo-form-box"
+      :photos="photos"
+      :uploading="uploading"
+      @files="onFiles"
+      @error="error = $event"
+      @success="flash"
+      @refresh="loadPhotos(props.id)"
+    />
 
-    <form class="card box" @submit.prevent="canSave && save()">
+    <form class="card photo-form-box" @submit.prevent="canSave && save()">
       <AnimalFields v-model="form" />
 
-      <p class="muted small">Status: {{ statusLabel[animal.status] }}. Ele muda pela linha do tempo.</p>
+      <p class="muted photo-form-note">
+        Status: {{ statusLabel[animal.status] }}. Ele muda pela linha do tempo.
+      </p>
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn block" :disabled="!canSave">
@@ -211,93 +170,9 @@ const back = computed(() =>
       </button>
     </form>
 
-    <button type="button" class="danger" @click="removeAnimal">
+    <button type="button" class="photo-form-delete" @click="removeAnimal">
       <PhTrash aria-hidden="true" />Excluir {{ animal.name }}
     </button>
   </template>
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
-
-<style scoped>
-.box {
-  padding: 1rem;
-  margin-bottom: 1rem;
-  max-width: 640px;
-}
-.small {
-  font-size: 0.85rem;
-}
-.photos-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.photos-head h2 {
-  margin: 0;
-}
-.photos-head .disabled {
-  opacity: 0.6;
-  pointer-events: none;
-}
-.photos {
-  list-style: none;
-  margin: 0.8rem 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 0.5rem;
-}
-.photos li {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--peach);
-}
-.photos li.cover {
-  outline: 3px solid var(--green);
-}
-.photos img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.tag {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  font-size: 0.7rem;
-  padding: 0 0.45rem;
-}
-.photo-actions {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  display: flex;
-  gap: 4px;
-}
-.photo-actions button {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--brown);
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
-  cursor: pointer;
-}
-.danger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  background: none;
-  border: none;
-  color: var(--error);
-  font: 700 0.9rem var(--font-body);
-  cursor: pointer;
-  min-height: 44px;
-}
-</style>

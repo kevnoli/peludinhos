@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhFilePdf, PhLock, PhReceipt } from '@phosphor-icons/vue'
+import { PhFilePdf, PhLock, PhReceipt } from '@/lib/icons'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'

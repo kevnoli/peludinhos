@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCaretRight, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhCaretRight, PhWhatsappLogo } from '@/lib/icons'
 import { useSettingsStore } from '@/stores/settings'
 
 /** `compact`: one-line banner (home). Default: card with a full-width button (Ajude page). */

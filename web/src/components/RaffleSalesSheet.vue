@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhNotePencil, PhTrophy, PhWhatsappLogo, PhX } from '@phosphor-icons/vue'
+import { PhNotePencil, PhTrophyFill, PhWhatsappLogo, PhX } from '@/lib/icons'
 import { computed, nextTick, ref, useId } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import RaffleGrid, { type NumberState } from '@/components/RaffleGrid.vue'
@@ -367,7 +367,7 @@ async function submit() {
             <div class="chips">
               <span v-for="n in b.numbers" :key="n" class="chip">
                 {{ n }}
-                <PhTrophy v-if="prizeOf.has(n)" weight="fill" aria-label="sorteado" />
+                <PhTrophyFill v-if="prizeOf.has(n)" aria-label="sorteado" />
                 <button
                   v-else-if="!salesClosed"
                   type="button"
@@ -399,9 +399,7 @@ async function submit() {
                 <p class="muted nums">
                   {{ listNumbers(b.numbers) }}
                   <template v-for="n in wonBy(b)" :key="n">
-                    <span class="won"
-                      ><PhTrophy weight="fill" aria-hidden="true" /> {{ prizeOf.get(n) }}</span
-                    >
+                    <span class="won"><PhTrophyFill aria-hidden="true" /> {{ prizeOf.get(n) }}</span>
                   </template>
                 </p>
               </div>

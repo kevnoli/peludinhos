@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { PhGlobe, PhLock } from '@phosphor-icons/vue'
+import './segmented.css'
+import { PhGlobe, PhLock } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import { todayISO } from '@/lib/format'
@@ -135,7 +136,7 @@ async function save() {
       </button>
     </div>
 
-    <div class="seg" role="radiogroup" aria-label="Quem vê">
+    <div class="segmented" role="radiogroup" aria-label="Quem vê">
       <button
         type="button"
         role="radio"
@@ -204,31 +205,6 @@ async function save() {
 .row input[type='file'] {
   font-size: 0.8rem;
   padding: 0.5rem;
-}
-.seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--cream);
-  border-radius: 999px;
-  padding: 4px;
-  margin-bottom: 0.9rem;
-}
-.seg button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.seg button.on {
-  background: var(--green);
-  color: #fff;
 }
 .preview {
   width: 100%;

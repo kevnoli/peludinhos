@@ -1,10 +1,7 @@
 import {
   PhAmbulance,
   PhBird,
-  PhBowlFood,
-  PhCar,
   PhCat,
-  PhCoins,
   PhConfetti,
   PhDog,
   PhHeart,
@@ -13,14 +10,13 @@ import {
   PhNotePencil,
   PhPill,
   PhStethoscope,
-} from '@phosphor-icons/vue'
+} from '@/lib/icons'
 import type { Component } from 'vue'
 import type {
   AnimalSize,
   AnimalStatus,
   ExpenseCategory,
   FivFelv,
-  FundraiserType,
   Sex,
   Species,
   TimelineEventType,
@@ -41,15 +37,7 @@ export const statusShort: Record<AnimalStatus, string> = {
   available: 'Para adoção',
 }
 
-export const statusOrder: AnimalStatus[] = [
-  'available',
-  'missing',
-  'in_treatment',
-  'in_foster',
-  'rescued',
-  'adopted',
-  'deceased',
-]
+export { statusOrder } from './animalList'
 
 /** Set only by their own flows (adoption, foster stays: phase 2), never by the timeline form. */
 export const flowStatuses: AnimalStatus[] = ['adopted', 'in_foster']
@@ -96,22 +84,6 @@ export const eventIcon: Record<TimelineEventType, Component> = {
   missing: PhMagnifyingGlass,
   found: PhConfetti,
   death: PhBird,
-}
-
-export const fundraiserTypeLabel: Record<FundraiserType, string> = {
-  vaquinha: 'Vaquinha',
-  transport: 'Transporte',
-  foster: 'Lar temporário',
-  food: 'Ração',
-  medication: 'Medicação',
-}
-
-export const fundraiserTypeIcon: Record<FundraiserType, Component> = {
-  vaquinha: PhCoins,
-  transport: PhCar,
-  foster: PhHouse,
-  food: PhBowlFood,
-  medication: PhPill,
 }
 
 export const categoryLabel: Record<ExpenseCategory, string> = {

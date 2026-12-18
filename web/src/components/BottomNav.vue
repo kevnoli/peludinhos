@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhChartBar, PhHandHeart, PhPawPrint, PhStorefront } from '@phosphor-icons/vue'
+import { PhChartBar, PhHandHeart, PhPawPrint, PhStorefront } from '@/lib/icons'
 import { useNavSection } from '@/lib/navSection'
 
 const section = useNavSection()

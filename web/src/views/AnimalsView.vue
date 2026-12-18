@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhHeart, PhMagnifyingGlass } from '@phosphor-icons/vue'
+import { PhHeart, PhMagnifyingGlass } from '@/lib/icons'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminFab from '@/components/AdminFab.vue'
@@ -8,7 +8,17 @@ import GroupLink from '@/components/GroupLink.vue'
 import { speciesIcon, speciesPlural, statusShort, statusOrder } from '@/lib/labels'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
-import type { Animal, AnimalStatus, Species } from '@/types/models'
+import { takeInitialAnimals } from '@/services/initialAnimals'
+import {
+  bySpecies,
+  hasBothSpecies,
+  needsHelp,
+  orderedAnimals,
+  speciesFilter,
+  statusFilter,
+  type Filter,
+} from '@/lib/animalList'
+import type { Animal, Species } from '@/types/models'
 import AnimalGridSkeleton from '@/components/skeletons/AnimalGridSkeleton.vue'
 
 const auth = useAuthStore()
@@ -20,37 +30,35 @@ const loading = ref(true)
 const error = ref('')
 const q = ref('')
 
-function load() {
+let request = 0
+async function load(initial?: Promise<Animal[]>) {
+  // The admin list can arrive before the initial public request finishes.
+  const id = ++request
   loading.value = !all.value.length
   error.value = ''
-  api
-    .listAnimals()
-    .then((a) => (all.value = a))
-    .catch((e: Error) => (error.value = e.message))
-    .finally(() => (loading.value = false))
+  try {
+    const list = await (initial ?? api.listAnimals())
+    if (id === request) all.value = list
+  } catch (e) {
+    if (id === request) error.value = (e as Error).message
+  } finally {
+    if (id === request) loading.value = false
+  }
 }
-load()
+const initial = takeInitialAnimals()
+void load(auth.isAdmin ? undefined : initial)
 // The session check may answer after the first load: an admin then gets the admin list.
 watch(
   () => auth.isAdmin,
   (admin) => admin && load(),
 )
 // Back online: refresh (the list may be stale, or never loaded).
-onMounted(() => window.addEventListener('online', load))
-onBeforeUnmount(() => window.removeEventListener('online', load))
+const refresh = () => load()
+onMounted(() => window.addEventListener('online', refresh))
+onBeforeUnmount(() => window.removeEventListener('online', refresh))
 
-type Filter = AnimalStatus | 'all' | 'help'
-const needsHelp = (a: Animal) => a.open_requests.length > 0
-
-// Filters live in the URL (?status=available, ?status=help, ?species=cat) so filtered lists are shareable.
-const selected = computed<Filter>(() => {
-  const s = route.query.status as string | undefined
-  return s && (s === 'help' || (statusOrder as string[]).includes(s)) ? (s as Filter) : 'all'
-})
-const species = computed<Species | null>(() => {
-  const s = route.query.species
-  return s === 'dog' || s === 'cat' ? s : null
-})
+const selected = computed(() => statusFilter(route.query.status))
+const species = computed(() => speciesFilter(route.query.species))
 function setQuery(patch: Record<string, string | undefined>) {
   const next = { ...route.query, ...patch }
   for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]
@@ -60,10 +68,8 @@ const select = (s: Filter) => setQuery({ status: s === 'all' ? undefined : s })
 const selectSpecies = (s: Species | null) => setQuery({ species: s ?? undefined })
 
 // The species filter only shows when there are both dogs and cats, so it adds no clutter otherwise.
-const bothSpecies = computed(() => new Set(all.value.map((a) => a.species)).size > 1)
-const ofSpecies = computed(() =>
-  species.value && bothSpecies.value ? all.value.filter((a) => a.species === species.value) : all.value,
-)
+const bothSpecies = computed(() => hasBothSpecies(all.value))
+const ofSpecies = computed(() => bySpecies(all.value, species.value))
 
 const counts = computed(() => {
   const list = ofSpecies.value
@@ -73,12 +79,9 @@ const counts = computed(() => {
 })
 
 const animals = computed(() => {
-  let list = ofSpecies.value
-  if (selected.value === 'help') list = list.filter(needsHelp)
-  else if (selected.value !== 'all') list = list.filter((a) => a.status === selected.value)
+  const list = orderedAnimals(ofSpecies.value, selected.value)
   const term = searchable(q.value.trim())
-  if (term) list = list.filter((a) => searchable(a.name).includes(term))
-  return [...list].sort((a, b) => rank(a) - rank(b) || lastUpdate(b) - lastUpdate(a))
+  return term ? list.filter((a) => searchable(a.name).includes(term)) : list
 })
 
 /** Lower case without accents, so "kaio cesar" finds "Kaio César". */
@@ -87,15 +90,6 @@ function searchable(text: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
-}
-
-// Default order: needs help → up for adoption → the other statuses (statusOrder);
-// within a group, most recently updated first.
-function rank(a: Animal): number {
-  return needsHelp(a) ? -1 : statusOrder.indexOf(a.status)
-}
-function lastUpdate(a: Animal): number {
-  return Date.parse(a.last_entry?.occurred_at ?? a.rescued_at)
 }
 
 watch([selected, species], () => window.scrollTo({ top: 0 }))
@@ -167,8 +161,8 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
 
   <AnimalGridSkeleton v-if="loading" />
   <p v-else-if="error" class="empty">{{ error }}</p>
-  <div v-else-if="animals.length" class="grid">
-    <AnimalCard v-for="a in animals" :key="a.id" :animal="a" />
+  <div v-else-if="animals.length" class="card-grid">
+    <AnimalCard v-for="(a, i) in animals" :key="a.id" :animal="a" :priority="i < 2" />
   </div>
   <p v-else class="empty">Nenhum peludinho encontrado.</p>
 </template>
@@ -256,21 +250,5 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
 }
 .search input {
   padding-left: 2.4rem;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-@media (min-width: 640px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-  }
-}
-@media (min-width: 900px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 </style>

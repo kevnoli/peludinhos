@@ -1,0 +1,19 @@
+.photo-form-box {
+  padding: 1rem;
+  margin-bottom: 1rem;
+  max-width: 640px;
+}
+.photo-form-note {
+  font-size: 0.85rem;
+}
+.photo-form-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: none;
+  color: var(--error);
+  font: 700 0.9rem var(--font-body);
+  cursor: pointer;
+  min-height: 44px;
+}

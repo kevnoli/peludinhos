@@ -247,5 +247,3 @@ export const api = {
     http<ExpenseAdmin>('PATCH', `/api/admin/expenses/${id}`, patch),
   deleteExpense: (id: ID) => http<void>('DELETE', `/api/admin/expenses/${id}`),
 }
-
-export type PeludinhosApi = typeof api

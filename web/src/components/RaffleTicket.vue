@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhTrophy } from '@phosphor-icons/vue'
+import { PhTrophyFill } from '@/lib/icons'
 
 /** An admit-one ticket: notched corners, serrated ends, an inner line and a
  * stub. White while the numbers roll, green once it `landed`. */
@@ -46,7 +46,7 @@ const outline = [
       <span class="num">{{ number }}</span>
     </div>
     <div class="stub">
-      <PhTrophy v-if="landed" weight="fill" class="trophy" aria-hidden="true" />
+      <PhTrophyFill v-if="landed" class="trophy" aria-hidden="true" />
       <span class="stub-text">Rifa</span>
     </div>
   </div>
