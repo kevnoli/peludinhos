@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhUserPlus, PhX } from '@phosphor-icons/vue'
+import { PhUserPlus, PhX } from '@/lib/icons'
 import { computed, reactive, ref, watch } from 'vue'
 import PersonFieldsInput from '@/components/PersonFieldsInput.vue'
 import {

@@ -1,0 +1,25 @@
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 4px;
+  margin-bottom: 0.9rem;
+}
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  min-height: 40px;
+  font: 600 0.95rem var(--font-head);
+  color: var(--muted);
+  cursor: pointer;
+}
+.segmented button.on {
+  background: var(--green);
+  color: #fff;
+}

@@ -83,8 +83,3 @@ export function relativeDays(d: ISODate | Timestamp): string {
 export function todayISO(): ISODate {
   return toDay(new Date())
 }
-
-export function percent(part: number, total: number): number {
-  if (total <= 0) return 0
-  return Math.min(100, Math.round((part / total) * 100))
-}

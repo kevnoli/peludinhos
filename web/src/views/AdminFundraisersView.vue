@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCaretRight, PhPlus } from '@phosphor-icons/vue'
+import { PhCaretRightBold, PhPlusRegular } from '@/lib/icons'
 import { computed, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import BackLink from '@/components/BackLink.vue'
@@ -63,7 +63,7 @@ function onDeleted() {
   <div class="section-title">
     <h1>Pedidos de <span class="script">ajuda</span></h1>
     <button class="btn small" @click="adding = true">
-      <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
+      <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
     </button>
   </div>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -87,7 +87,7 @@ function onDeleted() {
               <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
             </span>
           </span>
-          <PhCaretRight class="caret" weight="bold" aria-hidden="true" />
+          <PhCaretRightBold class="caret" aria-hidden="true" />
         </button>
       </li>
     </ul>

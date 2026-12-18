@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhInstagramLogo, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhInstagramLogo, PhWhatsappLogo } from '@/lib/icons'
 import { computed, useId } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 

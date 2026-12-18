@@ -7,8 +7,9 @@ import {
   PhPawPrint,
   PhTicket,
   PhTrophy,
+  PhTrophyFill,
   PhWhatsappLogo,
-} from '@phosphor-icons/vue'
+} from '@/lib/icons'
 import { computed, ref } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import ExpenseList from '@/components/ExpenseList.vue'
@@ -19,7 +20,7 @@ import { dateShort, money } from '@/lib/format'
 import { ask } from '@/lib/confirm'
 import { availableCount, buyerLink, buyerOf, drawFinished, raffleDrawn } from '@/lib/raffle'
 import { api } from '@/services/api'
-import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/labels'
+import { fundraiserTypeIcon, fundraiserTypeLabel } from '@/lib/fundraiserLabels'
 import { waLink } from '@/lib/people'
 import { useAuthStore } from '@/stores/auth'
 import type { Fundraiser } from '@/types/models'
@@ -158,7 +159,7 @@ function onDeleted(fundraiser: Fundraiser) {
       </p>
       <ul v-if="drawn" class="winners">
         <li v-for="w in winners" :key="w.number">
-          <PhTrophy weight="fill" aria-hidden="true" /><strong>nº {{ w.number }}</strong>
+          <PhTrophyFill aria-hidden="true" /><strong>nº {{ w.number }}</strong>
           {{ w.prize }}
           <!-- Admin only: who has the number, to tell them. -->
           <a v-if="w.href" :href="w.href" target="_blank" rel="noopener" class="winner-buyer"

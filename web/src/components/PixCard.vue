@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { PhCheck, PhCopy, PhQrCode } from '@phosphor-icons/vue'
-import QRCode from 'qrcode'
-import { computed, ref, watch } from 'vue'
+import { PhCheck, PhCopy, PhQrCode } from '@/lib/icons'
+import { pixQrUrl } from '@/lib/qr'
+import { computed, ref } from 'vue'
 import { pixPayload } from '@/lib/pix'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -12,7 +12,6 @@ const store = useSettingsStore()
 store.ensure()
 
 const showQr = ref(props.open)
-const qrUrl = ref('')
 const copied = ref<'' | 'code' | 'key'>('')
 const copyFailed = ref(false)
 
@@ -26,19 +25,7 @@ const payload = computed(() =>
     : '',
 )
 
-watch(
-  [payload, showQr],
-  async ([p, show]) => {
-    if (!p || !show) return
-    qrUrl.value = await QRCode.toDataURL(p, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 512,
-      color: { dark: '#3E2A20', light: '#FFFFFF' },
-    })
-  },
-  { immediate: true },
-)
+const qrUrl = computed(() => (showQr.value && payload.value ? pixQrUrl(payload.value, 512, 2) : ''))
 
 async function copy(what: 'code' | 'key') {
   if (!store.settings) return

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { PhGlobe, PhLock } from '@phosphor-icons/vue'
+import './segmented.css'
+import { PhGlobe, PhLock } from '@/lib/icons'
 import { ref, watch } from 'vue'
 import { todayISO } from '@/lib/format'
 import { splitTraits } from '@/lib/animal'
@@ -30,7 +31,7 @@ watch(
 </script>
 
 <template>
-  <div class="seg" role="radiogroup" aria-label="Espécie">
+  <div class="segmented" role="radiogroup" aria-label="Espécie">
     <button
       v-for="s in ['dog', 'cat'] as const"
       :key="s"
@@ -118,31 +119,6 @@ watch(
   gap: 0.6rem;
   /* When one label wraps, the inputs still line up. */
   align-items: end;
-}
-.seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--cream);
-  border-radius: 999px;
-  padding: 4px;
-  margin-bottom: 0.9rem;
-}
-.seg button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.seg button.on {
-  background: var(--green);
-  color: #fff;
 }
 .public-note {
   font-size: 0.85rem;

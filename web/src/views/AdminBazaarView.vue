@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhPlus } from '@phosphor-icons/vue'
+import { PhPlusRegular } from '@/lib/icons'
 import { computed, ref } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import BazaarPhoto from '@/components/bazaar/BazaarPhoto.vue'
@@ -56,7 +56,7 @@ async function setStatus(item: BazaarItem, status: BazaarStatus) {
   <div class="section-title">
     <h1>Bazar</h1>
     <RouterLink :to="{ name: 'bazaar-new' }" class="btn small">
-      <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> item</span>
+      <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> item</span>
     </RouterLink>
   </div>
   <p v-if="noPhone" class="warn-box">

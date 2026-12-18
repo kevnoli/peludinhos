@@ -51,9 +51,7 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 export async function ensureFonts() {
   await Promise.all([
     document.fonts.load('600 90px Fredoka'),
-    document.fonts.load('600 40px Fredoka'),
     document.fonts.load('400 150px Pacifico'),
-    document.fonts.load('700 34px Nunito'),
     document.fonts.load('700 34px Nunito'),
   ]).catch(() => undefined)
 }

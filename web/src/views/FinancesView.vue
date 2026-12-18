@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCaretLeft, PhCaretRight, PhHeart, PhPlus, PhShareNetwork } from '@phosphor-icons/vue'
+import { PhCaretLeft, PhCaretRight, PhHeart, PhPlusRegular, PhShareNetwork } from '@/lib/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ExpenseList from '@/components/ExpenseList.vue'
@@ -212,7 +212,7 @@ async function refresh(expense?: Expense) {
       <div class="section-title">
         <h2>Gastos</h2>
         <button v-if="auth.isAdmin" class="btn small" @click="editor = {}">
-          <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> gasto</span>
+          <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> gasto</span>
         </button>
       </div>
       <ExpenseList v-if="report.expenses.length" :expenses="report.expenses" class="card">

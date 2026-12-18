@@ -11,6 +11,8 @@ COPY web/src/ src/
 COPY docs/brand/ ../docs/brand/
 ARG PELUDINHOS_RELEASE=dev
 RUN PELUDINHOS_RELEASE=$PELUDINHOS_RELEASE pnpm build
+# Store only compressed copies of PDF fonts and decoders in the nginx image.
+RUN find dist/pdfjs -type f -exec gzip -9 {} +
 
 FROM python:3.13-slim-trixie AS api
 WORKDIR /app

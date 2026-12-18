@@ -3,7 +3,7 @@
  * extras, colors). Layouts (layouts.ts) decide *how* it is drawn, so every
  * template works with every layout.
  */
-import QRCode from 'qrcode'
+import { pixQrUrl } from '@/lib/qr'
 import {
   article,
   basicFacts,
@@ -15,7 +15,7 @@ import {
   requestContact,
 } from '@/lib/animal'
 import { dateShort } from '@/lib/format'
-import { fundraiserTypeLabel } from '@/lib/labels'
+import { fundraiserTypeLabel } from '@/lib/fundraiserLabels'
 import { whatsappDisplay } from '@/lib/people'
 import { pixPayload } from '@/lib/pix'
 import type { Animal, Fundraiser, Settings, TimelineEntry } from '@/types/models'
@@ -77,7 +77,7 @@ export interface CardTemplate<
   id: Id
   label: string
   appliesTo(ctx: Check): boolean
-  build(ctx: Ctx): Promise<CardContent>
+  build(ctx: Ctx): CardContent
 }
 
 /** Name and phone; whichever is filled in (both can be empty before settings are done). */
@@ -88,7 +88,7 @@ const adopt: CardTemplate = {
   id: 'adopt',
   label: 'Adote',
   appliesTo: ({ animal }) => animal.status === 'available',
-  async build({ animal, settings }) {
+  build({ animal, settings }) {
     return {
       kicker: `Adote ${article(animal)}`,
       name: animal.name,
@@ -113,7 +113,7 @@ const missing: CardTemplate = {
   id: 'missing',
   label: 'Procura-se',
   appliesTo: ({ animal }) => animal.status === 'missing',
-  async build({ animal, settings, timeline }) {
+  build({ animal, settings, timeline }) {
     const since = timeline.find((t) => t.type === 'missing')
     const seen = animal.current_location && animal.current_location !== '—' ? animal.current_location : ''
     const info = [
@@ -152,7 +152,7 @@ const help: CardTemplate = {
   id: 'help',
   label: 'Ajude',
   appliesTo: ({ requests }) => requests.length > 0,
-  async build({ animal, settings, requests, requestId }) {
+  build({ animal, settings, requests, requestId }) {
     const req = requests.find((r) => r.id === requestId) ?? requests[0]
     const closed = req.status === 'closed'
     const isMoney = isMoneyRequest(req)
@@ -162,14 +162,15 @@ const help: CardTemplate = {
     const qr =
       !closed && isMoney
         ? {
-            dataUrl: await QRCode.toDataURL(
+            dataUrl: pixQrUrl(
               pixPayload({
                 key: settings.pix_key,
                 name: settings.pix_holder,
                 city: settings.pix_city,
                 description: `Peludinhos - Ajuda para ${animal.name}`,
               }),
-              { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: C.brown, light: C.white } },
+              360,
+              1,
             ),
             caption: 'Pix',
           }

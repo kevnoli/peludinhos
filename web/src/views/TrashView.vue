@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhArrowCounterClockwise } from '@phosphor-icons/vue'
+import { PhArrowCounterClockwise } from '@/lib/icons'
 import { ref } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import { dateShort } from '@/lib/format'

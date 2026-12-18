@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhArrowRight, PhEye, PhEyeSlash, PhLock, PhTrash } from '@phosphor-icons/vue'
+import { PhArrowRight, PhEye, PhEyeSlash, PhLock, PhTrash } from '@/lib/icons'
 import { ref } from 'vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { ask } from '@/lib/confirm'

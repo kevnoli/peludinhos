@@ -7,10 +7,10 @@ import {
   PhMagnifyingGlass,
   PhNotePencil,
   PhPawPrint,
-  PhPlus,
+  PhPlusRegular,
   PhSealCheck,
   PhShareNetwork,
-} from '@phosphor-icons/vue'
+} from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
@@ -434,7 +434,7 @@ async function share() {
       <div class="section-title">
         <h2>Pedidos de ajuda</h2>
         <button v-if="auth.isAdmin" class="btn small" @click="addingRequest = true">
-          <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
+          <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
         </button>
       </div>
       <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
@@ -454,7 +454,7 @@ async function share() {
       <div class="section-title">
         <h2>Gastos com {{ article(animal) }} {{ animal.name }}</h2>
         <button v-if="auth.isAdmin" class="btn small" @click="expenseEditor = {}">
-          <PhPlus weight="regular" aria-hidden="true" />Novo<span class="visually-hidden"> gasto</span>
+          <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> gasto</span>
         </button>
       </div>
       <p v-if="spendingError" class="error" role="alert">{{ spendingError }}</p>
@@ -479,7 +479,7 @@ async function share() {
     <PixCard />
 
     <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
-      <PhPlus weight="regular" aria-hidden="true" />
+      <PhPlusRegular aria-hidden="true" />
     </button>
     <AddTimelineEntry
       v-if="adding"

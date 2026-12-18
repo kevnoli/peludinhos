@@ -184,13 +184,6 @@ def locate(path: str, suffix: str) -> Path | None:
     return None
 
 
-def delete_files(path: str) -> None:
-    with media_lock():
-        for folder in (private_dir(), public_dir()):
-            for name in file_names(path):
-                (folder / name).unlink(missing_ok=True)
-
-
 def reconcile(session: Session) -> int:
     """Move every photo's files to the folder its state says. Returns how many moved."""
     moved = 0

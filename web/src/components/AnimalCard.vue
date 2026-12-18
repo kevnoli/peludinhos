@@ -1,12 +1,34 @@
 <script setup lang="ts">
-import { PhHeart, PhMapPin } from '@phosphor-icons/vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { PhHeart, PhMapPin } from '@/lib/icons'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { basicFacts, coverUrl } from '@/lib/animal'
 import { relativeDays } from '@/lib/format'
 import { eventIcon, eventLabel, speciesIcon, speciesLabel } from '@/lib/labels'
 import type { Animal } from '@/types/models'
 
-defineProps<{ animal: Animal }>()
+const props = defineProps<{ animal: Animal; priority: boolean }>()
+const photo = ref<HTMLElement | null>(null)
+const near = ref(false)
+let observer: IntersectionObserver | undefined
+
+// Native lazy loading can fetch the entire grid on a short page.
+onMounted(() => {
+  if (props.priority || !window.IntersectionObserver) {
+    near.value = true
+    return
+  }
+  observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return
+      near.value = true
+      observer?.disconnect()
+    },
+    { rootMargin: '100px' },
+  )
+  observer.observe(photo.value!)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 const settled = (a: Animal) => a.status === 'adopted' || a.status === 'deceased'
 </script>
@@ -17,11 +39,12 @@ const settled = (a: Animal) => a.status === 'adopted' || a.status === 'deceased'
     class="card animal-card"
     draggable="false"
   >
-    <div class="photo">
+    <div ref="photo" class="photo">
       <img
+        v-if="priority || near"
+        :fetchpriority="priority ? 'high' : 'auto'"
         :src="coverUrl(animal, true)"
         :alt="animal.cover || animal.photos.length ? `Foto de ${animal.name}` : ''"
-        loading="lazy"
         draggable="false"
       />
       <StatusBadge :status="animal.status" class="status" />

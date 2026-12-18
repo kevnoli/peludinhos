@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhReceipt } from '@phosphor-icons/vue'
+import { PhReceipt } from '@/lib/icons'
 import { ref } from 'vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { dateShort, money } from '@/lib/format'

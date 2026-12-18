@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { PhDownloadSimple, PhFilePdf, PhShareNetwork } from '@phosphor-icons/vue'
+import { PhDownloadSimple, PhFilePdf, PhShareNetwork } from '@/lib/icons'
+import { download, shareCard } from '@/lib/cards/share'
+import CardChoices from '@/components/cards/CardChoices.vue'
+import { formats, useCardRenderer } from '@/lib/cards/useCardRenderer'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackLink from '@/components/BackLink.vue'
@@ -15,12 +18,10 @@ const route = useRoute()
 const router = useRouter()
 
 const format = computed<CardFormat>(() => (route.query.s === 'story' ? 'story' : 'feed'))
-const formats = Object.entries(FORMATS).map(([id, f]) => ({ id: id as CardFormat, label: f.label }))
 
 const report = ref<MonthlyReport | null>(null)
 const loaded = ref(false)
 const ready = ref(false)
-const rendering = ref(false)
 const notice = ref('')
 const canvas = ref<HTMLCanvasElement | null>(null)
 // Prepared ahead: navigator.share() must run right after the tap (iOS Safari).
@@ -62,30 +63,9 @@ async function loadPdf() {
   }
 }
 
-// One render at a time; taps meanwhile collapse into one follow-up render.
-let running = false
-let again = false
-async function redraw() {
-  if (running) {
-    again = true
-    return
-  }
-  running = true
-  rendering.value = true
-  try {
-    do {
-      again = false
-      await renderOnce()
-    } while (again)
-  } catch (e) {
-    notice.value = (e as Error).message
-  } finally {
-    running = false
-    rendering.value = false
-  }
-}
+const { rendering, redraw } = useCardRenderer(renderOnce, notice)
 
-async function renderOnce() {
+async function renderOnce(stale: () => boolean) {
   if (!report.value || !canvas.value) return
   const s = format.value
   const off = document.createElement('canvas')
@@ -95,7 +75,7 @@ async function renderOnce() {
   canvas.value.height = off.height
   canvas.value.getContext('2d')!.drawImage(off, 0, 0)
   ready.value = true
-  if (again) return
+  if (stale()) return
   image = new File([await canvasToBlob(off)], `prestacao-de-contas-${props.month}-${s}.png`, {
     type: 'image/png',
   })
@@ -104,31 +84,13 @@ async function renderOnce() {
 
 watch(format, redraw, { flush: 'post' })
 
-function download(file: File | null) {
-  if (!file) return
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function onShareError(e: unknown) {
   if ((e as DOMException)?.name === 'AbortError') return
   notice.value = 'Não foi possível abrir o compartilhamento. Use o botão Baixar.'
 }
 
-// Synchronous up to navigator.share() so the tap still counts as user activation.
 function share(file: File | null, canShareFile: boolean) {
-  if (!file) return
-  if (canShareFile) {
-    // The file only (WhatsApp on iOS drops it when text goes along); the caption goes to the clipboard.
-    navigator.clipboard?.writeText(caption.value).catch(() => undefined)
-    navigator.share({ files: [file], title: title.value }).catch(onShareError)
-  } else {
-    navigator.share({ title: title.value, text: caption.value, url: pageUrl }).catch(onShareError)
-  }
+  if (file) shareCard(file, canShareFile, title.value, caption.value, pageUrl).catch(onShareError)
 }
 </script>
 
@@ -140,18 +102,13 @@ function share(file: File | null, canShareFile: boolean) {
   <p v-if="loaded && !report && !notice" class="empty">Não encontramos esse mês.</p>
 
   <template v-if="report">
-    <div class="seg" role="radiogroup" aria-label="Formato">
-      <button
-        v-for="f in formats"
-        :key="f.id"
-        role="radio"
-        :aria-checked="format === f.id"
-        :class="{ on: format === f.id }"
-        @click="router.replace({ query: { ...route.query, s: f.id } })"
-      >
-        {{ f.label }}
-      </button>
-    </div>
+    <CardChoices
+      class="format"
+      label="Formato"
+      :options="formats"
+      :selected="format"
+      @select="router.replace({ query: { ...route.query, s: $event } })"
+    />
     <div
       class="frame card"
       :class="{ story: format === 'story' }"
@@ -202,28 +159,9 @@ function share(file: File | null, canShareFile: boolean) {
 .sub {
   margin: -0.5rem 0 1rem;
 }
-.seg {
-  display: flex;
+.format {
   max-width: 480px;
   margin: 0 auto;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px;
-}
-.seg button {
-  flex: 1;
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.seg button.on {
-  background: var(--green);
-  color: #fff;
 }
 .frame {
   position: relative;

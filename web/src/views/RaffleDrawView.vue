@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhArrowCounterClockwise, PhTrophy, PhX } from '@phosphor-icons/vue'
+import { PhArrowCounterClockwise, PhTrophyFill, PhX } from '@/lib/icons'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
@@ -221,7 +221,7 @@ const winnerOf = (n: number | null) => (n !== null && raffle.value ? buyerOf(raf
             <span class="ord">{{ i + 1 }}º</span>
             <span class="name">{{ p.name }}</span>
             <span v-if="p.winning_number !== null" class="got"
-              ><PhTrophy weight="fill" aria-hidden="true" />{{ p.winning_number }}</span
+              ><PhTrophyFill aria-hidden="true" />{{ p.winning_number }}</span
             >
           </li>
         </ol>
@@ -295,7 +295,7 @@ const winnerOf = (n: number | null) => (n !== null && raffle.value ? buyerOf(raf
       <!-- Everyone who won. -->
       <section v-else class="done">
         <p class="cause">{{ fundraiser.title }}</p>
-        <h1>Ganhadores<PhTrophy weight="fill" aria-hidden="true" /></h1>
+        <h1>Ganhadores<PhTrophyFill aria-hidden="true" /></h1>
         <ol class="winners">
           <li v-for="(p, i) in prizes" :key="i">
             <span class="ticket-small">{{ p.winning_number }}</span>

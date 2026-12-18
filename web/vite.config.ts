@@ -3,6 +3,7 @@ import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import vue from '@vitejs/plugin-vue'
+import svgLoader from 'vite-svg-loader'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig, type Plugin } from 'vite-plus'
 
@@ -55,6 +56,12 @@ function pdfjsFiles(): Plugin {
     )
   return {
     name: 'peludinhos-pdfjs-files',
+    // The ESM build also exposes its entire API to classic scripts. Our viewer
+    // uses named imports only, so let the bundler drop the editors and UI.
+    transform(code, id) {
+      if (!id.endsWith('/pdfjs-dist/build/pdf.mjs')) return
+      return code.replace('globalThis.pdfjsLib = {', 'const unusedPdfGlobals = {')
+    },
     configureServer(server) {
       const known = new Set(files())
       server.middlewares.use('/pdfjs', (req, res, next) => {
@@ -77,11 +84,56 @@ function pdfjsFiles(): Plugin {
   }
 }
 
+// Let the browser start the public list while it downloads Vue. The app imports
+// this same module, so the browser evaluates it once regardless of load order.
+function earlyAnimals(): Plugin {
+  const entry = fileURLToPath(new URL('./src/services/initialAnimals.ts', import.meta.url))
+  return {
+    name: 'peludinhos-early-animals',
+    apply: 'build',
+    transformIndexHtml(_, { bundle }) {
+      const chunk = Object.values(bundle ?? {}).find((c) => c.type === 'chunk' && c.moduleIds.includes(entry))
+      if (!chunk) return
+      return [
+        {
+          tag: 'script',
+          attrs: { type: 'module', async: true, crossorigin: true, src: '/' + chunk.fileName },
+          injectTo: 'head-prepend',
+        },
+      ]
+    },
+  }
+}
+
 export default defineConfig({
-  // The deployed commit, for error reports (Dockerfile build arg PELUDINHOS_RELEASE).
-  define: { __APP_RELEASE__: JSON.stringify(process.env.PELUDINHOS_RELEASE ?? 'dev') },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'initialAnimals', test: /initialAnimals\.ts$/ }],
+        },
+      },
+    },
+  },
+  define: {
+    // All components use the Composition API. Monitoring only reports errors.
+    __VUE_OPTIONS_API__: false,
+    __SENTRY_DEBUG__: false,
+    __SENTRY_TRACING__: false,
+    // The deployed commit, for error reports (Dockerfile build arg PELUDINHOS_RELEASE).
+    __APP_RELEASE__: JSON.stringify(process.env.PELUDINHOS_RELEASE ?? 'dev'),
+  },
   plugins: [
     vue(),
+    svgLoader({
+      defaultImport: 'url',
+      svgoConfig: {
+        plugins: [
+          { name: 'addAttributesToSVGElement', params: { attributes: [{ width: '1em', height: '1em' }] } },
+        ],
+      },
+    }),
+    earlyAnimals(),
     devPhotos(),
     pdfjsFiles(),
     // PWA (spec §9): installable, app-shell-only precache. Never /api or /photos.
@@ -111,7 +163,7 @@ export default defineConfig({
         // woff2 isn't in the plugin's defaults; the fonts must open offline too.
         globPatterns: ['**/*.{js,css,html,woff2,svg}', 'brand/*.{png,webp}'],
         // The PDF viewer opens only files from /api, so it's never needed offline.
-        globIgnores: ['pdfjs/**', 'assets/pdf.worker*'],
+        globIgnores: ['pdfjs/**', 'assets/pdf.worker*', 'assets/pdf-*.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
         // No runtimeCaching: /api and /photos always go to the network.

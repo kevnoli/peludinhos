@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhWifiSlash } from '@phosphor-icons/vue'
+import { PhWifiSlash } from '@/lib/icons'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 /** The app shell opens offline (service worker); this says why nothing loads. */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue'
+import { PhCaretLeft, PhCaretRight } from '@/lib/icons'
 import { ref, watch } from 'vue'
 import type { Photo } from '@/types/models'
 

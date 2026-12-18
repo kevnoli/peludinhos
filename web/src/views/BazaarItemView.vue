@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  PhBag,
-  PhCheck,
-  PhImage,
-  PhNotePencil,
-  PhShareNetwork,
-  PhTag,
-  PhWhatsappLogo,
-} from '@phosphor-icons/vue'
+import { PhBag, PhCheck, PhImage, PhNotePencil, PhShareNetwork, PhTag, PhWhatsappLogo } from '@/lib/icons'
 import { computed, ref, watch } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import ExpandableText from '@/components/ExpandableText.vue'

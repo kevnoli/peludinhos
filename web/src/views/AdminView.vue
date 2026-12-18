@@ -5,13 +5,13 @@ import {
   PhGearSix,
   PhHeart,
   PhPassword,
-  PhPlus,
+  PhPlusRegular,
   PhSignOut,
   PhStorefront,
   PhTrash,
   PhUserGear,
   PhUsers,
-} from '@phosphor-icons/vue'
+} from '@/lib/icons'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddFundraiser from '@/components/AddFundraiser.vue'
@@ -167,13 +167,13 @@ const system = computed<Row[]>(() => [
 
   <div class="quick">
     <button type="button" class="tile" @click="setAddingAnimal(true)">
-      <span class="plus"><PhPlus weight="regular" aria-hidden="true" /></span>Novo animal
+      <span class="plus"><PhPlusRegular aria-hidden="true" /></span>Novo animal
     </button>
     <button type="button" class="tile" @click="addingExpense = true">
-      <span class="plus"><PhPlus weight="regular" aria-hidden="true" /></span>Lançar gasto
+      <span class="plus"><PhPlusRegular aria-hidden="true" /></span>Lançar gasto
     </button>
     <button type="button" class="tile" @click="addingRequest = true">
-      <span class="plus"><PhPlus weight="regular" aria-hidden="true" /></span>Novo pedido
+      <span class="plus"><PhPlusRegular aria-hidden="true" /></span>Novo pedido
     </button>
   </div>
 

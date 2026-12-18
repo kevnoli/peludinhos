@@ -4,7 +4,7 @@
  * public/og-logo.jpg), which are generated, not committed. Skips files that are
  * already newer than their source, so `dev` and `build` can both run it.
  */
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -50,33 +50,23 @@ async function onCreme(size, circleSize) {
 }
 
 const jobs = [
-  ...[512, 192, 180, 32].flatMap((size) => [
-    [
-      `logo-${size}.png`,
-      circleSrc,
-      async (t) =>
-        sharp(await cutCircle(size))
-          .png()
-          .toFile(t),
-    ],
-    [
-      `logo-${size}.webp`,
-      circleSrc,
-      async (t) =>
-        sharp(await cutCircle(size))
-          .webp({ quality: 90 })
-          .toFile(t),
-    ],
+  ...[512, 192, 32].map((size) => [
+    `logo-${size}.png`,
+    circleSrc,
+    async (t) => writeFile(t, await cutCircle(size)),
   ]),
+  [
+    'logo-192.webp',
+    circleSrc,
+    async (t) =>
+      sharp(await cutCircle(192))
+        .webp({ quality: 90 })
+        .toFile(t),
+  ],
   // iOS fills transparent corners with black, so the touch icon is opaque.
   ['apple-touch-icon.png', circleSrc, async (t) => (await onCreme(180, 164)).png().toFile(t)],
   // Maskable: the safe zone is the inner 80% circle.
   ['maskable-512.png', circleSrc, async (t) => (await onCreme(512, 400)).png().toFile(t)],
-  [
-    'logo-horizontal.webp',
-    horizontalSrc,
-    (t) => sharp(horizontalSrc).trim().resize({ width: 640 }).webp({ quality: 90 }).toFile(t),
-  ],
   [
     'logo-horizontal.png',
     horizontalSrc,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhTag } from '@phosphor-icons/vue'
+import { PhTag } from '@/lib/icons'
 import type { BazaarItem } from '@/types/models'
 
 /** The item's cover (480px), or a tag drawing so the grid never has an empty frame. */

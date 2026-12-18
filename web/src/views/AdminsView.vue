@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCopy, PhUserPlus, PhWhatsappLogo } from '@phosphor-icons/vue'
+import { PhCopy, PhUserPlus, PhWhatsappLogo } from '@/lib/icons'
 import { computed, ref } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import PasswordSheet from '@/components/PasswordSheet.vue'
