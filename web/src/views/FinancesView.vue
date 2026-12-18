@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCaretLeft, PhCaretRight, PhHeart, PhPlus } from '@phosphor-icons/vue'
+import { PhCaretLeft, PhCaretRight, PhHeart, PhPlus, PhShareNetwork } from '@phosphor-icons/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ExpenseList from '@/components/ExpenseList.vue'
@@ -155,6 +155,13 @@ async function refresh(expense?: Expense) {
     <div class="card total">
       <span>Gastos do mês</span>
       <strong>{{ money(report.total_cents) }}</strong>
+      <RouterLink
+        v-if="auth.isAdmin"
+        class="btn small ghost share"
+        :to="{ name: 'finances-share', params: { month } }"
+      >
+        <PhShareNetwork aria-hidden="true" />Compartilhar
+      </RouterLink>
     </div>
     <section v-if="report.by_category.length">
       <div class="section-title"><h2>Gastos por categoria</h2></div>
@@ -318,6 +325,10 @@ async function refresh(expense?: Expense) {
   font-family: var(--font-head);
   font-weight: 600;
   font-size: 2rem;
+}
+.total .share {
+  margin-top: 0.5rem;
+  text-decoration: none;
 }
 .cats {
   list-style: none;

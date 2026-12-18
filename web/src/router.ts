@@ -63,6 +63,13 @@ export const router = createRouter({
       meta: { title: 'Criar imagem' },
     },
     {
+      path: '/prestacao-de-contas/:month/compartilhar',
+      name: 'finances-share',
+      component: () => import('@/views/AccountsShareView.vue'),
+      props: true,
+      meta: { title: 'Compartilhar contas', admin: true },
+    },
+    {
       path: '/prestacao-de-contas/:month?',
       name: 'finances',
       component: () => import('@/views/FinancesView.vue'),

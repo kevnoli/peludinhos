@@ -14,6 +14,7 @@ from sqlmodel import col, select
 
 from app.config import config
 from app.db import SessionDep
+from app.fmt import money
 from app.models.animal import Animal
 from app.models.bazaar import BazaarItem, BazaarStatus
 from app.models.photo import Photo, PhotoOwnerKind
@@ -106,9 +107,3 @@ def bazaar_preview(slug: str, session: SessionDep):
         url=f"{base}/bazar/{item.slug}",
     )
     return HTMLResponse(html, headers=headers)
-
-
-def money(cents: int) -> str:
-    """R$ 1.234,56, as the app shows it."""
-    whole, frac = divmod(cents, 100)
-    return f"R$ {whole:,}".replace(",", ".") + f",{frac:02d}"

@@ -15,6 +15,7 @@ from app.routers.admin import foster_stays as admin_foster_stays
 from app.routers.admin import fundraisers as admin_fundraisers
 from app.routers.admin import people as admin_people
 from app.routers.admin import photos as admin_photos
+from app.routers.admin import reports as admin_reports
 from app.routers.admin import settings as admin_settings
 from app.routers.admin import timeline as admin_timeline
 from app.routers.admin import trash as admin_trash
@@ -79,6 +80,7 @@ for module in (
     admin_timeline,
     admin_fundraisers,
     admin_expenses,
+    admin_reports,
     admin_photos,
     admin_files,
     admin_settings,

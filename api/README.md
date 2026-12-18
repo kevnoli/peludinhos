@@ -20,7 +20,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With` (CSR
 
 ## Prestação de contas
 
-- `GET /api/reports` lista os meses com dados em ordem decrescente. `GET /api/reports/{AAAA-MM}` retorna os totais, gastos, resgates e adoções do mês em `America/Bahia`.
+- `GET /api/reports` lista os meses com dados em ordem decrescente. `GET /api/reports/{AAAA-MM}` retorna os totais, gastos, resgates e adoções do mês em `America/Bahia`. `GET /api/admin/reports/{AAAA-MM}/pdf` (só admin) devolve o mesmo relatório em PDF (A4), com todos os gastos; as fontes (Fredoka e Nunito, OFL) e o logo ficam em `app/assets/`.
 - `GET /api/animals/{slug}/expenses` retorna `{ total_cents, expenses }`. Os pedidos concluídos de `GET /api/fundraisers` também incluem os gastos vinculados.
 - `/api/admin/expenses` permite listar e criar gastos. Use `GET`, `PATCH` e `DELETE` em `/api/admin/expenses/{id}` e `POST` em `/api/admin/expenses/{id}/restore`.
 - Envie `spent_at` como `AAAA-MM-DD` e `amount_cents` em centavos. Para anexar um recibo, envie a foto a `POST /api/admin/photos` com `owner_kind=receipt` e informe o ID em `receipt_photo_id` no gasto. O recibo fica privado até o admin salvar `receipt_public: true` para aquela foto.
@@ -65,7 +65,7 @@ app/auth.py     argon2id, sessões no servidor, rate limit, require_role
 app/photos.py   processamento (Pillow) e pastas pública/privada que seguem o estado da foto
 app/queries.py  respostas montadas de várias tabelas (animais, timeline, vaquinhas e prestação de contas)
 app/routers/    um arquivo por prefixo: animals, fundraisers, reports, settings, auth e preview (/animais/{slug} com og:)
-app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, expenses, photos, files, settings, trash),
+app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, expenses, reports, photos, files, settings, trash),
                 todos criados com admin_router(), que exige sessão de admin
 app/relations.py  regras de status entre animal, adoções e LTs (spec §5)
 app/cpf.py      CPF: dígitos, AES-GCM e índice cego (HMAC), chaves via HKDF
