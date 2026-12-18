@@ -17,8 +17,7 @@ router = admin_router("/reports")
 def get_report_pdf(month: Month, session: SessionDep):
     """The same report as the public page, every expense listed."""
     report = monthly_report(session, month_start(month))
-    site = config.public_base_url.rstrip("/").split("://", 1)[-1]
-    pdf = build(report, site, local_day(utcnow()))
+    pdf = build(report, config.public_base_url, local_day(utcnow()))
     return Response(
         pdf,
         media_type="application/pdf",

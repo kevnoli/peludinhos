@@ -243,13 +243,19 @@ def test_report_pdf_lists_every_expense_and_marks_only_public_receipts(admin_cli
     assert "Consulta de rotina" in text and "Pipoca" in text
     assert "Ração" in text  # an expense without a description shows its category
     assert "R$ 289,90" in text  # the total
-    assert "recibo público" not in text  # a private receipt is not marked
+    assert "Recibo público" not in text  # a private receipt is not marked
 
     public = upload_receipt(admin_client)
     expense = create_expense(admin_client, amount_cents=500, receipt_photo_id=public["id"])
     assert admin_client.patch(f"{EXPENSES}/{expense['id']}", json={"receipt_public": True}).status_code == 200
     text, _ = pdf_text(admin_client)
-    assert "recibo público" in text
+    assert "Recibo público" in text
+    # The footer's address and the paperclip are links: the report page and the receipt itself.
+    reader = PdfReader(io.BytesIO(admin_client.get("/api/admin/reports/2026-12/pdf").content))
+    uris = {a.get_object()["/A"]["/URI"] for a in reader.pages[0].get("/Annots", [])}
+    receipt_url = admin_client.get(f"{EXPENSES}/{expense['id']}").json()["receipt"]["url"]
+    assert any(u.endswith("/prestacao-de-contas/2026-12") and "://" in u for u in uris)
+    assert any(u.endswith(receipt_url) and "://" in u for u in uris)
 
 
 def test_report_pdf_breaks_long_months_into_pages(admin_client):

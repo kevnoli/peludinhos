@@ -58,10 +58,11 @@ def _day(d: date) -> str:
 
 
 class _Report(FPDF):
-    def __init__(self, title: str, link: str, generated: date, receipts: bool):
+    def __init__(self, title: str, link: str, url: str, generated: date, receipts: bool):
         super().__init__(unit="pt", format="A4")
         self.title_text = title
-        self.report_link = link
+        self.report_link = link  # shown, without the scheme
+        self.report_url = url  # what the link opens
         self.generated = generated
         self.receipts = receipts
         self.set_margins(MARGIN_X, MARGIN_TOP, MARGIN_X)
@@ -103,14 +104,14 @@ class _Report(FPDF):
         if self.receipts:
             self.image(io.BytesIO(PAPERCLIP), x, y + 1.5, 9.5, 9.5)
             x += 13
-        note = f"recibo público em {self.report_link}" if self.receipts else f"Também em {self.report_link}"
+        note = f"Recibo público em {self.report_link}" if self.receipts else f"Também em {self.report_link}"
         room = MARGIN_X + CONTENT_W - right_w - 12 - x
         size = 9.0
         while self.get_string_width(note) > room and size > 6:
             size -= 0.5
             self.set_font("Nunito", size=size)
         self.set_xy(x, y)
-        self.cell(room, 12, note)
+        self.cell(room, 12, note, link=self.report_url)
         self.set_font("Nunito", size=9)
         self.set_xy(MARGIN_X, y)
         self.cell(CONTENT_W, 12, right, align="R")
@@ -150,12 +151,14 @@ def _lines(pdf: _Report, w: float, text: str) -> list[str]:
     return [str(line) for line in lines] if isinstance(lines, list) and lines else [""]
 
 
-def build(report: MonthlyReport, site: str, generated: date) -> bytes:
+def build(report: MonthlyReport, base_url: str, generated: date) -> bytes:
+    """base_url: the site with its scheme, e.g. "https://peludinhos.example.com"."""
+    base_url = base_url.rstrip("/")
     month = date.fromisoformat(f"{report.month}-01")
     title = f"{month_name(month)} de {month.year}"
-    link = f"{site}/prestacao-de-contas/{report.month}"
+    url = f"{base_url}/prestacao-de-contas/{report.month}"
     receipts = any(e.receipt for e in report.expenses)
-    pdf = _Report(title, link, generated, receipts)
+    pdf = _Report(title, url.split("://", 1)[-1], url, generated, receipts)
     pdf.alias_nb_pages()
     pdf.add_page()
 
@@ -292,7 +295,11 @@ def build(report: MonthlyReport, site: str, generated: date) -> bytes:
                 pdf.cell(inner, LINE_H, line, align="R" if i == 4 else "L")
             if i == 1 and e.receipt:
                 end = left + pdf.get_string_width(lines[-1]) + 4
-                pdf.image(io.BytesIO(PAPERCLIP), end, top + PAD + (len(lines) - 1) * LINE_H + 1.5, 9.5, 9.5)
+                clip_y = top + PAD + (len(lines) - 1) * LINE_H + 1.5
+                receipt_url = e.receipt.url
+                if receipt_url.startswith("/"):
+                    receipt_url = base_url + receipt_url
+                pdf.image(io.BytesIO(PAPERCLIP), end, clip_y, 9.5, 9.5, link=receipt_url)
             x += w
         pdf._rule(top + row_h, LINE, 0.75)
         pdf.set_y(top + row_h)
