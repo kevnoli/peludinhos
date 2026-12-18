@@ -36,6 +36,8 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 // Prepared ahead: navigator.share() must run right after the tap (iOS Safari).
 let file: File | null = null
 const canShareFiles = ref(false)
+// Desktop Linux and Firefox have no share menu: only Baixar shows there.
+const canShare = typeof navigator.share === 'function'
 
 const pageUrl = `${location.origin}/ajude`
 const caption = computed(() => {
@@ -128,10 +130,8 @@ function share() {
     // Image only (WhatsApp/Instagram on iOS drop it when text goes along); the caption goes to the clipboard.
     navigator.clipboard?.writeText(caption.value).catch(() => undefined)
     navigator.share({ files: [file], title }).catch(onShareError)
-  } else if (typeof navigator.share === 'function') {
-    navigator.share({ title, text: caption.value, url: pageUrl }).catch(onShareError)
   } else {
-    notice.value = 'Este navegador não tem menu de compartilhar. Use "Baixar PNG".'
+    navigator.share({ title, text: caption.value, url: pageUrl }).catch(onShareError)
   }
 }
 </script>
@@ -172,10 +172,15 @@ function share() {
       </button>
     </div>
     <div class="actions">
-      <button class="btn orange" :disabled="!ready || rendering" @click="share">
+      <button v-if="canShare" class="btn orange" :disabled="!ready || rendering" @click="share">
         <PhShareNetwork aria-hidden="true" />Compartilhar
       </button>
-      <button class="btn ghost" :disabled="!ready || rendering" @click="download">
+      <button
+        class="btn"
+        :class="canShare ? 'ghost' : 'orange'"
+        :disabled="!ready || rendering"
+        @click="download"
+      >
         <PhDownloadSimple aria-hidden="true" />Baixar PNG
       </button>
     </div>

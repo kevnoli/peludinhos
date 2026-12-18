@@ -216,3 +216,52 @@ def test_pdf_only_for_receipts(admin_client):
     # A bank PDF locked only against editing opens with an empty password.
     unlocked = upload_receipt(admin_client, pdf=pdf_bytes(password=""))
     assert unlocked["is_pdf"] is True
+
+
+def pdf_text(client, month="2026-12") -> tuple[str, int]:
+    response = client.get(f"/api/admin/reports/{month}/pdf")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert f"prestacao-de-contas-{month}.pdf" in response.headers["content-disposition"]
+    reader = PdfReader(io.BytesIO(response.content))
+    return "\n".join(page.extract_text() for page in reader.pages), len(reader.pages)
+
+
+def test_report_pdf_is_admin_only(client):
+    assert client.get("/api/admin/reports/2026-12/pdf").status_code == 401
+
+
+def test_report_pdf_lists_every_expense_and_marks_only_public_receipts(admin_client):
+    animal = new_animal(admin_client, name="Pipoca")
+    create_expense(admin_client, description="Consulta de rotina", amount_cents=15000, animal_id=animal["id"])
+    private = upload_receipt(admin_client)
+    create_expense(admin_client, category="food", amount_cents=13990, receipt_photo_id=private["id"])
+
+    text, pages = pdf_text(admin_client)
+    assert pages == 1
+    assert "Dezembro de 2026" in text
+    assert "Consulta de rotina" in text and "Pipoca" in text
+    assert "Ração" in text  # an expense without a description shows its category
+    assert "R$ 289,90" in text  # the total
+    assert "recibo público" not in text  # a private receipt is not marked
+
+    public = upload_receipt(admin_client)
+    expense = create_expense(admin_client, amount_cents=500, receipt_photo_id=public["id"])
+    assert admin_client.patch(f"{EXPENSES}/{expense['id']}", json={"receipt_public": True}).status_code == 200
+    text, _ = pdf_text(admin_client)
+    assert "recibo público" in text
+
+
+def test_report_pdf_breaks_long_months_into_pages(admin_client):
+    for i in range(60):
+        create_expense(admin_client, description=f"Gasto {i:02d}", amount_cents=100 + i)
+    text, pages = pdf_text(admin_client)
+    assert pages > 1
+    assert all(f"Gasto {i:02d}" in text for i in range(60))
+    assert f"Página {pages} de {pages}" in text
+
+
+def test_report_pdf_of_an_empty_month(admin_client):
+    text, pages = pdf_text(admin_client, "2026-01")
+    assert pages == 1 and "Nenhum gasto neste mês." in text
+    assert admin_client.get("/api/admin/reports/2026-13/pdf").status_code == 422

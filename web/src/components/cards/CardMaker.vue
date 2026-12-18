@@ -63,6 +63,8 @@ const notice = ref('')
 // (iOS Safari rejects it if we await canvas.toBlob() first).
 let cardFile: File | null = null
 const canShareFiles = ref(false)
+// Desktop Linux and Firefox have no share menu: only Baixar shows there.
+const canShare = typeof navigator.share === 'function'
 
 const template = computed<string>(() => {
   const t = route.query.t as string | undefined
@@ -229,15 +231,7 @@ function share() {
     navigator.share({ files: [cardFile], title }).catch(onShareError)
     return
   }
-  if (typeof navigator.share === 'function') {
-    navigator.share({ title, text: caption, url: props.pageUrl }).catch(onShareError)
-    return
-  }
-  flash(
-    window.isSecureContext
-      ? 'Este navegador não tem menu de compartilhar. Use "Baixar PNG".'
-      : 'O menu de compartilhar só funciona em HTTPS. Use "Baixar PNG" ou abra o site via https.',
-  )
+  navigator.share({ title, text: caption, url: props.pageUrl }).catch(onShareError)
 }
 </script>
 
@@ -348,10 +342,15 @@ function share() {
   </div>
 
   <div class="actions">
-    <button class="btn orange" :disabled="!ready || rendering" @click="share">
+    <button v-if="canShare" class="btn orange" :disabled="!ready || rendering" @click="share">
       <PhShareNetwork aria-hidden="true" />Compartilhar
     </button>
-    <button class="btn ghost" :disabled="!ready || rendering" @click="download">
+    <button
+      class="btn"
+      :class="canShare ? 'ghost' : 'orange'"
+      :disabled="!ready || rendering"
+      @click="download"
+    >
       <PhDownloadSimple aria-hidden="true" />Baixar PNG
     </button>
   </div>
