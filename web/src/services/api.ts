@@ -38,6 +38,7 @@ import type {
 } from '@/types/models'
 import { ApiError } from './errors'
 import { http } from './http'
+import { forgetAnimals, keepAnimal, keepAnimals } from './keptAnimals'
 
 /** Set by the auth store: admins read the admin endpoints (private fields and entries). */
 let admin = false
@@ -55,6 +56,7 @@ async function orNull<T>(p: Promise<T>): Promise<T | null> {
 
 export const api = {
   setAdmin(value: boolean) {
+    if (value !== admin) forgetAnimals()
     admin = value
   },
 
@@ -76,11 +78,14 @@ export const api = {
     http<void>('POST', '/api/auth/password', { current_password, new_password }),
 
   // --- animals ---
-  listAnimals: () => http<Animal[]>('GET', admin ? '/api/admin/animals' : '/api/animals'),
-  async getAnimal(slug: string): Promise<Animal | null> {
-    const a = await orNull(http<Animal>('GET', `/api/animals/${enc(slug)}`))
-    if (!a || !admin) return a
-    return http<Animal>('GET', `/api/admin/animals/${a.id}`)
+  listAnimals: () => keepAnimals(admin, http<Animal[]>('GET', admin ? '/api/admin/animals' : '/api/animals')),
+  getAnimal(slug: string): Promise<Animal | null> {
+    const read = async () => {
+      const a = await orNull(http<Animal>('GET', `/api/animals/${enc(slug)}`))
+      if (!a || !admin) return a
+      return orNull(http<Animal>('GET', `/api/admin/animals/${a.id}`))
+    }
+    return keepAnimal(admin, slug, read())
   },
   getAnimalById: (id: ID) => http<Animal>('GET', `/api/admin/animals/${id}`),
   createAnimal: (body: NewAnimal) => http<Animal>('POST', '/api/admin/animals', body),

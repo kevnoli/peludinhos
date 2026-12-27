@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/services/api'
 import { ApiError } from '@/services/errors'
+import { forgetAnimals } from '@/services/keptAnimals'
 import type { User } from '@/types/models'
 
 /**
@@ -65,6 +66,10 @@ export const useAuthStore = defineStore('auth', () => {
   // Back online with a logout still pending: send it now.
   window.addEventListener('online', () => {
     if (pendingLogout()) void serverLogout()
+  })
+  // Logged out in another tab: this one has no session left either.
+  window.addEventListener('storage', (e) => {
+    if (e.key === PENDING_LOGOUT) forgetAnimals()
   })
 
   async function login(email: string, password: string) {

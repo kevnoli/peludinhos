@@ -1,5 +1,6 @@
 import { reportUpstreamError } from '@/lib/monitoring'
 import { ApiError } from './errors'
+import { forgetAnimals } from './keptAnimals'
 
 const SAFE = new Set(['GET', 'HEAD'])
 
@@ -40,6 +41,9 @@ export async function http<T>(method: string, path: string, body?: unknown): Pro
     res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin', cache: 'no-store' })
   } catch {
     throw new ApiError('Sem conexão. Tente de novo.', 0)
+  } finally {
+    // Even without an answer, the write may have happened.
+    if (!SAFE.has(method)) forgetAnimals()
   }
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)

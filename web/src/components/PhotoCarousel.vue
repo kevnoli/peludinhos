@@ -3,7 +3,12 @@ import { PhCaretLeft, PhCaretRight } from '@/lib/icons'
 import { ref, watch } from 'vue'
 import type { Photo } from '@/types/models'
 
-const props = defineProps<{ photos: Photo[]; alt: string }>()
+const props = defineProps<{
+  photos: Photo[]
+  alt: string
+  /** The first photo's thumbnail is already in the browser: show it until the photo arrives. */
+  preview?: boolean
+}>()
 
 const viewport = ref<HTMLElement | null>(null)
 const index = ref(0)
@@ -12,6 +17,17 @@ let pointer: { id: number; x: number; y: number } | null = null
 let lastWheelAt = -Infinity
 let wheelDistance = 0
 let wheelAdvanced = false
+
+/** The first photo that finished loading, or failed to. */
+const sharp = ref('')
+const failed = ref('')
+async function onSharp(photo: Photo, e: Event) {
+  // Decoded first, so nothing blank shows between the two.
+  await (e.target as HTMLImageElement).decode().catch(() => {})
+  sharp.value = photo.id
+}
+const showPreview = (photo: Photo, i: number) =>
+  props.preview && i === 0 && sharp.value !== photo.id && photo.thumb_url !== photo.url
 
 function resetDrag() {
   pointer = null
@@ -134,9 +150,20 @@ watch(
             :aria-hidden="i !== index"
           >
             <img
+              v-if="showPreview(p, i)"
+              :src="p.thumb_url"
+              alt=""
+              decoding="sync"
+              fetchpriority="low"
+              draggable="false"
+            />
+            <img
+              :class="{ failed: failed === p.id && showPreview(p, i) }"
               :src="p.url"
               :alt="p.caption ? `${alt}: ${p.caption}` : alt"
               :loading="i === 0 ? 'eager' : 'lazy'"
+              @load="i === 0 && onSharp(p, $event)"
+              @error="i === 0 && (failed = p.id)"
               draggable="false"
             />
           </figure>
@@ -272,6 +299,10 @@ watch(
   width: 20px;
   border-radius: 999px;
   background: var(--orange);
+}
+/* The small photo stays in place of the browser's broken image; the alt text is still read. */
+.slide img.failed {
+  opacity: 0;
 }
 .thumbs {
   display: flex;

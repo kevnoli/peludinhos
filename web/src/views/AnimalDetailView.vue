@@ -11,13 +11,14 @@ import {
   PhSealCheck,
   PhShareNetwork,
 } from '@/lib/icons'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import AdoptionSheet from '@/components/AdoptionSheet.vue'
 import AnimalTimeline from '@/components/AnimalTimeline.vue'
 import BackLink from '@/components/BackLink.vue'
 import AnimalDetailSkeleton from '@/components/skeletons/AnimalDetailSkeleton.vue'
+import TimelineSkeleton from '@/components/skeletons/TimelineSkeleton.vue'
 import ExpenseList from '@/components/ExpenseList.vue'
 import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import FosterSheet from '@/components/FosterSheet.vue'
@@ -43,6 +44,7 @@ import {
 } from '@/lib/labels'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
+import { keptAnimal, pageKeeper } from '@/services/keptAnimals'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import type {
@@ -60,51 +62,70 @@ const auth = useAuthStore()
 const settings = useSettingsStore()
 settings.ensure()
 
-const animal = ref<Animal | null>(null)
+const animal = shallowRef<Animal | null>(null)
 const timeline = ref<TimelineEntry[]>([])
 const fundraisers = ref<Fundraiser[]>([])
 const spending = ref<AnimalExpenses | null>(null)
 const spendingError = ref('')
 const expenseEditor = ref<{ id?: ID } | null>(null)
 const loading = ref(true)
+/** The timeline, requests and spending on screen are this animal's. */
+const complete = ref(false)
+/** The list already downloaded this animal's small photo. */
+const seen = ref(false)
 const error = ref('')
 const adding = ref(false)
 const addingRequest = ref(false)
 const { toast, flash } = useToast()
 let loadSequence = 0
 
-async function load() {
+const loadRest = (a: Animal) =>
+  Promise.all([
+    api.listTimeline(a),
+    api.listFundraisers({ animalSlug: a.slug }),
+    api.animalExpenses(a.slug).then(
+      (value) => ({ value, error: '' }),
+      (e: Error) => ({ value: null, error: e.message }),
+    ),
+  ])
+
+async function load(restart = false) {
   const sequence = ++loadSequence
   const slug = props.slug
-  if (animal.value?.slug !== slug) {
-    animal.value = null
-    timeline.value = []
-    fundraisers.value = []
-    spending.value = null
+  if (restart || animal.value?.slug !== slug) {
+    // Coming from the list or opened before: the page starts from what it already had.
+    const kept = keptAnimal(auth.isAdmin, slug)
+    animal.value = kept?.animal ?? null
+    timeline.value = kept?.extras?.timeline ?? []
+    fundraisers.value = kept?.extras?.fundraisers ?? []
+    spending.value = kept?.extras?.spending ?? null
+    complete.value = !!kept?.extras
+    seen.value = !!kept
     expenseEditor.value = null
   }
   loading.value = true
   error.value = ''
   spendingError.value = ''
   try {
+    const keepPage = pageKeeper(auth.isAdmin)
+    const known = animal.value
+    if (known) document.title = `${known.name} · Peludinhos`
+    const early = known && loadRest(known)
+    early?.catch(() => {}) // Handled below, unless the animal itself fails or is gone.
     const a = await api.getAnimal(slug)
     if (sequence !== loadSequence) return
     animal.value = a
     if (a) {
       document.title = `${a.name} · Peludinhos`
-      const [t, f, e] = await Promise.all([
-        api.listTimeline(a),
-        api.listFundraisers({ animalSlug: a.slug }),
-        api.animalExpenses(a.slug).then(
-          (value) => ({ value, error: '' }),
-          (e: Error) => ({ value: null, error: e.message }),
-        ),
-      ])
+      const [t, f, e] = await (early ?? loadRest(a))
       if (sequence !== loadSequence) return
       timeline.value = t
       fundraisers.value = f
       spending.value = e.value
       spendingError.value = e.error
+      complete.value = true
+      // Without the spending, the next visit should ask again before showing it.
+      if (e.value) keepPage(a, { timeline: t, fundraisers: f, spending: e.value })
     }
   } catch (e) {
     if (sequence === loadSequence) error.value = (e as Error).message
@@ -112,7 +133,19 @@ async function load() {
     if (sequence === loadSequence) loading.value = false
   }
 }
-watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
+watch(
+  () => [props.slug, auth.isAdmin] as const,
+  ([, admin], old) => {
+    const ended = !!old?.[1] && !admin
+    void load(ended)
+    if (ended) closeAdmin()
+  },
+  { immediate: true },
+)
+// Back online: refresh (it may be stale, or never loaded).
+const refresh = () => load()
+onMounted(() => window.addEventListener('online', refresh))
+onBeforeUnmount(() => window.removeEventListener('online', refresh))
 
 // No photo yet: the per-species drawing, so the page never has an empty frame.
 const photos = computed<Photo[]>(() => {
@@ -151,6 +184,7 @@ async function onRequestSaved() {
 
 function onRequestDeleted(fundraiser: Fundraiser) {
   fundraisers.value = fundraisers.value.filter((item) => item.id !== fundraiser.id)
+  void load() // Replaces a refresh that started before this change.
   flash('Pedido excluído.')
 }
 
@@ -159,6 +193,7 @@ function onRequestUpdated(fundraiser: Fundraiser, message: string) {
   fundraisers.value = fundraisers.value
     .map((item) => (item.id === fundraiser.id ? fundraiser : item))
     .filter((item) => item.animal?.id === animal.value?.id)
+  void load()
   flash(message)
 }
 
@@ -265,6 +300,14 @@ async function removeRelation(kind: 'adoption' | 'stay') {
   }
 }
 
+/** The session ended (401): the admin's data leaves the screen, open sheets too. */
+function closeAdmin() {
+  adding.value = addingRequest.value = false
+  adopting.value = fostering.value = returning.value = false
+  statusAsk.value = null
+  flash('Sua sessão expirou. Entre de novo.', true)
+}
+
 async function share() {
   if (!animal.value) return
   const url = `${location.origin}/animais/${animal.value.slug}`
@@ -304,6 +347,7 @@ async function share() {
       <PhotoCarousel
         class="gallery card"
         :photos="photos"
+        :preview="seen"
         :alt="animal.photos.length ? `Foto de ${animal.name}` : 'Ilustração'"
       />
 
@@ -428,7 +472,15 @@ async function share() {
     <div class="section-title">
       <h2>Linha do tempo</h2>
     </div>
-    <AnimalTimeline :entries="timeline" :admin="auth.isAdmin" @changed="onTimelineChanged" @error="flash" />
+    <TimelineSkeleton v-if="!complete && !error" />
+    <p v-else-if="!complete" class="muted none">{{ error }}</p>
+    <AnimalTimeline
+      v-else
+      :entries="timeline"
+      :admin="auth.isAdmin"
+      @changed="onTimelineChanged"
+      @error="flash"
+    />
 
     <template v-if="fundraisers.length || auth.isAdmin">
       <div class="section-title">
@@ -437,7 +489,7 @@ async function share() {
           <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
         </button>
       </div>
-      <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
+      <p v-if="complete && !fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
       <div class="stack">
         <FundraiserCard
           v-for="f in fundraisers"
