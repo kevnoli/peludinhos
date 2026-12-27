@@ -19,7 +19,17 @@ from app.models.audit import AuditLog
 from app.models.mixins import SoftDeleteMixin, TimestampMixin
 from app.timeutil import utcnow
 
-engine = create_engine(config.database_url, echo=config.sql_echo, pool_pre_ping=True)
+# Connections kept open, plus extra ones opened under load and closed afterwards.
+POOL_SIZE = 5
+MAX_OVERFLOW = 10
+
+engine = create_engine(
+    config.database_url,
+    echo=config.sql_echo,
+    pool_pre_ping=True,
+    pool_size=POOL_SIZE,
+    max_overflow=MAX_OVERFLOW,
+)
 
 
 def get_session() -> Iterator[Session]:
@@ -31,7 +41,13 @@ def get_session() -> Iterator[Session]:
         drain()
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
+# At most one request session per pooled connection; the other requests wait
+# their turn in the event loop. Without the limit they would wait for a connection
+# inside a worker thread, and a burst could take every thread: the requests that
+# hold the connections then have no thread to finish in, and the API stalls until
+# the pool times out. Always use SessionDep: a second Depends(get_session) would
+# count separately.
+SessionDep = Annotated[Session, Depends(get_session, max_concurrency=POOL_SIZE + MAX_OVERFLOW)]
 
 INCLUDE_DELETED = {"include_deleted": True}
 
