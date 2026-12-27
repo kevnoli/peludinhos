@@ -4,6 +4,7 @@ from sqlmodel import func, select
 
 from app.auth import (
     CurrentUser,
+    PasswordTurn,
     UserSessionDep,
     clear_cookie,
     client_ip,
@@ -25,7 +26,7 @@ _BAD_LOGIN = "E-mail ou senha incorretos."
 _BAD_INVITE = "Este convite não vale mais: ele expira em 24 horas e só pode ser usado uma vez. Peça um novo."
 
 
-@router.post("/login", response_model=UserRead)
+@router.post("/login", response_model=UserRead, dependencies=[PasswordTurn])
 def login(body: LoginRequest, request: Request, response: Response, session: SessionDep):
     email = body.email.strip().lower()
     if not login_limiter.hit(f"ip:{client_ip(request)}", f"email:{email}"):
@@ -57,7 +58,7 @@ def me(user: CurrentUser):
     return user
 
 
-@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, dependencies=[PasswordTurn])
 def change_password(body: PasswordChange, user: CurrentUser, row: UserSessionDep, session: SessionDep):
     if not verify_password(password_identity(session, user), body.current_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Senha atual incorreta.")
@@ -80,7 +81,9 @@ def _check_invite(token: str, request: Request, session: SessionDep):
         raise HTTPException(status.HTTP_404_NOT_FOUND, _BAD_INVITE)
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register", response_model=UserRead, status_code=status.HTTP_201_CREATED, dependencies=[PasswordTurn]
+)
 def register(body: InviteRegister, request: Request, response: Response, session: SessionDep):
     """Creates an admin from an invite link and logs them in. The invite is
     used up in the same transaction (spec §3)."""

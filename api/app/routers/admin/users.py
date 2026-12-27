@@ -8,7 +8,15 @@ from fastapi import HTTPException, Request, status
 from pydantic import BaseModel
 from sqlmodel import Field, SQLModel, col, delete, select
 
-from app.auth import AdminUser, client_ip, end_sessions, login_limiter, password_identity, verify_password
+from app.auth import (
+    AdminUser,
+    PasswordTurn,
+    client_ip,
+    end_sessions,
+    login_limiter,
+    password_identity,
+    verify_password,
+)
 from app.crud import conflict, get_or_404
 from app.db import SessionDep, audit
 from app.invites import create_invite, invite_url
@@ -16,7 +24,8 @@ from app.models.user import AdminInvite, Role, User
 from app.routers.admin import admin_router
 from app.timeutil import utcnow
 
-router = admin_router("/users")
+# Most of these check the password; the lists just take a quick turn too.
+router = admin_router("/users", PasswordTurn)
 
 
 class UserAdminRead(BaseModel):
