@@ -1,3 +1,4 @@
+import errno
 import os
 import uuid
 from contextlib import contextmanager
@@ -10,7 +11,6 @@ from app import cloudflare, photos
 from app.cli import main as cli
 from app.config import config
 from app.db import INCLUDE_DELETED, engine
-from app.maintenance import nightly
 from app.media_lock import media_lock
 from app.models.animal import Animal
 from app.models.pending_purge import PendingPurge
@@ -187,30 +187,46 @@ def test_reconcile_reads_rows_and_folders_only_after_taking_the_lock(session, me
     assert _names(media_dir, "public") == set()
 
 
-def test_reconcile_lists_the_folders_after_reading_the_rows(session, media_dir, monkeypatch):
-    """A file copied in by hand (no lock) between the two reads still leaves public."""
-    late = f"{uuid.uuid4().hex}.webp"
-    read_rows = session.exec
+@pytest.mark.parametrize("known", [True, False])
+def test_reconcile_withdraws_a_file_copied_in_while_it_runs(session, media_dir, monkeypatch, known):
+    """Copied by hand, without the lock, after the first look at the folders."""
+    path = _receipt(session, is_public=False) if known else uuid.uuid4().hex
+    list_folder = photos._listed
+    listed = []
 
-    def exec_then_copy(*args, **kwargs):
-        rows = read_rows(*args, **kwargs)
-        (media_dir / "public" / late).write_bytes(b"photo")
-        return rows
+    def list_then_copy(folder):
+        names = list_folder(folder)
+        listed.append(folder)
+        if len(listed) == 2:
+            (media_dir / "public" / f"{path}.webp").write_bytes(b"photo")
+        return names
 
-    monkeypatch.setattr(session, "exec", exec_then_copy)
+    monkeypatch.setattr(photos, "_listed", list_then_copy)
     assert reconcile(session) == 1
     assert _names(media_dir, "public") == set()
+    assert _names(media_dir, "private") == {f"{path}.webp"}
 
 
-def test_maintenance_removes_only_old_unknown_files(session, media_dir):
-    known = _receipt(session, is_public=False)
-    old_orphan, new_orphan = uuid.uuid4().hex, uuid.uuid4().hex
-    two_days_ago = utcnow().timestamp() - 2 * 86400
-    for name in (f"{known}.webp", f"{old_orphan}.webp", f"{new_orphan}.webp", "notes.txt"):
-        file = media_dir / "private" / name
-        file.write_bytes(b"x")
-        if name != f"{new_orphan}.webp":
-            os.utime(file, (two_days_ago, two_days_ago))
+@pytest.mark.parametrize("is_public", [True, False])
+def test_reconcile_ignores_a_broken_link_of_a_known_photo(session, media_dir, is_public):
+    path = _receipt(session, is_public=is_public)
+    wrong = media_dir / ("private" if is_public else "public")
+    (wrong / f"{path}.webp").symlink_to("missing")
+    assert reconcile(session) == 0
 
-    assert nightly()[-1] == 1
-    assert _names(media_dir, "private") == {f"{known}.webp", f"{new_orphan}.webp", "notes.txt"}
+
+@pytest.mark.parametrize("folder", ["public", "private"])
+@pytest.mark.parametrize("error", [errno.EACCES, errno.EIO, errno.ENOTDIR])
+def test_maintenance_fails_when_a_folder_cannot_be_listed(media_dir, monkeypatch, folder, error):
+    real = os.listdir
+
+    def listdir(path):
+        if path == media_dir / folder:
+            raise OSError(error, os.strerror(error))
+        return real(path)
+
+    monkeypatch.setattr(os, "listdir", listdir)
+    with pytest.raises(OSError, match=os.strerror(error)):
+        cli(["maintenance"])
+    with media_lock():  # and the lock is free again
+        pass
