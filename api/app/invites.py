@@ -9,10 +9,16 @@ from datetime import timedelta
 from sqlmodel import Session, col, select, update
 
 from app.auth import token_hash
+from app.config import config
 from app.models.user import AdminInvite
 from app.timeutil import utcnow
 
 INVITE_TTL = timedelta(hours=24)
+
+
+def invite_url(token: str) -> str:
+    # The browser keeps the fragment out of HTTP requests and proxy logs.
+    return f"{config.public_base_url.rstrip('/')}/convite/#{token}"
 
 
 def create_invite(session: Session, created_by: uuid.UUID | None = None) -> tuple[str, AdminInvite]:

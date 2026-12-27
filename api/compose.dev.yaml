@@ -1,4 +1,3 @@
-# Dev/test database only. Production Compose (db, api, web) comes with the deploy work.
 services:
   db:
     image: postgres:17

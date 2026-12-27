@@ -17,7 +17,9 @@ from app.crud import (
     unprocessable,
 )
 from app.db import INCLUDE_DELETED, SessionDep
+from app.models.adoption import Adoption
 from app.models.animal import Animal, AnimalStatus
+from app.models.foster_stay import FosterStay
 from app.models.photo import Photo, PhotoOwnerKind
 from app.models.timeline import TimelineCreate, TimelineEntry, TimelineRead, TimelineUpdate
 from app.queries import timeline_reads
@@ -30,7 +32,7 @@ router = admin_router("/timeline")
 def _attach_photo(session: Session, entry: TimelineEntry, photo_id: uuid.UUID | None) -> None:
     if photo_id is None:
         return
-    photo = get_or_404(session, Photo, photo_id, msg="Foto não encontrada.")
+    photo = get_or_404(session, Photo, photo_id, lock=True, msg="Foto não encontrada.")
     if photo.owner_kind != PhotoOwnerKind.timeline or photo.animal_id != entry.animal_id:
         raise unprocessable("Essa foto não é de uma atualização deste animal.")
     other = session.exec(
@@ -62,7 +64,6 @@ def create_entry(body: TimelineCreate, session: SessionDep):
             close_stay_on_death(session, animal, entry.occurred_at)
     session.add(entry)
     check_relations(session, animal)
-    session.add(entry)
     session.commit()
     session.refresh(entry)
     return _entry_read(session, entry)
@@ -70,17 +71,19 @@ def create_entry(body: TimelineCreate, session: SessionDep):
 
 @router.patch("/{entry_id}", response_model=TimelineRead)
 def update_entry(entry_id: uuid.UUID, body: TimelineUpdate, session: SessionDep):
-    entry = get_or_404(session, TimelineEntry, entry_id)
+    entry = get_or_404(session, TimelineEntry, entry_id, lock=True)
     values = row_values(body, exclude_unset=True)
     old_photo_id = entry.photo_id
+    new_photo_id = values.pop("photo_id", old_photo_id)
     apply(entry, values)
-    if "photo_id" in values and old_photo_id and old_photo_id != entry.photo_id:
+    if new_photo_id and (new_photo_id != old_photo_id or "is_public" in values):
+        _attach_photo(session, entry, new_photo_id)
+    entry.photo_id = new_photo_id
+    if old_photo_id and old_photo_id != new_photo_id:
         # A replaced photo goes with the entry's history: deleted, restorable.
         old = session.exec(select(Photo).where(Photo.id == old_photo_id)).first()
         if old is not None:
             soft_delete(session, old)
-    if entry.photo_id and ("photo_id" in values or "is_public" in values):
-        _attach_photo(session, entry, entry.photo_id)
     session.add(entry)
     session.commit()
     session.refresh(entry)
@@ -100,7 +103,7 @@ def _entry_photo(session: Session, entry: TimelineEntry) -> list[Photo]:
 def delete_entry(entry_id: uuid.UUID, session: SessionDep):
     """Deleting an entry doesn't undo its status change: the status is the
     animal's, and changes only through a new entry or a flow."""
-    entry = get_or_404(session, TimelineEntry, entry_id)
+    entry = get_or_404(session, TimelineEntry, entry_id, lock=True)
     soft_delete(session, entry, _entry_photo(session, entry))
     session.commit()
 
@@ -110,6 +113,10 @@ def restore_entry(entry_id: uuid.UUID, session: SessionDep):
     entry = get_or_404(session, TimelineEntry, entry_id, deleted=True)
     if not alive(session, Animal, entry.animal_id):
         raise conflict(RESTORE_PARENT_FIRST)
+    if entry.adoption_id and not alive(session, Adoption, entry.adoption_id):
+        raise conflict("Restaure a adoção primeiro.")
+    if entry.foster_stay_id and not alive(session, FosterStay, entry.foster_stay_id):
+        raise conflict("Restaure o LT primeiro.")
     restore(session, entry, _entry_photo(session, entry))
     session.commit()
     session.refresh(entry)

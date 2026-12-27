@@ -15,8 +15,8 @@ from app.models.user import Role, User
 def _ask_password() -> str:
     while True:
         first = getpass.getpass("Senha: ")
-        if len(first) < 8:
-            print("Use pelo menos 8 caracteres.")
+        if not 8 <= len(first) <= 200:
+            print("Use de 8 a 200 caracteres.")
             continue
         if getpass.getpass("Repita a senha: ") != first:
             print("As senhas não conferem.")
@@ -44,14 +44,13 @@ def create_admin(args) -> int:
 
 
 def invite(_args) -> int:
-    from app.config import config
-    from app.invites import INVITE_TTL, create_invite
+    from app.invites import INVITE_TTL, create_invite, invite_url
 
     with Session(engine) as session:
         token, _ = create_invite(session)
         session.commit()
     hours = int(INVITE_TTL.total_seconds() // 3600)
-    print(f"{config.public_base_url.rstrip('/')}/convite/{token}")
+    print(invite_url(token))
     print(f"Vale por {hours} horas e para uma conta só. Envie só para quem vai ser admin.", file=sys.stderr)
     return 0
 
@@ -209,6 +208,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=maintenance)
 
     args = parser.parse_args(argv)
+    if getattr(args, "password", None) is not None and not 8 <= len(args.password) <= 200:
+        print("Use de 8 a 200 caracteres.", file=sys.stderr)
+        return 1
     return args.func(args)
 
 

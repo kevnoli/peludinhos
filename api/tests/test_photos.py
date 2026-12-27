@@ -24,7 +24,6 @@ def test_gallery_upload_resizes_strips_exif_and_publishes(admin_client, client, 
     assert files(media_dir, "public", path) == [f"{path}.jpg", f"{path}.webp", f"{path}_480.webp"]
     assert files(media_dir, "private", path) == []
     big = Image.open(media_dir / "public" / f"{path}.webp")
-    assert max(big.size) == 1600
     assert big.size == (1200, 1600)  # EXIF orientation applied before stripping
     assert not big.getexif()
     assert max(Image.open(media_dir / "public" / f"{path}.jpg").size) == 1200
@@ -88,8 +87,7 @@ def test_timeline_photo_follows_entry_visibility(admin_client, client, animal, m
             "photo_id": p["id"],
         },
     ).json()
-    assert e["photo"]["url"].startswith("/photos/")
-    path = e["photo"]["url"].removeprefix("/photos/").removesuffix(".webp")
+    path = path_of(e["photo"])
     assert len(files(media_dir, "public", path)) == 3
     # Timeline photos don't join the gallery.
     assert client.get("/api/animals/billi").json()["photos"] == []
@@ -143,3 +141,36 @@ def test_reconcile_moves_misplaced_files(admin_client, animal, media_dir):
         shutil.move(media_dir / "public" / name, media_dir / "private" / name)
     assert cli(["reconcile-files"]) == 0
     assert len(files(media_dir, "public", path)) == 3
+
+
+@pytest.mark.parametrize("flow", ["adoptions", "foster-stays"])
+def test_flow_photo_follows_parent(admin_client, animal, media_dir, flow):
+    from tests.helpers import adopt, foster, new_person
+
+    person = new_person(admin_client, adopter=True)
+    register, status = (adopt, "adopted") if flow == "adoptions" else (foster, "in_foster")
+    record = register(admin_client, animal["id"], person["id"]).json()
+    entry = admin_client.get(f"/api/admin/animals/{animal['id']}/timeline").json()[0]
+    timeline = f"/api/admin/timeline/{entry['id']}"
+    photo = upload(admin_client, animal["id"], "timeline")
+    path = path_of(admin_client.patch(timeline, json={"photo_id": photo["id"]}).json()["photo"])
+    parent = f"/api/admin/{flow}/{record['id']}"
+    assert admin_client.request("DELETE", parent, json={"status": "available"}).status_code == 204
+    assert not files(media_dir, "public", path)
+    assert admin_client.post(timeline + "/restore").status_code == 409
+    assert admin_client.post(parent + "/restore", json={"status": status}).status_code == 200
+    assert len(files(media_dir, "public", path)) == 3
+
+
+def test_detached_photo_stays_private(admin_client, animal, media_dir):
+    import uuid
+
+    photo = upload(admin_client, animal["id"], "timeline")
+    body = {"animal_id": animal["id"], "photo_id": photo["id"], "type": "update", "occurred_at": "2026-11-25"}
+    entry = admin_client.post("/api/admin/timeline", json=body).json()
+    path = path_of(entry["photo"])
+    url = f"/api/admin/timeline/{entry['id']}"
+    assert admin_client.patch(url, json={"photo_id": str(uuid.uuid4())}).status_code == 404
+    assert admin_client.patch(url, json={"photo_id": None}).status_code == 200
+    assert admin_client.post(f"/api/admin/photos/{photo['id']}/restore").status_code == 200
+    assert not files(media_dir, "public", path)

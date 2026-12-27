@@ -2,7 +2,7 @@
 an allowlist of keys and fails on any private field, private entry or
 private file URL, including inside list summaries."""
 
-from tests.helpers import image_bytes, new_animal, upload
+from tests.helpers import adopt, image_bytes, new_animal, new_person, upload
 
 PHOTO = {"id", "caption", "url", "thumb_url", "width", "height", "is_cover", "position", "is_pdf"}
 ANIMAL = {
@@ -137,7 +137,7 @@ def check_expense(e):
 
 
 def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
-    a = new_animal(admin_client, private_notes=SECRET)
+    a = new_animal(admin_client, private_notes=SECRET, traits=["Calmo"])
     upload(admin_client, a["id"])
     hidden_photo = upload(admin_client, a["id"], owner_kind="timeline")
     admin_client.post(
@@ -172,7 +172,12 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
             "raffle": {"number_count": 10, "price_cents": 500, "prizes": [{"name": "Bolo"}]},
         },
     ).json()
-    admin_client.patch(f"/api/admin/fundraisers/{f['id']}", json={"raised_cents": 400})
+    open_items = client.get("/api/fundraisers?status=open").json()
+    assert len(open_items) == 1
+    check(open_items[0], FUNDRAISER, "open fundraiser")
+    animal = client.get("/api/animals").json()[0]
+    assert animal["open_requests"] and animal["traits"]
+    check_animal(animal)
     # Raffle buyers (name and WhatsApp) are admin only; the sold numbers are public.
     sales = {"numbers": [3], "buyers": [{"name": SECRET, "whatsapp": "77 99999-0001", "numbers": [5]}]}
     r = admin_client.put(f"/api/admin/fundraisers/{f['id']}/raffle/sales", json=sales)
@@ -218,7 +223,9 @@ def test_public_responses_only_carry_allowlisted_keys(admin_client, client):
                 check_expense(e)
     months = client.get("/api/reports").json()
     assert months == ["2026-11"]
+    assert adopt(admin_client, a["id"], new_person(admin_client, adopter=True)["id"]).status_code == 201
     report = client.get("/api/reports/2026-11").json()
+    assert report["adoptions"]
     check(report, REPORT, "report")
     for entry in report["rescues"] + report["adoptions"]:
         check(entry, FUNDRAISER_ANIMAL, "report.animal")

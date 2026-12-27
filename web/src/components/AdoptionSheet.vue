@@ -92,7 +92,7 @@ async function save() {
       <input v-model="consent" type="checkbox" required />
       <span>A pessoa concorda que os dados fiquem guardados para o acompanhamento da adoção.</span>
     </label>
-    <p class="muted small">
+    <p class="muted small compact">
       A linha do tempo ganha um registro público "Adotad{{ article(animal) }}!", sem o nome de quem adotou.
     </p>
   </BottomSheet>
@@ -111,8 +111,5 @@ async function save() {
   width: 22px;
   min-height: 22px;
   height: 22px;
-}
-.small {
-  font-size: 0.85rem;
 }
 </style>

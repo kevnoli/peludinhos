@@ -2,7 +2,7 @@ from sqlmodel import select
 
 from app.models.audit import AuditLog
 from app.models.person import Person
-from tests.helpers import ADDRESS, adopt, make_cpf, new_animal, new_person
+from tests.helpers import ADDRESS, adopt, foster, make_cpf, new_animal, new_person
 
 CPF = make_cpf("529982247")
 
@@ -69,14 +69,8 @@ def test_list_badges(admin_client, client):
     lili = new_animal(admin_client, name="Lili", sex="female")
     maria = new_person(admin_client, adopter=True)
     new_person(admin_client, name="João Lima", whatsapp="77988887777")
-    admin_client.post(
-        f"/api/admin/animals/{billi['id']}/foster",
-        json={"person_id": maria["id"], "started_at": "2026-11-20"},
-    )
-    admin_client.post(
-        f"/api/admin/animals/{lili['id']}/adoptions",
-        json={"person_id": maria["id"], "adopted_at": "2026-11-21", "consent": True},
-    )
+    assert foster(admin_client, billi["id"], maria["id"], "2026-11-20").status_code == 201
+    assert adopt(admin_client, lili["id"], maria["id"], "2026-11-21").status_code == 201
     people = {p["full_name"]: p for p in admin_client.get("/api/admin/people").json()}
     assert [(b["kind"], b["animal_name"]) for b in people["Maria Souza"]["badges"]] == [
         ("foster_current", "Billi"),
@@ -122,7 +116,5 @@ def test_delete_only_without_history(admin_client, media_dir):
     assert lone["id"] in (media_dir / "secret" / "erasures.txt").read_text()
     animal = new_animal(admin_client)
     lt = new_person(admin_client, name="LT")
-    admin_client.post(
-        f"/api/admin/animals/{animal['id']}/foster", json={"person_id": lt["id"], "started_at": "2026-11-20"}
-    )
+    assert foster(admin_client, animal["id"], lt["id"], "2026-11-20").status_code == 201
     assert admin_client.delete(f"/api/admin/people/{lt['id']}").status_code == 409

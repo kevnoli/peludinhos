@@ -35,9 +35,16 @@ def test_writes_need_the_custom_header(admin):
     assert r.status_code == 403
 
 
-def test_rate_limit_per_account(client, admin):
+def test_rate_limit_per_account(client, admin, monkeypatch):
+    ips = iter(str(i) for i in range(6))
+    monkeypatch.setattr("app.routers.auth.client_ip", lambda _: next(ips))
     for _ in range(5):
-        client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": "errada-errada"})
+        assert (
+            client.post(
+                "/api/auth/login", json={"email": ADMIN_EMAIL, "password": "errada-errada"}
+            ).status_code
+            == 401
+        )
     r = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
     assert r.status_code == 429
 
@@ -50,7 +57,10 @@ def test_logout_revokes_session(admin_client, session):
 
 def test_password_change_ends_other_sessions(admin_client, admin):
     other = make_client()
-    other.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    assert (
+        other.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}).status_code
+        == 200
+    )
     r = admin_client.post(
         "/api/auth/password", json={"current_password": ADMIN_PASSWORD, "new_password": "outra-senha-456"}
     )
@@ -90,7 +100,10 @@ def test_audit_log_has_field_names_only(admin, session):
     rows = session.exec(select(AuditLog).where(AuditLog.entity == "user_identities")).all()
     assert rows and rows[0].diff["changed"]
     assert "password_hash" in rows[0].diff["changed"]
-    assert all(not isinstance(v, str) or v != ADMIN_PASSWORD for v in rows[0].diff.values())
+    from app.models.user import UserIdentity
+
+    assert set(rows[0].diff) == {"changed"}
+    assert set(rows[0].diff["changed"]) <= set(UserIdentity.model_fields)
 
 
 def test_every_admin_route_requires_login(client, admin):

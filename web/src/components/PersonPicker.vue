@@ -41,10 +41,11 @@ const byCpf = ref<PersonListItem | null>(null)
 api.listPeople().then((list) => (people.value = list))
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const eligible = (p: PersonListItem) => !p.anonymized_at && !props.exclude?.includes(p.id)
 const matches = computed(() => {
   const q = fold(query.value.trim())
   const digits = onlyDigits(query.value)
-  const pool = people.value.filter((p) => !p.anonymized_at && !props.exclude?.includes(p.id))
+  const pool = people.value.filter(eligible)
   const found = q
     ? pool.filter((p) => fold(p.full_name).includes(q) || (digits.length >= 4 && p.whatsapp.includes(digits)))
     : pool
@@ -57,21 +58,19 @@ watch(query, async (q) => {
   const d = onlyDigits(q)
   if (!isCpf(d) || q.replace(/[\d.\-\s]/g, '')) return
   const p = await api.findPersonByCpf(d).catch(() => null)
-  if (onlyDigits(query.value) === d && p && !p.anonymized_at) byCpf.value = p
+  if (onlyDigits(query.value) === d && p && eligible(p)) byCpf.value = p
 })
 
 const duplicateWhatsapp = computed(() => {
   if (!creating.value || !form.whatsapp) return null
   const w = normalizeWhatsapp(form.whatsapp)
-  return people.value.find((p) => p.whatsapp && p.whatsapp === w) ?? null
+  return people.value.find((p) => eligible(p) && p.whatsapp && p.whatsapp === w) ?? null
 })
 
 async function select(p: PersonListItem) {
+  clear()
   selected.value = p
-  creating.value = false
   query.value = ''
-  note.value = ''
-  for (const k of Object.keys(form)) form[k] = ''
   if (props.adopter) {
     loadingPerson.value = true
     try {
@@ -97,6 +96,8 @@ function startNew() {
 }
 
 function clear() {
+  createdId.value = null
+  for (const k of Object.keys(form)) delete form[k]
   selected.value = null
   creating.value = false
   missing.value = []
@@ -135,7 +136,7 @@ async function resolve(): Promise<ID> {
     return p.id
   } catch (e) {
     const id = e instanceof ApiError && e.status === 409 ? (e.detail?.person_id as ID | undefined) : undefined
-    if (!id) throw e
+    if (!id || props.exclude?.includes(id)) throw e
     // Same CPF already on file: use that person instead of a duplicate.
     const existing = await api.getPerson(id)
     await select({
@@ -167,7 +168,7 @@ defineExpose({ resolve, markMissing })
     <div v-if="selected" class="chosen">
       <div>
         <strong>{{ selected.full_name }}</strong>
-        <div class="muted small">
+        <div class="muted small compact">
           {{ selected.whatsapp ? whatsappDisplay(selected.whatsapp) : 'Sem WhatsApp' }}
           <template v-if="selected.badges.length">
             · {{ uniqueBadges(selected.badges).map(badgeLabel).join(' · ') }}</template
@@ -187,13 +188,15 @@ defineExpose({ resolve, markMissing })
       <ul v-if="matches.length || byCpf" class="results">
         <li v-if="byCpf">
           <button type="button" @click="select(byCpf)">
-            <strong>{{ byCpf.full_name }}</strong> <span class="muted small">CPF {{ byCpf.cpf_masked }}</span>
+            <strong>{{ byCpf.full_name }}</strong> <span class="muted small compact"
+              >CPF {{ byCpf.cpf_masked }}</span
+            >
           </button>
         </li>
         <li v-for="p in matches" :key="p.id">
           <button type="button" @click="select(p)">
             <strong>{{ p.full_name }}</strong>
-            <span class="muted small">
+            <span class="muted small compact">
               {{ p.whatsapp ? whatsappDisplay(p.whatsapp) : '' }}
               <template v-if="p.badges.length">
                 · {{ uniqueBadges(p.badges).map(badgeLabel).join(' · ') }}</template
@@ -202,7 +205,7 @@ defineExpose({ resolve, markMissing })
           </button>
         </li>
       </ul>
-      <button type="button" class="btn small ghost new" @click="startNew">
+      <button type="button" class="btn small compact ghost new" @click="startNew">
         <PhUserPlus aria-hidden="true" />Nova pessoa
       </button>
     </template>
@@ -216,12 +219,12 @@ defineExpose({ resolve, markMissing })
       <span class="sk sk-line" style="width: 60%" aria-hidden="true"></span>
       <span class="sk sk-input" aria-hidden="true"></span>
     </div>
-    <p v-if="note" class="muted small">{{ note }}</p>
-    <p v-if="selected && shown.length" class="muted small">
+    <p v-if="note" class="muted small compact">{{ note }}</p>
+    <p v-if="selected && shown.length" class="muted small compact">
       Para registrar a adoção, complete os dados de {{ selected.full_name }}:
     </p>
     <PersonFieldsInput v-if="shown.length" :fields="shown" :model="form" required />
-    <p v-if="duplicateWhatsapp" class="warn small">
+    <p v-if="duplicateWhatsapp" class="warn small compact">
       Esse WhatsApp já está cadastrado para {{ duplicateWhatsapp.full_name }}.
       <button type="button" class="link" @click="select(duplicateWhatsapp)">Usar esse cadastro</button>
     </p>
@@ -287,9 +290,6 @@ legend {
   cursor: pointer;
   min-width: 44px;
   min-height: 44px;
-}
-.small {
-  font-size: 0.85rem;
 }
 .warn {
   margin: -0.4rem 0 0.8rem;

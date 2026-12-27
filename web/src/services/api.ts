@@ -13,7 +13,6 @@ import type {
   BazaarStatus,
   ExpenseAdmin,
   Fundraiser,
-  FundraiserStatus,
   ID,
   ISODate,
   MonthlyReport,
@@ -39,8 +38,6 @@ import type {
 } from '@/types/models'
 import { ApiError } from './errors'
 import { http } from './http'
-
-export { ApiError } from './errors'
 
 /** Set by the auth store: admins read the admin endpoints (private fields and entries). */
 let admin = false
@@ -72,7 +69,7 @@ export const api = {
   },
   login: (email: string, password: string) => http<User>('POST', '/api/auth/login', { email, password }),
   logout: () => http<void>('POST', '/api/auth/logout'),
-  checkInvite: (token: string) => http<void>('GET', `/api/auth/invites/${enc(token)}`),
+  checkInvite: (token: string) => http<void>('POST', '/api/auth/check-invite', { token }),
   register: (body: { token: string; name: string; email: string; password: string }) =>
     http<User>('POST', '/api/auth/register', body),
   changePassword: (current_password: string, new_password: string) =>
@@ -118,14 +115,12 @@ export const api = {
   deletePhoto: (id: ID) => http<void>('DELETE', `/api/admin/photos/${id}`),
 
   // --- help requests ---
-  async listFundraisers(opts: { animalSlug?: string; status?: FundraiserStatus } = {}) {
+  async listFundraisers(opts: { animalSlug?: string } = {}) {
     if (admin) {
-      const q = opts.status ? `?status=${opts.status}` : ''
-      const all = await http<Fundraiser[]>('GET', `/api/admin/fundraisers${q}`)
+      const all = await http<Fundraiser[]>('GET', '/api/admin/fundraisers')
       return opts.animalSlug ? all.filter((f) => f.animal?.slug === opts.animalSlug) : all
     }
     const q = new URLSearchParams()
-    if (opts.status) q.set('status', opts.status)
     if (opts.animalSlug) q.set('animal', opts.animalSlug)
     const qs = q.toString()
     return http<Fundraiser[]>('GET', `/api/fundraisers${qs ? `?${qs}` : ''}`)
@@ -200,7 +195,6 @@ export const api = {
   },
   termUrl: (fileId: ID) => `/api/admin/files/${fileId}`,
 
-  // --- Lixeira ---
   // --- admins and activity ---
   listAdmins: () => http<AdminAccount[]>('GET', '/api/admin/users'),
   listInvites: () => http<PendingInvite[]>('GET', '/api/admin/users/invites'),

@@ -156,6 +156,16 @@ const dirty = computed(() => snapshot() !== initial)
 
 /** Saves the fields; null if it failed (the error shows in the sheet). */
 async function persist(): Promise<Fundraiser | null> {
+  if (soldCount && !showRaffle.value) {
+    const ok = await ask({
+      title: 'Remover a rifa?',
+      message: `${soldCount === 1 ? '1 número vendido' : `${soldCount} números vendidos`} e os prêmios deixam de aparecer no site.`,
+      confirm: 'Remover rifa',
+      danger: true,
+    })
+    if (!ok) return null
+  }
+
   error.value = ''
   try {
     const body = {
@@ -182,15 +192,6 @@ async function persist(): Promise<Fundraiser | null> {
 }
 
 async function save() {
-  if (soldCount && !showRaffle.value) {
-    const ok = await ask({
-      title: 'Remover a rifa?',
-      message: `${soldCount === 1 ? '1 número vendido' : `${soldCount} números vendidos`} e os prêmios deixam de aparecer no site.`,
-      confirm: 'Remover rifa',
-      danger: true,
-    })
-    if (!ok) return
-  }
   busy.value = true
   const saved = await persist()
   busy.value = false
@@ -341,9 +342,6 @@ async function remove() {
         {{ soldCount === 1 ? '1 número vendido' : `${soldCount} números vendidos` }}</small
       >
       <small v-else-if="goalCents" class="muted">Mostra quanto falta para {{ money(goalCents) }}</small>
-    </template>
-
-    <template v-if="showGoal">
       <label class="check">
         <input v-model="raffleOn" type="checkbox" />
         <span>Tem rifa</span>
@@ -396,12 +394,11 @@ async function remove() {
     </template>
 
     <template v-if="showContact">
-      <label v-if="showRaffle" class="field">
-        <span>Quem vende os números (opcional) <span class="hint-public">Aparece para todos.</span></span>
-        <input v-model="contactName" maxlength="80" autocomplete="off" :placeholder="defaultName" />
-      </label>
-      <label v-else class="field">
-        <span>Quem combina a ajuda (opcional) <span class="hint-public">Aparece para todos.</span></span>
+      <label class="field">
+        <span
+          >{{ showRaffle ? 'Quem vende os números' : 'Quem combina a ajuda' }} (opcional)
+          <span class="hint-public">Aparece para todos.</span></span
+        >
         <input v-model="contactName" maxlength="80" autocomplete="off" :placeholder="defaultName" />
       </label>
       <label class="field">

@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, HTTPException, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 
 from app.auth import (
@@ -65,8 +66,13 @@ def change_password(body: PasswordChange, user: CurrentUser, row: UserSessionDep
     session.commit()
 
 
-@router.get("/invites/{token}", status_code=status.HTTP_204_NO_CONTENT)
-def check_invite(token: str, request: Request, session: SessionDep):
+@router.post("/check-invite", status_code=status.HTTP_204_NO_CONTENT)
+def check_invite(request: Request, session: SessionDep, token: str = Body(embed=True)):
+    _check_invite(token, request, session)
+
+
+@router.get("/invites/{token}", status_code=status.HTTP_204_NO_CONTENT, deprecated=True)
+def _check_invite(token: str, request: Request, session: SessionDep):
     """Whether an invite link still works, before showing the form."""
     if not login_limiter.hit(f"ip:{client_ip(request)}"):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitas tentativas. Espere um minuto.")
@@ -87,7 +93,13 @@ def register(body: InviteRegister, request: Request, response: Response, session
         raise HTTPException(status.HTTP_409_CONFLICT, "Já existe uma conta com esse e-mail. Use Entrar.")
     user = User(email=email, name=body.name.strip(), role=Role.admin, last_login_at=utcnow())
     session.add(user)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Já existe uma conta com esse e-mail. Use Entrar."
+        ) from exc
     if not claim_invite(session, body.token, user.id):
         session.rollback()
         raise HTTPException(status.HTTP_404_NOT_FOUND, _BAD_INVITE)

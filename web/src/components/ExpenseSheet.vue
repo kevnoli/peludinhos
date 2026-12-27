@@ -190,7 +190,7 @@ async function remove() {
     <FormSkeleton v-if="loading" :fields="4" />
     <button v-else-if="!ready" type="button" class="btn ghost" @click="load">Tentar de novo</button>
     <fieldset v-else :disabled="busy">
-      <div class="row">
+      <div class="form-pair">
         <label class="field"><span>Data</span><input v-model="date" type="date" required /></label>
         <label class="field">
           <span>Valor em R$</span>
@@ -280,15 +280,8 @@ fieldset {
   margin: 0;
   border: 0;
 }
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  /* When one label wraps, the inputs still line up. */
-  align-items: end;
-}
-.row .field,
-.row input {
+.form-pair .field,
+.form-pair input {
   min-width: 0;
 }
 .amount-error {

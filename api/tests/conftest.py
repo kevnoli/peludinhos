@@ -23,6 +23,9 @@ os.environ["PELUDINHOS_ERASURE_LIST"] = str(_media / "secret" / "erasures.txt")
 (_media / "secret").mkdir()
 (_media / "secret" / "master.key").write_text("test-master-secret-" + "x" * 40)
 
+for setting in ("SENTRY_DSN", "WEB_SENTRY_DSN", "CLOUDFLARE_API_TOKEN", "ERASURE_UPLOAD_CMD"):
+    os.environ["PELUDINHOS_" + setting] = ""
+
 with psycopg.connect(_ADMIN_URL, autocommit=True) as conn:
     conn.execute(f"DROP DATABASE IF EXISTS {_TEST_DB} WITH (FORCE)")
     conn.execute(f"CREATE DATABASE {_TEST_DB}")

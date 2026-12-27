@@ -4,7 +4,7 @@ adoção" is POST /api/admin/animals/{id}/adoptions."""
 import uuid
 
 from fastapi import Body, Response, status
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.crud import (
     RESTORE_PARENT_FIRST,
@@ -16,7 +16,7 @@ from app.crud import (
     soft_delete,
     unprocessable,
 )
-from app.db import SessionDep
+from app.db import INCLUDE_DELETED, SessionDep
 from app.models.adoption import Adoption, AdoptionRead, AdoptionReturn, AdoptionStatus, AdoptionUpdate
 from app.models.animal import Animal, AnimalStatus, StatusChange
 from app.models.private_file import PrivateFile, PrivateFileKind
@@ -43,12 +43,19 @@ def adoption_read(session: Session, adoption: Adoption) -> AdoptionRead:
     return adoption_reads(session, [adoption])[0]
 
 
-def check_term(session: Session, term_file_id: uuid.UUID | None) -> None:
+def check_term(
+    session: Session, term_file_id: uuid.UUID | None, adoption_id: uuid.UUID | None = None
+) -> None:
     if term_file_id is None:
         return
     pf = session.get(PrivateFile, term_file_id, with_for_update=True)
     if pf is None or pf.kind != PrivateFileKind.adoption_term:
         raise unprocessable("Termo de adoção não encontrado.")
+    owners = (
+        select(Adoption.id).where(Adoption.term_file_id == term_file_id).execution_options(**INCLUDE_DELETED)
+    )
+    if any(owner != adoption_id for owner in session.exec(owners)):
+        raise conflict("Esse termo já está associado a outra adoção.")
 
 
 @router.get("/{adoption_id}", response_model=AdoptionRead)
@@ -61,7 +68,7 @@ def update_adoption(adoption_id: uuid.UUID, body: AdoptionUpdate, session: Sessi
     adoption = get_or_404(session, Adoption, adoption_id, msg="Adoção não encontrada.")
     values = body.model_dump(exclude_unset=True)
     if "term_file_id" in values:
-        check_term(session, values["term_file_id"])
+        check_term(session, values["term_file_id"], adoption.id)
     apply(adoption, values)
     session.add(adoption)
     session.commit()

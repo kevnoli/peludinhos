@@ -1,6 +1,5 @@
 """Nightly database and file maintenance (spec §7–9)."""
 
-import re
 from datetime import datetime, timedelta
 
 from sqlmodel import Session, col, select
@@ -19,11 +18,10 @@ from app.models.fundraiser import Fundraiser
 from app.models.photo import Photo
 from app.models.private_file import PrivateFile
 from app.models.timeline import TimelineEntry
-from app.photos import file_names, private_dir, public_dir, reconcile
+from app.photos import MEDIA_FILENAME, file_names, private_dir, public_dir, reconcile
 from app.timeutil import utcnow
 
 _SOFT_DELETED = (TimelineEntry, Fundraiser, Adoption, FosterStay, Expense, Photo)
-_MANAGED_FILENAME = re.compile(r"[0-9a-f]{32}(?:_480\.webp|\.(?:webp|jpg|pdf))")
 
 
 def _purge_rows(session: Session, now: datetime) -> tuple[int, set[str]]:
@@ -103,7 +101,7 @@ def _remove_orphans(session: Session, older_than: datetime, retired_files: set[s
             for file in directory.iterdir():
                 if (
                     file.name not in names
-                    and _MANAGED_FILENAME.fullmatch(file.name)
+                    and MEDIA_FILENAME.fullmatch(file.name)
                     and (file.name in retired_files or file.stat().st_mtime < older_than.timestamp())
                 ):
                     file.unlink(missing_ok=True)

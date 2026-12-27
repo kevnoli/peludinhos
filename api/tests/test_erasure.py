@@ -4,6 +4,7 @@ from sqlmodel import select
 
 from app.cli import main as cli
 from app.config import config
+from app.erasure import replay
 from app.models.adoption import Adoption
 from app.models.person import Person
 from app.models.private_file import PrivateFile
@@ -26,6 +27,8 @@ def test_term_upload_is_private_and_logged(admin_client, client):
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
     assert r.headers["cache-control"] == "no-store"
     assert client.get(term["url"]).status_code == 401
+    events = admin_client.get("/api/admin/audit").json()["items"]
+    assert any(e["entity_id"] == term["id"] and e["action"] == "open_file" for e in events)
     bad = admin_client.post(
         "/api/admin/files", files={"file": ("x.pdf", io.BytesIO(b"nope"), "application/pdf")}
     )
@@ -88,6 +91,26 @@ def test_replay_erasures_after_restore(admin_client, session):
     assert session.get(Person, maria["id"]).full_name == "Pessoa removida"
 
 
+def test_replay_counts_partial_repairs_once_per_person(admin_client, session):
+    person = new_person(admin_client, adopter=True)
+    animal = new_animal(admin_client)
+    adoption = adopt(admin_client, animal["id"], person["id"]).json()
+    assert admin_client.post(f"/api/admin/people/{person['id']}/anonymize").status_code == 200
+    row = session.get(Person, person["id"])
+    entry = session.get(Adoption, adoption["id"])
+    ids = [row.id]
+    assert replay(session, ids) == 0
+    entry.notes = "restaurado"
+    session.commit()
+    assert replay(session, ids) == 1
+    assert entry.notes == ""
+    row.city = "Cidade"
+    session.commit()
+    assert replay(session, ids) == 1
+    assert row.city == ""
+    assert replay(session, ids) == 0
+
+
 def test_cli_restore_with_status(admin_client, client):
     animal = new_animal(admin_client, name="Luna", sex="female")
     a = adopt(admin_client, animal["id"], new_person(admin_client, adopter=True)["id"]).json()
@@ -95,3 +118,25 @@ def test_cli_restore_with_status(admin_client, client):
     assert cli(["restore", "adoptions", a["id"]]) == 1  # needs --status
     assert cli(["restore", "adoptions", a["id"], "--status", "adopted"]) == 0
     assert client.get("/api/animals/luna").json()["status"] == "adopted"
+
+
+def test_term_cannot_be_reused_and_old_shared_files_survive(admin_client, session):
+    from tests.helpers import make_cpf
+
+    first = new_person(admin_client, adopter=True)
+    second = new_person(admin_client, adopter=True, cpf=make_cpf("123456789"))
+    term = upload_term(admin_client)
+    adopt(
+        admin_client, new_animal(admin_client)["id"], first["id"], term_file_id=term["id"]
+    ).raise_for_status()
+    animal = new_animal(admin_client)
+    assert adopt(admin_client, animal["id"], second["id"], term_file_id=term["id"]).status_code == 409
+    other = adopt(admin_client, animal["id"], second["id"]).json()
+    url = f"/api/admin/adoptions/{other['id']}"
+    assert admin_client.patch(url, json={"term_file_id": term["id"]}).status_code == 409
+    row = session.get(Adoption, other["id"])
+    row.term_file_id = term["id"]
+    session.commit()
+    assert admin_client.post(f"/api/admin/people/{first['id']}/anonymize").status_code == 200
+    assert admin_client.get(url).json()["term_file_id"] == term["id"]
+    assert admin_client.get(term["url"]).status_code == 200

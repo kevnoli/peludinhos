@@ -72,22 +72,24 @@ async function save() {
   >
     <p class="hint-public">Só admins veem.</p>
     <PersonFieldsInput :fields="fields" :model="form" />
-    <p v-if="person?.cpf_masked" class="muted small">
+    <p v-if="person?.cpf_masked" class="muted small compact">
       CPF atual: {{ person.cpf_masked }}. Deixe em branco para manter.
     </p>
-    <p v-if="duplicate" class="muted small">
+    <p v-if="duplicate" class="muted small compact">
       Esse WhatsApp já está cadastrado para {{ duplicate.full_name }}.
     </p>
-    <button v-if="existingId" type="button" class="btn small ghost" @click="emit('existing', existingId)">
+    <button
+      v-if="existingId"
+      type="button"
+      class="btn small compact ghost"
+      @click="emit('existing', existingId)"
+    >
       Abrir o cadastro existente
     </button>
   </BottomSheet>
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.85rem;
-}
 .hint-public {
   margin: 0 0 0.6rem;
 }

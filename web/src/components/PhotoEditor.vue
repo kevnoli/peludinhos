@@ -38,7 +38,11 @@ async function removePhoto(p: Photo) {
   <section class="card">
     <div class="photos-head">
       <h2>Fotos <small v-if="limit" class="muted">{{ photos.length }}/{{ limit }}</small></h2>
-      <label v-if="!limit || photos.length < limit" class="btn small" :class="{ disabled: !!uploading }">
+      <label
+        v-if="!limit || photos.length < limit"
+        class="btn small compact"
+        :class="{ disabled: !!uploading }"
+      >
         <PhUploadSimple aria-hidden="true" />{{ uploading || 'Adicionar' }}
         <input
           type="file"
@@ -50,7 +54,7 @@ async function removePhoto(p: Photo) {
         />
       </label>
     </div>
-    <p v-if="!photos.length" class="muted small">Sem fotos ainda. Elas aparecem para todos.</p>
+    <p v-if="!photos.length" class="muted small compact">Sem fotos ainda. Elas aparecem para todos.</p>
     <ul v-else class="photos">
       <li v-for="p in photos" :key="p.id" :class="{ cover: p.is_cover }">
         <img :src="p.thumb_url" :alt="p.caption || 'Foto'" loading="lazy" />
@@ -69,9 +73,6 @@ async function removePhoto(p: Photo) {
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.85rem;
-}
 .photos-head {
   display: flex;
   justify-content: space-between;

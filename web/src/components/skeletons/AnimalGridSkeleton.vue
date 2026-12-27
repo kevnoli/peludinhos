@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/** The animal list while it loads: cards shaped like AnimalCard. */
 withDefaults(defineProps<{ count?: number }>(), { count: 6 })
 </script>
 

@@ -45,9 +45,6 @@ export const useBazaarCartStore = defineStore('bazaarCart', () => {
   const keepOnly = (alive: string[]) => {
     ids.value = ids.value.filter((i) => alive.includes(i))
   }
-  const clear = () => {
-    ids.value = []
-  }
 
-  return { ids, count, has, add, remove, keepOnly, clear }
+  return { ids, count, has, add, remove, keepOnly }
 })

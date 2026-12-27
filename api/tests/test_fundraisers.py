@@ -228,9 +228,8 @@ def test_raffle_buyers(admin_client, client):
 
 
 def test_raffle_draw(admin_client, client):
-    raffle = RAFFLE | {"prizes": [{"name": "Pizza"}, {"name": "Bolo"}]}
     f = admin_client.post(
-        "/api/admin/fundraisers", json={"type": "vaquinha", "title": "Rifa", "raffle": raffle}
+        "/api/admin/fundraisers", json={"type": "vaquinha", "title": "Rifa", "raffle": RAFFLE}
     ).json()
     url = f"/api/admin/fundraisers/{f['id']}"
     sales = {"buyers": [{"name": "Ana", "numbers": [6, 20]}], "numbers": [7]}
@@ -282,3 +281,18 @@ def test_raffle_sales_are_final_once_closed(admin_client):
     # Reopening allows sales again.
     admin_client.post(f"{url}/raffle/reopen")
     assert admin_client.put(f"{url}/raffle/sales", json=more).status_code == 200
+
+
+def test_sales_total_must_fit_database(admin_client):
+    raffle = RAFFLE | {"price_cents": 1_073_741_824}
+    row = admin_client.post(
+        "/api/admin/fundraisers", json={"title": "Test", "type": "food", "raffle": raffle}
+    ).json()
+    url = f"/api/admin/fundraisers/{row['id']}/raffle/sales"
+    assert admin_client.put(url, json={"numbers": [1, 2]}).status_code == 422
+    assert admin_client.put(url, json={"numbers": [1]}).status_code == 200
+
+
+def test_pix_key_length(admin_client):
+    for length, status in [(77, 200), (78, 422)]:
+        assert admin_client.put("/api/admin/settings", json={"pix_key": "a" * length}).status_code == status

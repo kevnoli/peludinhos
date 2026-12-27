@@ -116,7 +116,7 @@ const time = (t: string) =>
       <span>Até</span>
       <input v-model="until" type="date" :min="since || undefined" :max="todayISO()" @change="reload" />
     </label>
-    <button v-if="since || until" type="button" class="btn small ghost clear" @click="clearDates">
+    <button v-if="since || until" type="button" class="btn small compact ghost clear" @click="clearDates">
       Limpar datas
     </button>
   </div>
@@ -124,7 +124,7 @@ const time = (t: string) =>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <template v-for="g in days" :key="g.day">
-    <h2 class="group">{{ dayTitle(g.day) }}</h2>
+    <h2 class="admin-heading">{{ dayTitle(g.day) }}</h2>
     <ul class="card list">
       <li v-for="e in g.items" :key="e.id">
         <div class="line">
@@ -137,9 +137,9 @@ const time = (t: string) =>
               <em v-else>{{ activityLabel(e) }}</em>
             </template>
           </span>
-          <time class="muted small" :datetime="e.at">{{ time(e.at) }}</time>
+          <time class="muted small compact" :datetime="e.at">{{ time(e.at) }}</time>
         </div>
-        <div v-if="activityFields(e)" class="muted small">{{ activityFields(e) }}</div>
+        <div v-if="activityFields(e)" class="muted small compact">{{ activityFields(e) }}</div>
       </li>
     </ul>
   </template>
@@ -154,9 +154,6 @@ const time = (t: string) =>
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.85rem;
-}
 .chips {
   margin: 0.75rem 0 0;
 }
@@ -182,13 +179,6 @@ const time = (t: string) =>
 .dates .clear {
   grid-column: 1 / -1;
   justify-self: start;
-}
-.group {
-  margin: 1.4rem 0 0.5rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--green-dark);
 }
 .list {
   list-style: none;

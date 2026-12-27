@@ -537,26 +537,8 @@ async function share() {
   </article>
 </template>
 
+<style scoped src="@/views/detail.css"></style>
 <style scoped>
-.layout {
-  display: grid;
-  gap: 1rem;
-}
-@media (min-width: 760px) {
-  .layout {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-}
-.gallery {
-  overflow: hidden;
-}
-.title {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-}
 .title h1 {
   font-family: var(--font-script);
   font-weight: 400;
@@ -586,10 +568,6 @@ async function share() {
   flex: none;
   color: var(--green);
   font-size: 1.15em;
-}
-.empty-icon {
-  font-size: 2.5rem;
-  color: var(--muted);
 }
 .facts {
   display: grid;

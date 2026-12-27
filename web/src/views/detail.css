@@ -1,0 +1,19 @@
+.layout {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 760px) {
+  .layout {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+.gallery {
+  overflow: hidden;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}

@@ -23,6 +23,5 @@ def get_report_pdf(month: Month, session: SessionDep):
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="prestacao-de-contas-{month}.pdf"',
-            "Cache-Control": "no-store",
         },
     )

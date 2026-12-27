@@ -51,9 +51,11 @@ async function restore(item: TrashItem) {
     <li v-for="t in items" :key="`${t.entity}-${t.id}`">
       <div>
         <strong>{{ t.label }}</strong>
-        <div class="muted small">{{ kind[t.entity] }} · excluído em {{ dateShort(t.deleted_at) }}</div>
+        <div class="muted small compact">
+          {{ kind[t.entity] }} · excluído em {{ dateShort(t.deleted_at) }}
+        </div>
       </div>
-      <button class="btn small ghost" @click="restore(t)">
+      <button class="btn small compact ghost" @click="restore(t)">
         <PhArrowCounterClockwise aria-hidden="true" />Restaurar
       </button>
     </li>
@@ -63,24 +65,4 @@ async function restore(item: TrashItem) {
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
-<style scoped>
-.small {
-  font-size: 0.85rem;
-}
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0.3rem 0.9rem;
-}
-.list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px dashed var(--line);
-}
-.list li:last-child {
-  border: none;
-}
-</style>
+<style scoped src="@/views/adminList.css"></style>

@@ -65,8 +65,7 @@ class UserSession(TimestampMixin, table=True):
 
 class AdminInvite(TimestampMixin, table=True):
     """A single-use link to create an admin account; only the token's hash
-    is stored. Made by `python -m app.cli invite` (an admin screen can reuse
-    app.invites later)."""
+    is stored. Created by the CLI or the admin screen."""
 
     __tablename__ = "admin_invites"
 

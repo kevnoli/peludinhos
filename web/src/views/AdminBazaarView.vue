@@ -75,7 +75,7 @@ async function setStatus(item: BazaarItem, status: BazaarStatus) {
       ]"
       :key="group.title"
     >
-      <h2 v-if="group.title && group.list.length" class="group">{{ group.title }}</h2>
+      <h2 v-if="group.title && group.list.length" class="admin-heading">{{ group.title }}</h2>
       <ul v-if="group.list.length" class="card list">
         <li v-for="item in group.list" :key="item.id">
           <RouterLink :to="{ name: 'bazaar-edit', params: { id: item.id } }" class="item">
@@ -106,6 +106,7 @@ async function setStatus(item: BazaarItem, status: BazaarStatus) {
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
+<style scoped src="@/components/bazaar/listItem.css"></style>
 <style scoped>
 .warn-box {
   padding: 0.6rem 0.8rem;
@@ -116,13 +117,6 @@ async function setStatus(item: BazaarItem, status: BazaarStatus) {
 }
 .warn-box a {
   color: inherit;
-}
-.group {
-  margin: 1.4rem 0 0.5rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--green-dark);
 }
 .list {
   list-style: none;
@@ -148,30 +142,6 @@ async function setStatus(item: BazaarItem, status: BazaarStatus) {
   min-width: 0;
   color: inherit;
   text-decoration: none;
-}
-.thumb {
-  position: relative;
-  flex: none;
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--peach);
-}
-.text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.text strong {
-  font-family: var(--font-head);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.text .muted {
-  font-size: 0.85rem;
 }
 .status {
   display: inline-flex;

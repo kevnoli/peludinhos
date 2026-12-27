@@ -10,15 +10,14 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import HTMLResponse
-from sqlmodel import col, select
+from sqlmodel import select
 
 from app.config import config
 from app.db import SessionDep
 from app.fmt import money
 from app.models.animal import Animal
 from app.models.bazaar import BazaarItem, BazaarStatus
-from app.models.photo import Photo, PhotoOwnerKind
-from app.photos import og_url, should_be_public
+from app.photos import og_url
 from app.queries import gallery
 
 router = APIRouter(tags=["preview"])
@@ -52,7 +51,7 @@ def with_og_tags(html: str, *, title: str, description: str, image: str, url: st
         for key, value in (("title", title), ("description", description), ("image", image), ("url", url))
     )
     html = _OG_TAG.sub("", html)
-    html = _TITLE.sub(f"<title>{escape(title)}</title>", html, count=1)
+    html = _TITLE.sub(lambda _: f"<title>{escape(title)}</title>", html, count=1)
     return html.replace("</head>", f"{tags}\n  </head>", 1)
 
 
@@ -84,15 +83,7 @@ def bazaar_preview(slug: str, session: SessionDep):
     if item is None:
         return HTMLResponse(html, status_code=status.HTTP_404_NOT_FOUND, headers=headers)
     base = config.public_base_url.rstrip("/")
-    photos = [
-        p
-        for p in session.exec(
-            select(Photo)
-            .where(Photo.bazaar_item_id == item.id, Photo.owner_kind == PhotoOwnerKind.bazaar)
-            .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
-        )
-        if should_be_public(p)
-    ]
+    photos = gallery(session, [item.id], bazaar=True).get(item.id, [])
     cover = next((p for p in photos if p.is_cover), photos[0] if photos else None)
     if item.status == BazaarStatus.sold:
         label = "Vendido"

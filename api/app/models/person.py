@@ -26,6 +26,12 @@ def normalize_whatsapp(value: str) -> str:
     return digits
 
 
+def optional_whatsapp(value):
+    if not isinstance(value, str):
+        return value
+    return normalize_whatsapp(value) or None
+
+
 def normalize_cep(value: str) -> str:
     digits = re.sub(r"\D", "", value)
     if digits and len(digits) != 8:

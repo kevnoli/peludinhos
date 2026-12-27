@@ -18,6 +18,7 @@ from app.crud import (
 )
 from app.db import SessionDep
 from app.models.animal import Animal
+from app.models.expense import MAX_AMOUNT_CENTS
 from app.models.fundraiser import (
     RAFFLE_TYPES,
     Fundraiser,
@@ -95,6 +96,8 @@ def _sync_raised(f: Fundraiser) -> None:
         return
     r = Raffle.model_validate(f.raffle)
     total = len(r.sold_numbers) * r.price_cents
+    if total > MAX_AMOUNT_CENTS:
+        raise unprocessable("O valor total das vendas excede o limite permitido.")
     if f.raised_cents != total:
         f.raised_cents = total
         f.raised_updated_at = utcnow()

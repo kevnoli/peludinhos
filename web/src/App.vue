@@ -19,14 +19,3 @@ import { pending } from '@/lib/confirm'
   <BottomNav />
   <ConfirmDialog v-if="pending" />
 </template>
-
-<style scoped>
-.nav-spacer {
-  height: calc(4.5rem + env(safe-area-inset-bottom));
-}
-@media (min-width: 760px) {
-  .nav-spacer {
-    display: none;
-  }
-}
-</style>

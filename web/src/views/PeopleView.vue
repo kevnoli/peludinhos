@@ -63,7 +63,7 @@ watch(query, async (q) => {
   <BackLink :to="{ name: 'admin' }" />
   <div class="section-title">
     <h1>Pessoas</h1>
-    <button class="btn small" @click="creating = true">
+    <button class="btn small compact" @click="creating = true">
       <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> cadastro</span>
     </button>
   </div>
@@ -87,7 +87,9 @@ watch(query, async (q) => {
   <ListSkeleton v-else-if="loading" :rows="6" />
   <template v-else>
     <RouterLink v-if="byCpf" :to="{ name: 'person', params: { id: byCpf.id } }" class="card cpf-hit">
-      <strong>{{ byCpf.full_name }}</strong> <span class="muted small">CPF {{ byCpf.cpf_masked }}</span>
+      <strong>{{ byCpf.full_name }}</strong> <span class="muted small compact"
+        >CPF {{ byCpf.cpf_masked }}</span
+      >
     </RouterLink>
     <ul v-if="shown.length" class="card list">
       <li v-for="p in shown" :key="p.id">
@@ -182,8 +184,5 @@ watch(query, async (q) => {
   margin-bottom: 0.75rem;
   text-decoration: none;
   color: inherit;
-}
-.small {
-  font-size: 0.85rem;
 }
 </style>

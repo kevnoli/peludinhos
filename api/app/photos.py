@@ -35,12 +35,12 @@ Image.MAX_IMAGE_PIXELS = 50_000_000
 ACCEPTED_FORMATS = {"JPEG", "PNG", "WEBP", "HEIF"}
 # variant -> (file suffix, long edge, format)
 VARIANTS = {
-    "1600": ("." + "webp", 1600, "WEBP"),
+    "1600": (".webp", 1600, "WEBP"),
     "480": ("_480.webp", 480, "WEBP"),
     "og": (".jpg", 1200, "JPEG"),
 }
 PDF_SUFFIX = ".pdf"
-_PHOTO_FILENAME = re.compile(r"([0-9a-f]{32})(?:\.webp|_480\.webp|\.jpg|\.pdf)")
+MEDIA_FILENAME = re.compile(r"([0-9a-f]{32})(?:\.webp|_480\.webp|\.jpg|\.pdf)")
 
 
 def public_dir() -> Path:
@@ -65,10 +65,7 @@ class BadImage(ValueError):
     pass
 
 
-def process_upload(data: bytes) -> tuple[str, int, int]:
-    """Validate by content, apply EXIF rotation, strip metadata and write the
-    three variants to the private folder. Returns (path, width, height) of
-    the 1600px version. The original is not kept."""
+def decode_image(data: bytes) -> Image.Image:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -84,7 +81,14 @@ def process_upload(data: bytes) -> tuple[str, int, int]:
         raise BadImage("Arquivo não é uma imagem válida (JPEG, PNG, WebP ou HEIC).") from e
     if fmt not in ACCEPTED_FORMATS:
         raise BadImage("Formato não aceito. Use JPEG, PNG, WebP ou HEIC.")
+    return image
 
+
+def process_upload(data: bytes) -> tuple[str, int, int]:
+    """Validate by content, apply EXIF rotation, strip metadata and write the
+    three variants to the private folder. Returns (path, width, height) of
+    the 1600px version. The original is not kept."""
+    image = decode_image(data)
     image = ImageOps.exif_transpose(image)
     if image.mode in ("RGBA", "LA", "P"):
         image = image.convert("RGBA")
@@ -201,7 +205,7 @@ def reconcile(session: Session) -> int:
         orphan_paths = {
             match[1]
             for file in public_dir().glob("*")
-            if (match := _PHOTO_FILENAME.fullmatch(file.name)) and match[1] not in known_paths
+            if (match := MEDIA_FILENAME.fullmatch(file.name)) and match[1] not in known_paths
         }
         for path in orphan_paths:
             _move_files(path, to_public=False)
@@ -291,9 +295,8 @@ def _public_urls(photo: Photo) -> tuple[str, str]:
     return f"/photos/{photo.path}.webp", f"/photos/{photo.path}_480.webp"
 
 
-def photo_read(photo: Photo) -> PhotoRead:
-    url, thumb = _public_urls(photo)
-    return PhotoRead(
+def _photo_fields(photo: Photo, url: str, thumb: str) -> dict:
+    return dict(
         id=photo.id,
         caption=photo.caption,
         url=url,
@@ -306,6 +309,13 @@ def photo_read(photo: Photo) -> PhotoRead:
     )
 
 
+def photo_read(photo: Photo) -> PhotoRead:
+    url, thumb = _public_urls(photo)
+    return PhotoRead(
+        **_photo_fields(photo, url, thumb),
+    )
+
+
 def photo_admin_read(photo: Photo) -> PhotoAdminRead:
     """Admin always gets URLs that work, public or not."""
     if should_be_public(photo):
@@ -315,15 +325,7 @@ def photo_admin_read(photo: Photo) -> PhotoAdminRead:
     else:
         url, thumb = f"/api/admin/files/{photo.id}?v=1600", f"/api/admin/files/{photo.id}?v=480"
     return PhotoAdminRead(
-        id=photo.id,
-        caption=photo.caption,
-        url=url,
-        thumb_url=thumb,
-        width=photo.width,
-        height=photo.height,
-        is_cover=photo.is_cover,
-        position=photo.position,
-        is_pdf=photo.is_pdf,
+        **_photo_fields(photo, url, thumb),
         owner_kind=photo.owner_kind,
         animal_id=photo.animal_id,
         bazaar_item_id=photo.bazaar_item_id,

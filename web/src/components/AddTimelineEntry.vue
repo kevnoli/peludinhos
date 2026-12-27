@@ -56,7 +56,13 @@ const type = ref<TimelineEventType>(isMissing ? 'found' : 'update')
 const date = ref(todayISO())
 const text = ref('')
 const isPublic = ref(true)
-const photo = ref<{ blob: Blob; preview: string } | null>(null)
+const photo = ref<File | null>(null)
+const preview = ref('')
+watch(photo, (file, _, onCleanup) => {
+  const url = file?.type === 'image/jpeg' ? URL.createObjectURL(file) : ''
+  preview.value = url
+  if (url) onCleanup(() => URL.revokeObjectURL(url))
+})
 const changeStatus = ref(false)
 const newStatus = ref<AnimalStatus>(
   statuses.includes(props.animal.status) ? props.animal.status : statuses[0],
@@ -93,7 +99,7 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    const uploaded = photo.value ? await api.uploadPhoto(photo.value.blob, 'timeline', props.animal.id) : null
+    const uploaded = photo.value ? await api.uploadPhoto(photo.value, 'timeline', props.animal.id) : null
     const entry = await api.addTimelineEntry({
       animal_id: props.animal.id,
       occurred_at: date.value,
@@ -182,9 +188,9 @@ async function save() {
         <input type="file" accept="image/*,.heic,.heif" @change="onPhoto" />
       </label>
     </div>
-    <p v-if="processingPhoto" class="muted small">Preparando foto…</p>
-    <img v-if="photo?.preview" :src="photo.preview" alt="Prévia da foto" class="preview" />
-    <p v-else-if="photo" class="muted small">Foto pronta para enviar.</p>
+    <p v-if="processingPhoto" class="muted small compact">Preparando foto…</p>
+    <img v-if="preview" :src="preview" alt="Prévia da foto" class="preview" />
+    <p v-else-if="photo" class="muted small compact">Foto pronta para enviar.</p>
 
     <label class="check">
       <input type="checkbox" v-model="changeStatus" />
@@ -224,8 +230,5 @@ async function save() {
   width: 22px;
   min-height: 22px;
   height: 22px;
-}
-.small {
-  font-size: 0.85rem;
 }
 </style>

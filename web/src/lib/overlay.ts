@@ -1,6 +1,5 @@
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
-let openOverlays = 0
 let previousOverflow = ''
 /** Open overlays, newest last: only the top one keeps focus. */
 const stack: Ref<HTMLElement | null>[] = []
@@ -36,7 +35,7 @@ export function useOverlay(initialFocus: Ref<HTMLElement | null>) {
 
   onMounted(() => {
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    if (openOverlays++ === 0) {
+    if (stack.length === 0) {
       previousOverflow = document.body.style.overflow
       document.body.style.overflow = 'hidden'
       document.addEventListener('keydown', trapTab)
@@ -47,7 +46,7 @@ export function useOverlay(initialFocus: Ref<HTMLElement | null>) {
 
   onBeforeUnmount(() => {
     stack.splice(stack.indexOf(initialFocus), 1)
-    if (--openOverlays === 0) {
+    if (stack.length === 0) {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', trapTab)
     }

@@ -96,7 +96,7 @@ def _stamp_and_audit(session: Session, _ctx, _instances) -> None:
         log.append(_entry(user_id, action, obj, changed))
 
     for obj in list(session.deleted):
-        if isinstance(obj, TimestampMixin) and obj.__tablename__ not in _NOT_AUDITED | {"audit_log"}:
+        if isinstance(obj, TimestampMixin) and obj.__tablename__ not in _NOT_AUDITED:
             log.append(_entry(user_id, "purge", obj, []))
 
     session.add_all(log)

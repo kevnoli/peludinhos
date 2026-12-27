@@ -83,10 +83,10 @@ export const router = createRouter({
       meta: { title: 'Entrar', hideFooter: true },
     },
     {
-      path: '/convite/:token',
+      path: '/convite/:token?',
       name: 'invite',
       component: () => import('@/views/InviteView.vue'),
-      props: true,
+      props: (route) => ({ token: route.params.token || route.hash.slice(1) }),
       meta: { title: 'Convite', hideFooter: true },
     },
     {

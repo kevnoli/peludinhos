@@ -15,10 +15,11 @@ const showQr = ref(props.open)
 const copied = ref<'' | 'code' | 'key'>('')
 const copyFailed = ref(false)
 
+const key = computed(() => store.settings?.pix_key.trim() ?? '')
 const payload = computed(() =>
   store.settings
     ? pixPayload({
-        key: store.settings.pix_key,
+        key: key.value,
         name: store.settings.pix_holder,
         city: store.settings.pix_city,
       })
@@ -30,7 +31,7 @@ const qrUrl = computed(() => (showQr.value && payload.value ? pixQrUrl(payload.v
 async function copy(what: 'code' | 'key') {
   if (!store.settings) return
   try {
-    await navigator.clipboard.writeText(what === 'code' ? payload.value : store.settings.pix_key)
+    await navigator.clipboard.writeText(what === 'code' ? payload.value : key.value)
     copyFailed.value = false
     copied.value = what
     setTimeout(() => (copied.value = ''), 2000)
@@ -42,13 +43,13 @@ async function copy(what: 'code' | 'key') {
 </script>
 
 <template>
-  <section class="pix card" v-if="store.settings?.pix_key" id="pix">
+  <section class="pix card" v-if="store.settings && key" id="pix">
     <div class="head">
       <PhQrCode class="emoji" aria-hidden="true" />
       <h3>Doe via <span class="script">Pix</span></h3>
     </div>
 
-    <button class="btn coral block main" @click="copy('code')">
+    <button v-if="payload" class="btn coral block main" @click="copy('code')">
       <template v-if="copied === 'code'"
         ><PhCheck aria-hidden="true" />Copiado! Cole no app do banco</template
       >
@@ -56,23 +57,23 @@ async function copy(what: 'code' | 'key') {
     </button>
 
     <p v-if="copyFailed" class="error" role="alert">
-      Não deu para copiar aqui. Toque e segure a chave abaixo para copiar, ou use o QR code.
+      Não deu para copiar aqui. Toque e segure a chave abaixo para copiar.
     </p>
 
     <div class="key">
       <span class="muted label">Chave</span>
-      <code>{{ store.settings.pix_key }}</code>
+      <code>{{ key }}</code>
       <button class="btn small ghost" @click="copy('key')">
         <template v-if="copied === 'key'"><PhCheck aria-hidden="true" />Copiado</template
         ><template v-else>Copiar</template>
       </button>
     </div>
 
-    <div v-if="showQr" class="qr">
+    <div v-if="payload && showQr" class="qr">
       <img v-if="qrUrl" :src="qrUrl" alt="QR code Pix para doação" width="220" height="220" />
       <p class="muted">Aponte a câmera do app do banco</p>
     </div>
-    <button v-else class="link" @click="showQr = true">Mostrar QR code</button>
+    <button v-else-if="payload" class="link" @click="showQr = true">Mostrar QR code</button>
 
     <p class="muted holder">Favorecido: {{ store.settings.pix_holder }}</p>
   </section>

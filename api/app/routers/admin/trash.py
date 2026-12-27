@@ -36,12 +36,8 @@ def trash(session: SessionDep):
     """Children deleted with their parent are restored with that parent."""
     since = utcnow() - timedelta(days=TRASH_DAYS)
     q = INCLUDE_DELETED
-    deleted_animals = {
-        a.id: a.deleted_at
-        for a in session.exec(
-            select(Animal).where(col(Animal.deleted_at).is_not(None)).execution_options(**q)
-        )
-    }
+    deleted_animals = {}
+    deleted_items = {}
     # Adoptions and stays aren't in the Lixeira (spec §8): the entry one took
     # with it stays out too, or restoring it alone would republish "Adotado!".
     with_flow = {
@@ -60,12 +56,14 @@ def trash(session: SessionDep):
             TrashItem(entity=entity, id=id_, label=label, animal_id=animal_id, deleted_at=deleted_at)
         )
 
-    for a in session.exec(select(Animal).where(col(Animal.deleted_at).is_not(None)).execution_options(**q)):
+    for a in session.exec(select(Animal).where(col(Animal.deleted_at) >= since).execution_options(**q)):
+        deleted_animals[a.id] = a.deleted_at
         add("animal", a.id, a.name, None, a.deleted_at)
 
     for b in session.exec(
         select(BazaarItem).where(col(BazaarItem.deleted_at) >= since).execution_options(**q)
     ):
+        deleted_items[b.id] = b.deleted_at
         add("bazaar", b.id, b.name, None, b.deleted_at)
 
     for f in session.exec(
@@ -88,12 +86,6 @@ def trash(session: SessionDep):
             with_owner.add((e.receipt_photo_id, e.deleted_at))
         add("expense", e.id, e.description[:80] or "Gasto", e.animal_id, e.deleted_at)
 
-    deleted_items = {
-        b.id: b.deleted_at
-        for b in session.exec(
-            select(BazaarItem).where(col(BazaarItem.deleted_at).is_not(None)).execution_options(**q)
-        )
-    }
     for p in session.exec(select(Photo).where(col(Photo.deleted_at) >= since).execution_options(**q)):
         if p.bazaar_item_id is not None and deleted_items.get(p.bazaar_item_id) == p.deleted_at:
             continue  # went with its bazaar item

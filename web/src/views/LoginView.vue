@@ -34,7 +34,7 @@ async function submit() {
 
 <template>
   <BackLink :to="{ name: 'animals' }" />
-  <form class="login card" @submit.prevent="submit">
+  <form class="auth-panel card" @submit.prevent="submit">
     <img src="/brand/logo-192.webp" alt="" width="96" height="96" />
     <h1>Área dos <span class="script">admins</span></h1>
     <label class="field">
@@ -50,17 +50,4 @@ async function submit() {
   </form>
 </template>
 
-<style scoped>
-.login {
-  max-width: 400px;
-  margin: 1.5rem auto;
-  padding: 1.5rem;
-  text-align: center;
-}
-.login img {
-  margin-bottom: 0.5rem;
-}
-.field {
-  text-align: left;
-}
-</style>
+<style scoped src="@/views/authPanel.css"></style>

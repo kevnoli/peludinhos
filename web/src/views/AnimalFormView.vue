@@ -105,7 +105,7 @@ async function onFiles(ev: Event) {
   try {
     for (const [i, file] of files.entries()) {
       uploading.value = files.length > 1 ? `Enviando ${i + 1} de ${files.length}…` : 'Enviando…'
-      const { blob } = await prepareUpload(file)
+      const blob = await prepareUpload(file)
       await api.uploadPhoto(blob, 'animal', props.id)
     }
     flash(files.length > 1 ? 'Fotos adicionadas!' : 'Foto adicionada!')
