@@ -1,6 +1,9 @@
+import asyncio
 import json
+import threading
 from unittest.mock import patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
@@ -8,6 +11,7 @@ from sqlalchemy.exc import OperationalError
 from app.config import config
 from app.db import get_session
 from app.main import app
+from app.routers import monitoring
 from app.routers.monitoring import _envelope_target, envelope_limiter
 
 WEB_DSN = "https://abc123@glitchtip.example.com/7"
@@ -17,6 +21,7 @@ WEB_DSN = "https://abc123@glitchtip.example.com/7"
 def _reset_limiter():
     yield
     envelope_limiter.reset()
+    monitoring.drop_log_limiter.reset()
 
 
 def envelope(dsn: str = "https://public@peludinhos.invalid/1") -> bytes:
@@ -85,6 +90,66 @@ def test_envelope_rejects_garbage_and_floods(client, monkeypatch):
         assert client.post("/api/monitoring/envelope", content=big).status_code == 413
         codes = [client.post("/api/monitoring/envelope", content=envelope()).status_code for _ in range(40)]
     assert 429 in codes
+
+
+def async_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app),
+        base_url="https://testserver",
+        headers={"X-Requested-With": "fetch"},
+    )
+
+
+def test_hung_glitchtip_does_not_hold_up_the_api(monkeypatch):
+    """More reports than AnyIO's 40 worker threads, none of them finishing."""
+    monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
+    monkeypatch.setattr(envelope_limiter, "limit", 1000)
+    monkeypatch.setattr(monitoring, "FORWARD_WAIT", 0.2, raising=False)
+    release = threading.Event()
+    sent = []
+
+    def hung(*_args):
+        sent.append(1)
+        release.wait(10)
+
+    monkeypatch.setattr(monitoring, "_forward", hung)
+    warnings = []
+    monkeypatch.setattr(monitoring.log, "warning", warnings.append)
+
+    async def scenario() -> list[int]:
+        async with async_client() as client:
+            reports = [
+                asyncio.create_task(client.post("/api/monitoring/envelope", content=envelope()))
+                for _ in range(45)
+            ]
+            try:
+                await asyncio.sleep(0.1)
+                async with asyncio.timeout(2):
+                    health = await client.get("/api/monitoring/health")
+                    # The reports that got no thread are dropped, not left waiting.
+                    while sum(r.done() for r in reports) < 40:
+                        await asyncio.sleep(0.01)
+            finally:
+                release.set()
+            return [health.status_code, *(r.status_code for r in await asyncio.gather(*reports))]
+
+    assert asyncio.run(scenario()) == [200] + [204] * 45
+    assert len(sent) == 5
+    assert warnings == ["GlitchTip is slow: dropping error reports"]
+
+
+def test_a_burst_of_reports_arrives_in_full(monkeypatch):
+    monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
+    sent = []
+    monkeypatch.setattr(monitoring, "_forward", lambda *args: sent.append(args))
+
+    async def burst() -> list[int]:
+        async with async_client() as client:
+            posts = (client.post("/api/monitoring/envelope", content=envelope()) for _ in range(20))
+            return [r.status_code for r in await asyncio.gather(*posts)]
+
+    assert asyncio.run(burst()) == [204] * 20
+    assert len(sent) == 20
 
 
 def test_logs_go_out_from_warning_up(monkeypatch):

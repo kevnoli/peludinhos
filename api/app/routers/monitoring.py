@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request as UrlRequest
 from urllib.request import urlopen
 
+from anyio import CapacityLimiter, move_on_after, to_thread
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 from sqlmodel import text
@@ -23,6 +23,14 @@ log = logging.getLogger(__name__)
 
 MAX_ENVELOPE_BYTES = 256 * 1024
 envelope_limiter = RateLimiter(30)
+
+# Reports are forwarded in a few threads of their own: with GlitchTip hung, they
+# would otherwise hold the worker threads that every other request needs. A report
+# that gets no thread within FORWARD_WAIT seconds is dropped.
+FORWARD_WAIT = 2
+forward_threads = CapacityLimiter(5)
+# One warning when reports start being dropped, not one per report.
+drop_log_limiter = RateLimiter(1)
 
 
 @router.get("/health")
@@ -88,5 +96,9 @@ async def envelope(request: Request):
     url, auth = _envelope_target(config.web_sentry_dsn)
     header["dsn"] = config.web_sentry_dsn
     data = json.dumps(header).encode() + b"\n" + rest
-    await run_in_threadpool(_forward, url, auth, data)
+    # Only the wait can be cancelled: a report being sent always finishes.
+    with move_on_after(FORWARD_WAIT) as wait:
+        await to_thread.run_sync(_forward, url, auth, data, limiter=forward_threads)
+    if wait.cancelled_caught and drop_log_limiter.hit("drop"):
+        log.warning("GlitchTip is slow: dropping error reports")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
