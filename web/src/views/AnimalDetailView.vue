@@ -104,15 +104,15 @@ async function load() {
   const slug = props.slug
   if (animal.value?.slug !== slug) {
     // Coming from the list or opened before: the page starts from what it already had.
-    animal.value = keptAnimal(slug)
+    // Not for admins: their page has more in it, so it waits for the server.
+    animal.value = auth.isAdmin ? null : keptAnimal(slug)
     seen.value = !!animal.value
     timeline.value = []
     fundraisers.value = []
     spending.value = null
     expenseEditor.value = null
     complete.value = false
-    // An admin's timeline and requests have more in them: those always wait.
-    const extras = animal.value && !auth.isAdmin && keptExtras(slug)
+    const extras = animal.value && keptExtras(slug)
     if (extras) show(extras)
   }
   loading.value = true
@@ -143,9 +143,6 @@ watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
 // Back online: refresh (it may be stale, or never loaded).
 onMounted(() => window.addEventListener('online', load))
 onBeforeUnmount(() => window.removeEventListener('online', load))
-
-/** False while the page still shows the kept public copy: the sheets need the admin's fields. */
-const hasAdminData = computed(() => auth.isAdmin && animal.value?.private_notes !== undefined)
 
 // No photo yet: the per-species drawing, so the page never has an empty frame.
 const photos = computed<Photo[]>(() => {
@@ -522,7 +519,7 @@ async function share() {
     <div class="section-title"><h2>Quer ajudar?</h2></div>
     <PixCard />
 
-    <button v-if="hasAdminData && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
+    <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
       <PhPlusRegular aria-hidden="true" />
     </button>
     <AddTimelineEntry

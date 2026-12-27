@@ -82,7 +82,7 @@ export const api = {
   async getAnimal(slug: string): Promise<Animal | null> {
     const a = await keepAnimal(slug, orNull(http<Animal>('GET', `/api/animals/${enc(slug)}`)))
     if (!a || !admin) return a
-    return orNull(http<Animal>('GET', `/api/admin/animals/${a.id}`))
+    return http<Animal>('GET', `/api/admin/animals/${a.id}`)
   },
   getAnimalById: (id: ID) => http<Animal>('GET', `/api/admin/animals/${id}`),
   createAnimal: (body: NewAnimal) => http<Animal>('POST', '/api/admin/animals', body),
