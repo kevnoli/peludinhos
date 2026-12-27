@@ -131,20 +131,8 @@ async function share() {
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
+<style scoped src="@/views/detail.css"></style>
 <style scoped>
-.layout {
-  display: grid;
-  gap: 1rem;
-}
-@media (min-width: 760px) {
-  .layout {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-}
-.gallery {
-  overflow: hidden;
-}
 .placeholder {
   aspect-ratio: 1;
   display: grid;
@@ -155,12 +143,6 @@ async function share() {
 }
 .placeholder svg {
   opacity: 0.35;
-}
-.title {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
 }
 .title h1 {
   margin: 0;
@@ -196,9 +178,5 @@ async function share() {
 }
 .actions .block {
   flex: 1 1 100%;
-}
-.empty-icon {
-  font-size: 2.5rem;
-  color: var(--muted);
 }
 </style>

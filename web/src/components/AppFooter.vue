@@ -33,14 +33,6 @@ const instagramUrl = computed(() => {
 </template>
 
 <style scoped>
-.nav-spacer {
-  height: calc(4.5rem + env(safe-area-inset-bottom));
-}
-@media (min-width: 760px) {
-  .nav-spacer {
-    display: none;
-  }
-}
 h2 {
   margin: 0 0 0.75rem;
   font-size: 1.15rem;

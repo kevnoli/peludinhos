@@ -1,7 +1,3 @@
-<script setup lang="ts">
-/** The animal page while it loads: photo, name, chips, text, timeline. */
-</script>
-
 <template>
   <div class="detail" role="status" aria-label="Carregando">
     <div aria-hidden="true">

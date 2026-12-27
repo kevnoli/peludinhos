@@ -6,7 +6,7 @@ from fastapi import Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
-from app.crud import apply, conflict, get_or_404, restore, slugify, soft_delete
+from app.crud import apply, conflict, get_or_404, restore, slugify, soft_delete, unique_slug
 from app.db import INCLUDE_DELETED, SessionDep
 from app.models.bazaar import BazaarItem, BazaarItemCreate, BazaarItemRead, BazaarItemUpdate, BazaarStatus
 from app.models.photo import Photo
@@ -35,19 +35,7 @@ def _unique_slug(session: Session, name: str) -> str:
     base = slugify(name)[:90]
     if base == "animal":  # slugify's fallback for names with no letters
         base = "item"
-    taken = set(
-        session.exec(
-            select(BazaarItem.slug)
-            .where(col(BazaarItem.slug).startswith(base))
-            .execution_options(**INCLUDE_DELETED)
-        )
-    )
-    if base not in taken:
-        return base
-    n = 2
-    while f"{base}-{n}" in taken:
-        n += 1
-    return f"{base}-{n}"
+    return unique_slug(session, BazaarItem, base)
 
 
 def _set_status(item: BazaarItem, new: BazaarStatus) -> None:

@@ -62,7 +62,7 @@ function onDeleted() {
   <BackLink :to="{ name: 'admin' }" />
   <div class="section-title">
     <h1>Pedidos de <span class="script">ajuda</span></h1>
-    <button class="btn small" @click="adding = true">
+    <button class="btn small compact" @click="adding = true">
       <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
     </button>
   </div>
@@ -82,7 +82,7 @@ function onDeleted() {
         <button type="button" class="row" @click="editing = f">
           <span class="text">
             <strong>{{ f.title }}</strong>
-            <span class="muted small">
+            <span class="muted small compact">
               <template v-if="f.status === 'closed'">Concluída</template>
               <template v-else>{{ progress(f)?.label ?? 'Aberto' }}</template>
             </span>
@@ -106,9 +106,6 @@ function onDeleted() {
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.85rem;
-}
 .group {
   margin: 1.2rem 0 0.5rem;
   font-size: 1.1rem;

@@ -19,8 +19,6 @@ TRASH_DAYS = 30
 
 
 class HasId(Protocol):
-    """Any table with a UUID `id`."""
-
     id: uuid.UUID
 
 
@@ -99,3 +97,17 @@ def restore(session: Session, obj: SoftDeleteMixin, children: Iterable[SoftDelet
 def slugify(text: str) -> str:
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "animal"
+
+
+def unique_slug(session: Session, model, base: str) -> str:
+    taken = set(
+        session.exec(
+            select(model.slug).where(col(model.slug).startswith(base)).execution_options(**INCLUDE_DELETED)
+        )
+    )
+    slug = base
+    n = 2
+    while slug in taken:
+        slug = f"{base}-{n}"
+        n += 1
+    return slug

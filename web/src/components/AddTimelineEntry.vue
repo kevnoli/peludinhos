@@ -188,9 +188,9 @@ async function save() {
         <input type="file" accept="image/*,.heic,.heif" @change="onPhoto" />
       </label>
     </div>
-    <p v-if="processingPhoto" class="muted small">Preparando foto…</p>
+    <p v-if="processingPhoto" class="muted small compact">Preparando foto…</p>
     <img v-if="preview" :src="preview" alt="Prévia da foto" class="preview" />
-    <p v-else-if="photo" class="muted small">Foto pronta para enviar.</p>
+    <p v-else-if="photo" class="muted small compact">Foto pronta para enviar.</p>
 
     <label class="check">
       <input type="checkbox" v-model="changeStatus" />
@@ -230,8 +230,5 @@ async function save() {
   width: 22px;
   min-height: 22px;
   height: 22px;
-}
-.small {
-  font-size: 0.85rem;
 }
 </style>

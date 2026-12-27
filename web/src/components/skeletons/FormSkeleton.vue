@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/** A form (animal, expense, settings) while its data loads. */
 withDefaults(defineProps<{ fields?: number; card?: boolean }>(), { fields: 4, card: false })
 </script>
 

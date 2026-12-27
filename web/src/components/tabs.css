@@ -1,0 +1,13 @@
+.tabs button {
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  min-height: 40px;
+  font: 600 0.95rem var(--font-head);
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabs button.on {
+  background: var(--green);
+  color: #fff;
+}

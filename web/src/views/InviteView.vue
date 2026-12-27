@@ -39,7 +39,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="invite card">
+  <div class="auth-panel card">
     <img src="/brand/logo-192.webp" alt="" width="96" height="96" />
     <h1>Criar conta de <span class="script">admin</span></h1>
     <FormSkeleton v-if="checking" :fields="3" />
@@ -67,17 +67,4 @@ async function submit() {
   </div>
 </template>
 
-<style scoped>
-.invite {
-  max-width: 400px;
-  margin: 1.5rem auto;
-  padding: 1.5rem;
-  text-align: center;
-}
-.invite img {
-  margin-bottom: 0.5rem;
-}
-.field {
-  text-align: left;
-}
-</style>
+<style scoped src="@/views/authPanel.css"></style>

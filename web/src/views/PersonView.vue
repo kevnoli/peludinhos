@@ -111,7 +111,7 @@ function onSaved(p: Person) {
   <article v-else-if="person">
     <div class="title">
       <h1>{{ person.full_name }}</h1>
-      <button v-if="!person.anonymized_at" class="btn small ghost" @click="editing = true">
+      <button v-if="!person.anonymized_at" class="btn small compact ghost" @click="editing = true">
         <PhNotePencil aria-hidden="true" />Editar
       </button>
     </div>
@@ -140,7 +140,7 @@ function onSaved(p: Person) {
         <dd class="notes">{{ person.notes }}</dd>
       </template>
     </dl>
-    <p v-if="person.consent_at && !person.anonymized_at" class="muted small">
+    <p v-if="person.consent_at && !person.anonymized_at" class="muted small compact">
       Concordou em guardar os dados em {{ dateShort(person.consent_at) }}.
     </p>
 
@@ -151,14 +151,14 @@ function onSaved(p: Person) {
           <RouterLink :to="{ name: 'animal', params: { slug: a.animal.slug } }"
             ><strong>{{ a.animal.name }}</strong></RouterLink
           >
-          <span class="muted small">
+          <span class="muted small compact">
             Adotou em {{ dateShort(a.adopted_at) }}
             <template v-if="a.status === 'returned' && a.returned_at">
               · devolução em {{ dateShort(a.returned_at) }}</template
             >
           </span>
-          <span v-if="a.return_reason" class="small">Motivo: {{ a.return_reason }}</span>
-          <span class="small">
+          <span v-if="a.return_reason" class="small compact">Motivo: {{ a.return_reason }}</span>
+          <span class="small compact">
             <button
               v-if="a.term_file_id"
               type="button"
@@ -169,7 +169,7 @@ function onSaved(p: Person) {
             </button>
             <template v-else>{{ a.term_signed ? 'Termo assinado' : 'Sem termo assinado' }}</template>
           </span>
-          <span v-if="a.notes" class="small notes">{{ a.notes }}</span>
+          <span v-if="a.notes" class="small compact notes">{{ a.notes }}</span>
         </li>
       </ul>
     </template>
@@ -181,7 +181,7 @@ function onSaved(p: Person) {
           <RouterLink :to="{ name: 'animal', params: { slug: s.animal.slug } }"
             ><strong>{{ s.animal.name }}</strong></RouterLink
           >
-          <span class="muted small">
+          <span class="muted small compact">
             <template v-if="s.ended_at">{{ dateShort(s.started_at) }} a {{ dateShort(s.ended_at) }}</template>
             <template v-else>Desde {{ dateShort(s.started_at) }} · agora</template>
           </span>
@@ -190,7 +190,7 @@ function onSaved(p: Person) {
     </template>
 
     <div v-if="!person.anonymized_at" class="danger">
-      <button class="btn small ghost" @click="remove">
+      <button class="btn small compact ghost" @click="remove">
         {{ hasHistory ? 'Remover dados' : 'Excluir pessoa' }}
       </button>
     </div>
@@ -267,9 +267,6 @@ h2 {
 }
 .list li:last-child {
   border: none;
-}
-.small {
-  font-size: 0.85rem;
 }
 .danger {
   margin-top: 2rem;

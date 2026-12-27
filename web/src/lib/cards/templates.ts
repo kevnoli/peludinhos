@@ -17,7 +17,7 @@ import {
 import { dateShort } from '@/lib/format'
 import { fundraiserTypeLabel } from '@/lib/fundraiserLabels'
 import { whatsappDisplay } from '@/lib/people'
-import { pixPayload } from '@/lib/pix'
+import { pixPayload, validPixKey } from '@/lib/pix'
 import type { Animal, Fundraiser, Settings, TimelineEntry } from '@/types/models'
 import { C, type PhotoCrop } from './draw'
 
@@ -48,7 +48,7 @@ export interface CardContent {
   /** "Faltam R$ X de R$ Y", "Meta atingida!" or "Concluída" (spec §4). */
   progress?: { label: string; pct: number }
   /** Pix QR code image (data URL) + the key printed under it. */
-  qr?: { dataUrl: string; caption: string }
+  qr?: { dataUrl: string }
   contactLabel: string
   contactValue: string
   /** Collage layout: a short line under the name and the big word under it ("Adoção"). */
@@ -160,7 +160,7 @@ const help: CardTemplate = {
     const helper = contactLine(who)
     const status = progress(req)
     const qr =
-      !closed && isMoney
+      !closed && isMoney && validPixKey(settings.pix_key)
         ? {
             dataUrl: pixQrUrl(
               pixPayload({
@@ -172,7 +172,6 @@ const help: CardTemplate = {
               360,
               1,
             ),
-            caption: 'Pix',
           }
         : undefined
     return {

@@ -118,6 +118,7 @@ const groups = computed(() => {
   </template>
 </template>
 
+<style scoped src="@/components/bazaar/listItem.css"></style>
 <style scoped>
 .notice {
   padding: 0.6rem 0.8rem;
@@ -151,30 +152,6 @@ const groups = computed(() => {
   min-width: 0;
   color: inherit;
   text-decoration: none;
-}
-.thumb {
-  position: relative;
-  flex: none;
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--peach);
-}
-.text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.text strong {
-  font-family: var(--font-head);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.text .muted {
-  font-size: 0.85rem;
 }
 .remove {
   flex: none;
@@ -225,9 +202,5 @@ const groups = computed(() => {
   margin-top: 2rem;
   padding-top: 1.5rem;
   border-top: 2px dashed var(--line);
-}
-.empty-icon {
-  font-size: 2.5rem;
-  color: var(--muted);
 }
 </style>

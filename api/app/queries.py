@@ -51,16 +51,19 @@ from app.relations import has_history
 from app.timeutil import TZ
 
 
-def gallery(session: Session, animal_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Photo]]:
+def gallery(session: Session, ids: list[uuid.UUID], *, bazaar: bool = False) -> dict[uuid.UUID, list[Photo]]:
+    owner = Photo.bazaar_item_id if bazaar else Photo.animal_id
+    kind = PhotoOwnerKind.bazaar if bazaar else PhotoOwnerKind.animal
     rows = session.exec(
         select(Photo)
-        .where(col(Photo.animal_id).in_(animal_ids), Photo.owner_kind == PhotoOwnerKind.animal)
+        .where(col(owner).in_(ids), Photo.owner_kind == kind)
         .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
     )
     out: dict[uuid.UUID, list[Photo]] = defaultdict(list)
     for p in rows:
-        if p.animal_id is not None and should_be_public(p):
-            out[p.animal_id].append(p)
+        owner_id = p.bazaar_item_id if bazaar else p.animal_id
+        if owner_id is not None and should_be_public(p):
+            out[owner_id].append(p)
     return out
 
 
@@ -142,15 +145,17 @@ def _animal_items[M: AnimalListItem](session: Session, animals: list[Animal], mo
     return items
 
 
+def _photos_by_id(session: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, Photo]:
+    if not ids:
+        return {}
+    return {p.id: p for p in session.exec(select(Photo).where(col(Photo.id).in_(ids)))}
+
+
 def timeline_reads(
     session: Session, entries: list[TimelineEntry], *, admin: bool = False
 ) -> list[TimelineRead]:
     photo_ids = [e.photo_id for e in entries if e.photo_id]
-    photos = (
-        {p.id: p for p in session.exec(select(Photo).where(col(Photo.id).in_(photo_ids)))}
-        if photo_ids
-        else {}
-    )
+    photos = _photos_by_id(session, photo_ids)
     out = []
     for e in entries:
         photo = photos.get(e.photo_id) if e.photo_id else None
@@ -371,11 +376,7 @@ def _expense_reads[M: ExpenseDetails](
         else set()
     )
     photo_ids = [e.receipt_photo_id for e in rows if e.receipt_photo_id]
-    photos = (
-        {p.id: p for p in session.exec(select(Photo).where(col(Photo.id).in_(photo_ids)))}
-        if photo_ids
-        else {}
-    )
+    photos = _photos_by_id(session, photo_ids)
     out = []
     for e in rows:
         animal = animals.get(e.animal_id) if e.animal_id else None
@@ -488,14 +489,7 @@ def bazaar_item_reads(session: Session, items: list[BazaarItem]) -> list[BazaarI
     ids = [i.id for i in items]
     if not ids:
         return []
-    photos: dict[uuid.UUID, list[Photo]] = defaultdict(list)
-    for p in session.exec(
-        select(Photo)
-        .where(col(Photo.bazaar_item_id).in_(ids), Photo.owner_kind == PhotoOwnerKind.bazaar)
-        .order_by(col(Photo.position).asc().nulls_last(), col(Photo.created_at))
-    ):
-        if p.bazaar_item_id is not None and should_be_public(p):
-            photos[p.bazaar_item_id].append(p)
+    photos = gallery(session, ids, bazaar=True)
     out = []
     for item in items:
         gallery_photos = [photo_read(p) for p in photos.get(item.id, [])]

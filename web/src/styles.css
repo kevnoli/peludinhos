@@ -517,3 +517,37 @@ textarea:disabled {
     animation: none;
   }
 }
+
+.nav-spacer {
+  height: calc(4.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 760px) {
+  .nav-spacer {
+    display: none;
+  }
+}
+
+.form-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  /* When one label wraps, the inputs still line up. */
+  align-items: end;
+}
+
+.admin-heading {
+  margin: 1.4rem 0 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--green-dark);
+}
+
+.empty-icon {
+  font-size: 2.5rem;
+  color: var(--muted);
+}
+
+.small.compact {
+  font-size: 0.85rem;
+}

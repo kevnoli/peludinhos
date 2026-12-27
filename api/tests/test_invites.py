@@ -67,13 +67,9 @@ def test_unknown_token_and_existing_email(session, admin):
 
 def test_register_needs_the_csrf_header(session):
     token = new_token(session)
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-
-    bare = TestClient(app, base_url="https://testserver")
-    body = {"token": token, "name": "Ana", "email": "ana@example.com", "password": "senha-da-ana"}
-    assert bare.post("/api/auth/register", json=body).status_code == 403
+    bare = make_client()
+    del bare.headers["X-Requested-With"]
+    assert register(bare, token).status_code == 403
 
 
 def test_password_needs_8_characters(session):

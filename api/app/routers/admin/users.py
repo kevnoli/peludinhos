@@ -1,5 +1,5 @@
 """Admins: the team list, invite links and deactivation (spec §3, "Team and
-permissions", stage A). Every change asks for the admin's password again."""
+permissions", stage A). Canceling an invite needs no password confirmation."""
 
 import uuid
 from datetime import datetime

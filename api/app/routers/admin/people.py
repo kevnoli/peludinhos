@@ -81,9 +81,8 @@ def update_person(person_id: uuid.UUID, body: PersonUpdate, session: SessionDep)
         if digits:
             _cpf_conflict(session, digits, except_id=person.id)
         _set_cpf(person, digits)
-    for key in ("full_name",):
-        if values.get(key) is None:
-            values.pop(key, None)
+    if values.get("full_name") is None:
+        values.pop("full_name", None)
     apply(person, values)
     session.add(person)
     session.commit()

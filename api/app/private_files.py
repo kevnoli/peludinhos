@@ -1,14 +1,12 @@
 """Private files such as signed adoption terms (spec §9): validated by
 content, always in the private folder, never served by nginx."""
 
-import io
 import uuid
-import warnings
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from app.media_lock import media_lock
-from app.photos import ACCEPTED_FORMATS, BadImage, private_dir
+from app.photos import BadImage, decode_image, private_dir
 
 MAX_TERM_EDGE = 2400
 
@@ -24,20 +22,9 @@ def store_term(data: bytes) -> tuple[str, str]:
             (private_dir() / name).write_bytes(data)
         return name, "application/pdf"
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            image = Image.open(io.BytesIO(data))
-            fmt = image.format
-            image.load()
-    except (
-        UnidentifiedImageError,
-        Image.DecompressionBombError,
-        Image.DecompressionBombWarning,
-        OSError,
-    ) as e:
-        raise BadImage("Envie um PDF ou uma foto (JPEG, PNG, WebP ou HEIC).") from e
-    if fmt not in ACCEPTED_FORMATS:
-        raise BadImage("Envie um PDF ou uma foto (JPEG, PNG, WebP ou HEIC).")
+        image = decode_image(data)
+    except BadImage as exc:
+        raise BadImage("Envie um PDF ou uma foto (JPEG, PNG, WebP ou HEIC).") from exc
     image = ImageOps.exif_transpose(image).convert("RGB")
     clean = Image.new("RGB", image.size)
     clean.paste(image)

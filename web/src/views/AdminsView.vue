@@ -132,8 +132,8 @@ async function cancel(invite: PendingInvite) {
     <li v-for="a in admins" :key="a.id" :class="{ off: !a.is_active }">
       <div class="who">
         <strong>{{ a.name }}<span v-if="a.id === auth.user?.id" class="muted"> (você)</span></strong>
-        <div class="muted small">{{ a.email }}</div>
-        <div class="muted small">
+        <div class="muted small compact">{{ a.email }}</div>
+        <div class="muted small compact">
           <span v-if="!a.is_active" class="chip coral">Sem acesso</span>
           {{ lastLogin(a) }}
         </div>
@@ -141,7 +141,7 @@ async function cancel(invite: PendingInvite) {
       <button
         v-if="a.id !== auth.user?.id"
         type="button"
-        class="btn small ghost"
+        class="btn small compact ghost"
         @click="confirming = { kind: 'active', admin: a }"
       >
         {{ a.is_active ? 'Desativar' : 'Reativar' }}
@@ -152,20 +152,24 @@ async function cancel(invite: PendingInvite) {
 
   <section v-if="created" class="card created" aria-live="polite">
     <strong>Link do convite</strong>
-    <p class="muted small">Ele só aparece agora. Envie só para quem vai ser admin.</p>
+    <p class="muted small compact">Ele só aparece agora. Envie só para quem vai ser admin.</p>
     <p class="url">{{ created.url }}</p>
     <div class="actions">
       <a
-        class="btn small"
+        class="btn small compact"
         :href="`https://wa.me/?text=${encodeURIComponent(shareText)}`"
         target="_blank"
         rel="noopener"
       >
         <PhWhatsappLogo aria-hidden="true" />Enviar no WhatsApp
       </a>
-      <button type="button" class="btn small ghost" @click="copy"><PhCopy aria-hidden="true" />Copiar</button>
+      <button type="button" class="btn small compact ghost" @click="copy">
+        <PhCopy aria-hidden="true" />Copiar
+      </button>
     </div>
-    <p v-if="copyFailed" class="error small" role="alert">Não deu para copiar. Toque e segure o link.</p>
+    <p v-if="copyFailed" class="error small compact" role="alert">
+      Não deu para copiar. Toque e segure o link.
+    </p>
   </section>
 
   <button v-if="admins" type="button" class="btn block invite" @click="confirming = { kind: 'invite' }">
@@ -173,14 +177,14 @@ async function cancel(invite: PendingInvite) {
   </button>
 
   <template v-if="invites.length">
-    <h2 class="group">Convites pendentes</h2>
+    <h2 class="admin-heading">Convites pendentes</h2>
     <ul class="card list">
       <li v-for="i in invites" :key="i.id">
         <div>
           <strong>Vale até {{ dateShort(i.expires_at) }}, {{ time(i.expires_at) }}</strong>
-          <div v-if="i.created_by_name" class="muted small">Criado por {{ i.created_by_name }}</div>
+          <div v-if="i.created_by_name" class="muted small compact">Criado por {{ i.created_by_name }}</div>
         </div>
-        <button type="button" class="btn small ghost" @click="cancel(i)">Cancelar</button>
+        <button type="button" class="btn small compact ghost" @click="cancel(i)">Cancelar</button>
       </li>
     </ul>
   </template>
@@ -198,26 +202,8 @@ async function cancel(invite: PendingInvite) {
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
+<style scoped src="@/views/adminList.css"></style>
 <style scoped>
-.small {
-  font-size: 0.85rem;
-}
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0.3rem 0.9rem;
-}
-.list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px dashed var(--line);
-}
-.list li:last-child {
-  border: none;
-}
 .who {
   min-width: 0;
 }
@@ -255,12 +241,5 @@ async function cancel(invite: PendingInvite) {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-.group {
-  margin: 1.4rem 0 0.5rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--green-dark);
 }
 </style>

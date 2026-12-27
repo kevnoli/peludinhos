@@ -1,5 +1,3 @@
-"""Animais (admin)."""
-
 import uuid
 
 from fastapi import HTTPException, Response, status
@@ -14,6 +12,7 @@ from app.crud import (
     row_values,
     slugify,
     soft_delete,
+    unique_slug,
     unprocessable,
 )
 from app.db import INCLUDE_DELETED, SessionDep
@@ -67,17 +66,7 @@ def _admin_animal(session: Session, animal: Animal) -> AnimalAdminRead:
 
 def _unique_slug(session: Session, name: str) -> str:
     base = slugify(name)[:70]
-    taken = set(
-        session.exec(
-            select(Animal.slug).where(col(Animal.slug).startswith(base)).execution_options(**INCLUDE_DELETED)
-        )
-    )
-    if base not in taken:
-        return base
-    n = 2
-    while f"{base}-{n}" in taken:
-        n += 1
-    return f"{base}-{n}"
+    return unique_slug(session, Animal, base)
 
 
 @router.get("", response_model=list[AnimalAdminRead])
@@ -94,7 +83,6 @@ def admin_get_animal(animal_id: uuid.UUID, session: SessionDep):
 @router.post("", response_model=AnimalAdminRead, status_code=status.HTTP_201_CREATED)
 def create_animal(body: AnimalCreate, session: SessionDep):
     animal = Animal.model_validate(row_values(body), update={"slug": _unique_slug(session, body.name)})
-    animal.traits = body.traits
     session.add(animal)
     try:
         session.commit()

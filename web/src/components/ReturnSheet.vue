@@ -56,14 +56,8 @@ async function save() {
       <textarea v-model="reason" rows="2"></textarea>
     </label>
     <PersonPicker ref="picker" v-model:ready="personReady" label="Vai para o LT" />
-    <p class="muted small">
+    <p class="muted small compact">
       A linha do tempo ganha um registro público "Voltou para um LT", sem nomes nem motivo.
     </p>
   </BottomSheet>
 </template>
-
-<style scoped>
-.small {
-  font-size: 0.85rem;
-}
-</style>

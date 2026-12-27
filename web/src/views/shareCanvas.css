@@ -1,0 +1,10 @@
+.format {
+  max-width: 480px;
+  margin: 0 auto;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}

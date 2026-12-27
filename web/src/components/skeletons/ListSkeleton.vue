@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/** A list card (people, trash, requests, expenses) while it loads. */
 withDefaults(defineProps<{ rows?: number; plain?: boolean }>(), { rows: 4, plain: false })
 </script>
 

@@ -45,10 +45,3 @@ onBeforeUnmount(() => window.removeEventListener('online', load))
     <p>Nenhum item no bazar agora. Volte em breve!</p>
   </div>
 </template>
-
-<style scoped>
-.empty-icon {
-  font-size: 2.5rem;
-  color: var(--muted);
-}
-</style>

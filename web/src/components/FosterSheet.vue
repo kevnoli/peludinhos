@@ -43,7 +43,7 @@ async function save() {
     @submit="save"
     @close="emit('close')"
   >
-    <p v-if="current" class="muted small">
+    <p v-if="current" class="muted small compact">
       Hoje com {{ current.person.full_name }}. Esse LT é encerrado na data abaixo.
     </p>
     <PersonPicker
@@ -58,9 +58,3 @@ async function save() {
     </label>
   </BottomSheet>
 </template>
-
-<style scoped>
-.small {
-  font-size: 0.85rem;
-}
-</style>

@@ -73,7 +73,7 @@ async function save() {
   <form v-else class="card form" @submit.prevent="busy || save()">
     <p class="hint-public">Tudo aqui aparece para todos no site.</p>
     <label class="field"><span>Chave Pix</span><input v-model="form.pix_key" required /></label>
-    <div class="row">
+    <div class="form-pair">
       <label class="field"
         ><span>Favorecido (como no banco)</span><input v-model="form.pix_holder" maxlength="120"
       /></label>
@@ -81,11 +81,11 @@ async function save() {
         ><span>Cidade</span><input v-model="form.pix_city" maxlength="15" required
       /></label>
     </div>
-    <p class="muted small">
+    <p class="muted small compact">
       Nome e cidade entram no QR code do Pix sem acento. O nome vai nele só até a 25ª letra; a cidade tem até
       15.
     </p>
-    <div class="row">
+    <div class="form-pair">
       <label class="field"><span>Contato adoção</span><input v-model="form.adoption_contact_name" /></label>
       <label class="field"
         ><span>Telefone</span><input v-model="form.adoption_contact_phone" inputmode="tel"
@@ -98,7 +98,7 @@ async function save() {
         inputmode="tel"
         :placeholder="form.adoption_contact_phone || '(77) 99999-0000'"
     /></label>
-    <p class="muted small">
+    <p class="muted small compact">
       Cada item pode ter o seu. Vazio: o "Tenho interesse" vai para o telefone do contato de adoção.
     </p>
     <label class="field"><span>Instagram</span><input v-model="form.instagram" /></label>
@@ -119,20 +119,10 @@ async function save() {
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.85rem;
-}
 .form {
   padding: 1rem;
 }
 .form .hint-public {
   margin: 0 0 0.6rem;
-}
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  /* When one label wraps, the inputs still line up. */
-  align-items: end;
 }
 </style>

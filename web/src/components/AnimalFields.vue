@@ -50,7 +50,7 @@ watch(
     <input v-model="form.name" required maxlength="60" />
   </label>
 
-  <div class="row">
+  <div class="form-pair">
     <label class="field">
       <span>Sexo</span>
       <select v-model="form.sex">
@@ -63,7 +63,7 @@ watch(
     </label>
   </div>
 
-  <div class="row">
+  <div class="form-pair">
     <label v-if="form.species === 'dog'" class="field">
       <span>Porte (opcional)</span>
       <select v-model="form.size">
@@ -113,13 +113,6 @@ watch(
 </template>
 
 <style scoped>
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  /* When one label wraps, the inputs still line up. */
-  align-items: end;
-}
 .public-note {
   font-size: 0.85rem;
   color: var(--muted);

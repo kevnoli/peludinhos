@@ -109,6 +109,7 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   <div v-if="toast" class="toast" role="status">{{ toast }}</div>
 </template>
 
+<style scoped src="@/components/tabs.css"></style>
 <style scoped>
 .requests-title {
   margin-bottom: 0;
@@ -124,19 +125,6 @@ const openCount = computed(() => items.value.filter((f) => f.status === 'open').
   padding: 4px;
   margin: 1.25rem 0 1rem;
   border: 1px solid var(--line);
-}
-.tabs button {
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.tabs button.on {
-  background: var(--green);
-  color: #fff;
 }
 .stack {
   display: grid;

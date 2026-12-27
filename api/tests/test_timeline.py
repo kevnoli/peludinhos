@@ -21,7 +21,7 @@ def test_adopted_animal_leaves_only_by_death(admin_client, session):
 
     a = new_animal(admin_client)
     row = session.get(Animal, a["id"])
-    row.status = "adopted"  # until phase 2's flow exists
+    row.status = "adopted"  # isolate the timeline guard from the active adoption constraint
     session.add(row)
     session.commit()
     assert entry(admin_client, a["id"], new_status="available").status_code == 409

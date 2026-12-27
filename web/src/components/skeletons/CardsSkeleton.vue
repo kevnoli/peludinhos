@@ -1,11 +1,6 @@
-<script setup lang="ts">
-/** Help request cards (Ajude, animal page) while they load. */
-withDefaults(defineProps<{ count?: number }>(), { count: 2 })
-</script>
-
 <template>
   <div class="stack" role="status" aria-label="Carregando">
-    <div v-for="i in count" :key="i" class="card item" aria-hidden="true">
+    <div v-for="i in 2" :key="i" class="card item" aria-hidden="true">
       <span class="sk sk-pill" style="width: 6rem"></span>
       <span class="sk sk-title" :style="{ width: `${[60, 45][i % 2]}%` }"></span>
       <span class="sk sk-line" style="width: 85%"></span>

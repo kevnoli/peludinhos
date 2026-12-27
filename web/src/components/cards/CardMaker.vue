@@ -270,21 +270,13 @@ function share() {
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 </template>
 
+<style scoped src="@/components/cards/preview.css"></style>
 <style scoped>
 .pickers {
   max-width: 480px;
   margin: 0 auto;
   display: grid;
   gap: 0.5rem;
-}
-.frame {
-  position: relative;
-  max-width: 480px;
-  margin: 1rem auto;
-  padding: 8px;
-}
-.frame.story {
-  max-width: 360px;
 }
 .photos {
   display: flex;
@@ -344,14 +336,6 @@ canvas {
 .ready.busy canvas {
   opacity: 0.6;
 }
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--muted);
-}
 .adjust {
   max-width: 480px;
   margin: -0.25rem auto 0.9rem;
@@ -388,15 +372,5 @@ canvas {
   font: 600 0.85rem var(--font-body);
   text-decoration: underline;
   cursor: pointer;
-}
-.notice {
-  max-width: 480px;
-  margin: 0.75rem auto 0;
-  padding: 0.6rem 0.9rem;
-  border-radius: 12px;
-  background: var(--peach);
-  color: var(--brown);
-  font-weight: 700;
-  text-align: center;
 }
 </style>

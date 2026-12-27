@@ -132,42 +132,5 @@ function share() {
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 </template>
 
-<style scoped>
-.format {
-  max-width: 480px;
-  margin: 0 auto;
-}
-.frame {
-  position: relative;
-  max-width: 480px;
-  margin: 1rem auto;
-  padding: 8px;
-}
-.frame.story {
-  max-width: 360px;
-}
-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 12px;
-}
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--muted);
-}
-.notice {
-  max-width: 480px;
-  margin: 0.75rem auto 0;
-  padding: 0.6rem 0.9rem;
-  border-radius: 12px;
-  background: var(--peach);
-  color: var(--brown);
-  font-weight: 700;
-  text-align: center;
-}
-</style>
+<style scoped src="@/components/cards/preview.css"></style>
+<style scoped src="@/views/shareCanvas.css"></style>

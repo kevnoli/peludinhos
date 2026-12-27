@@ -168,7 +168,7 @@ defineExpose({ resolve, markMissing })
     <div v-if="selected" class="chosen">
       <div>
         <strong>{{ selected.full_name }}</strong>
-        <div class="muted small">
+        <div class="muted small compact">
           {{ selected.whatsapp ? whatsappDisplay(selected.whatsapp) : 'Sem WhatsApp' }}
           <template v-if="selected.badges.length">
             · {{ uniqueBadges(selected.badges).map(badgeLabel).join(' · ') }}</template
@@ -188,13 +188,15 @@ defineExpose({ resolve, markMissing })
       <ul v-if="matches.length || byCpf" class="results">
         <li v-if="byCpf">
           <button type="button" @click="select(byCpf)">
-            <strong>{{ byCpf.full_name }}</strong> <span class="muted small">CPF {{ byCpf.cpf_masked }}</span>
+            <strong>{{ byCpf.full_name }}</strong> <span class="muted small compact"
+              >CPF {{ byCpf.cpf_masked }}</span
+            >
           </button>
         </li>
         <li v-for="p in matches" :key="p.id">
           <button type="button" @click="select(p)">
             <strong>{{ p.full_name }}</strong>
-            <span class="muted small">
+            <span class="muted small compact">
               {{ p.whatsapp ? whatsappDisplay(p.whatsapp) : '' }}
               <template v-if="p.badges.length">
                 · {{ uniqueBadges(p.badges).map(badgeLabel).join(' · ') }}</template
@@ -203,7 +205,7 @@ defineExpose({ resolve, markMissing })
           </button>
         </li>
       </ul>
-      <button type="button" class="btn small ghost new" @click="startNew">
+      <button type="button" class="btn small compact ghost new" @click="startNew">
         <PhUserPlus aria-hidden="true" />Nova pessoa
       </button>
     </template>
@@ -217,12 +219,12 @@ defineExpose({ resolve, markMissing })
       <span class="sk sk-line" style="width: 60%" aria-hidden="true"></span>
       <span class="sk sk-input" aria-hidden="true"></span>
     </div>
-    <p v-if="note" class="muted small">{{ note }}</p>
-    <p v-if="selected && shown.length" class="muted small">
+    <p v-if="note" class="muted small compact">{{ note }}</p>
+    <p v-if="selected && shown.length" class="muted small compact">
       Para registrar a adoção, complete os dados de {{ selected.full_name }}:
     </p>
     <PersonFieldsInput v-if="shown.length" :fields="shown" :model="form" required />
-    <p v-if="duplicateWhatsapp" class="warn small">
+    <p v-if="duplicateWhatsapp" class="warn small compact">
       Esse WhatsApp já está cadastrado para {{ duplicateWhatsapp.full_name }}.
       <button type="button" class="link" @click="select(duplicateWhatsapp)">Usar esse cadastro</button>
     </p>
@@ -288,9 +290,6 @@ legend {
   cursor: pointer;
   min-width: 44px;
   min-height: 44px;
-}
-.small {
-  font-size: 0.85rem;
 }
 .warn {
   margin: -0.4rem 0 0.8rem;

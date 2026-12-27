@@ -432,6 +432,7 @@ async function submit() {
   </BottomSheet>
 </template>
 
+<style scoped src="@/components/tabs.css"></style>
 <style scoped>
 .summary {
   margin: 0;
@@ -448,19 +449,6 @@ async function submit() {
   padding: 4px;
   margin: 0.7rem 0 0.8rem;
   border: 1px solid var(--line);
-}
-.tabs button {
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  min-height: 40px;
-  font: 600 0.95rem var(--font-head);
-  color: var(--muted);
-  cursor: pointer;
-}
-.tabs button.on {
-  background: var(--green);
-  color: #fff;
 }
 /* The sheet's content pads 0.9rem; the dock covers it to sit flush. */
 .dock {

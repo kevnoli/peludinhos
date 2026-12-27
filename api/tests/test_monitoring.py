@@ -11,7 +11,6 @@ from app.main import app
 from app.routers.monitoring import _envelope_target, envelope_limiter
 
 WEB_DSN = "https://abc123@glitchtip.example.com/7"
-HEADERS = {"X-Requested-With": "fetch"}
 
 
 @pytest.fixture(autouse=True)
@@ -54,7 +53,7 @@ def test_envelope_target():
 
 def test_envelope_without_dsn_is_dropped(client):
     with patch("app.routers.monitoring._forward") as forward:
-        r = client.post("/api/monitoring/envelope", content=envelope(), headers=HEADERS)
+        r = client.post("/api/monitoring/envelope", content=envelope())
     assert r.status_code == 204
     forward.assert_not_called()
 
@@ -68,9 +67,7 @@ def test_envelope_needs_the_csrf_header(monkeypatch):
 def test_envelope_goes_to_the_configured_project(client, monkeypatch):
     monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
     with patch("app.routers.monitoring._forward") as forward:
-        r = client.post(
-            "/api/monitoring/envelope", content=envelope("https://x@evil.example/9"), headers=HEADERS
-        )
+        r = client.post("/api/monitoring/envelope", content=envelope("https://x@evil.example/9"))
     assert r.status_code == 204
     url, auth, data = forward.call_args.args
     assert url == "https://glitchtip.example.com/api/7/envelope/"
@@ -83,13 +80,10 @@ def test_envelope_goes_to_the_configured_project(client, monkeypatch):
 def test_envelope_rejects_garbage_and_floods(client, monkeypatch):
     monkeypatch.setattr(config, "web_sentry_dsn", WEB_DSN)
     with patch("app.routers.monitoring._forward"):
-        assert client.post("/api/monitoring/envelope", content=b"nope\n", headers=HEADERS).status_code == 400
+        assert client.post("/api/monitoring/envelope", content=b"nope\n").status_code == 400
         big = envelope() + b"x" * 300_000
-        assert client.post("/api/monitoring/envelope", content=big, headers=HEADERS).status_code == 413
-        codes = [
-            client.post("/api/monitoring/envelope", content=envelope(), headers=HEADERS).status_code
-            for _ in range(40)
-        ]
+        assert client.post("/api/monitoring/envelope", content=big).status_code == 413
+        codes = [client.post("/api/monitoring/envelope", content=envelope()).status_code for _ in range(40)]
     assert 429 in codes
 
 

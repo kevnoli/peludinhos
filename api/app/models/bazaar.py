@@ -7,7 +7,7 @@ from sqlalchemy import String
 from sqlmodel import Field, SQLModel
 
 from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
-from app.models.person import normalize_whatsapp
+from app.models.person import optional_whatsapp
 from app.models.photo import PhotoRead
 
 MAX_BAZAAR_PHOTOS = 5
@@ -42,17 +42,10 @@ class BazaarItem(BazaarItemBase, TimestampMixin, SoftDeleteMixin, table=True):
     purged_at: datetime | None = ts_field(default=None)
 
 
-def _whatsapp(v):
-    """Empty means the bazar's default number."""
-    if not isinstance(v, str):
-        return v
-    return normalize_whatsapp(v) or None
-
-
 class BazaarItemCreate(BazaarItemBase):
     status: BazaarStatus = BazaarStatus.available
 
-    _normalize_whatsapp = field_validator("whatsapp", mode="before")(_whatsapp)
+    _normalize_whatsapp = field_validator("whatsapp", mode="before")(optional_whatsapp)
 
 
 class BazaarItemUpdate(SQLModel):
@@ -63,7 +56,7 @@ class BazaarItemUpdate(SQLModel):
     whatsapp: str | None = Field(default=None, max_length=20)  # null or "" = the bazar's default
     status: BazaarStatus | None = None
 
-    _normalize_whatsapp = field_validator("whatsapp", mode="before")(_whatsapp)
+    _normalize_whatsapp = field_validator("whatsapp", mode="before")(optional_whatsapp)
 
 
 class BazaarItemRead(BazaarItemBase):

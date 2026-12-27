@@ -184,7 +184,7 @@ const system = computed<Row[]>(() => [
     ]"
     :key="group.title"
   >
-    <h2 class="group">{{ group.title }}</h2>
+    <h2 class="admin-heading">{{ group.title }}</h2>
     <nav class="card rows" :aria-label="group.title">
       <RouterLink v-for="row in group.rows" :key="row.title" :to="row.to" class="row">
         <span class="icon"><component :is="row.icon" aria-hidden="true" /></span>
@@ -251,13 +251,6 @@ const system = computed<Row[]>(() => [
   background: var(--green);
   color: #fff;
   font-size: 1.3rem;
-}
-.group {
-  margin: 1.4rem 0 0.5rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--green-dark);
 }
 .rows {
   display: flex;
