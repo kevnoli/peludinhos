@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { validPixKey } from '@/lib/pix'
 import { computed, reactive, ref, watchEffect } from 'vue'
 import BackLink from '@/components/BackLink.vue'
 import { useToast } from '@/lib/toast'
@@ -72,6 +73,9 @@ async function save() {
   <FormSkeleton v-if="!loaded" card :fields="6" />
   <form v-else class="card form" @submit.prevent="busy || save()">
     <p class="hint-public">Tudo aqui aparece para todos no site.</p>
+    <p v-if="form.pix_key && !validPixKey(form.pix_key)" class="error" role="alert">
+      Para gerar o QR code, use uma chave de até 77 caracteres sem espaços ou acentos.
+    </p>
     <label class="field"><span>Chave Pix</span><input v-model="form.pix_key" required /></label>
     <div class="form-pair">
       <label class="field"

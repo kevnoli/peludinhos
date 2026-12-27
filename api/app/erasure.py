@@ -76,20 +76,20 @@ def listed_ids(path: Path | None = None) -> list[uuid.UUID]:
     return list(dict.fromkeys(ids))
 
 
-def erase(session: Session, person: Person) -> list[str]:
+def erase(session: Session, person: Person) -> tuple[bool, list[str]]:
     """Delete the person if they have no history, else anonymize them and
-    their adoption details. Covers soft-deleted rows. Returns the names of
+    their adoption details. Covers soft-deleted rows. Returns whether anything changed and the names of
     private files to remove after the commit. Idempotent."""
     if not has_history(session, person.id):
         session.delete(person)
-        return []
+        return True, []
     person.full_name = ANONYMIZED_NAME
     for field in ("whatsapp", "street", "number", "complement", "neighborhood", "city", "cep", "notes"):
         setattr(person, field, "")
     person.cpf_encrypted = None
     person.cpf_hash = None
     person.anonymized_at = person.anonymized_at or utcnow()
-    session.add(person)
+    changed = session.is_modified(person)
 
     files: list[str] = []
     adoptions = session.exec(
@@ -100,7 +100,7 @@ def erase(session: Session, person: Person) -> list[str]:
         a.return_reason = None
         a.notes = ""
         a.term_file_id = None
-        session.add(a)
+        changed |= session.is_modified(a)
     if term_ids:
         # Older records may share a term. Never remove another adoption's file.
         session.flush()
@@ -113,14 +113,14 @@ def erase(session: Session, person: Person) -> list[str]:
         for pf in session.exec(unused):
             files.append(pf.path)
             session.delete(pf)
-    return files
+    return changed, files
 
 
 def erase_and_record(session: Session, person: Person) -> None:
     """The whole erasure: changes, list, commit, then files. Raises ErasureError
     (with the session rolled back) if the list can't be written or copied."""
     person_id = person.id
-    files = erase(session, person)
+    _, files = erase(session, person)
     session.flush()
     try:
         record(person_id)
@@ -139,12 +139,9 @@ def replay(session: Session, ids: list[uuid.UUID]) -> int:
         person = session.get(Person, person_id)
         if person is None:
             continue
-        already = (
-            person.anonymized_at is not None and person.full_name == ANONYMIZED_NAME and not person.cpf_hash
-        )
-        files = erase(session, person)  # always: also clears rows a restore brought back
+        repaired, files = erase(session, person)
         session.commit()
         for name in files:
             delete_file(name)
-        changed += not already
+        changed += repaired
     return changed

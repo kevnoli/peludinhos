@@ -46,20 +46,20 @@ def test_invite_needs_the_password_and_works(admin_client, session):
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["created_by_name"] == "Bia"
-    token = body["url"].rsplit("/convite/", 1)[1]
+    token = body["url"].rsplit("/convite/#", 1)[1]
     assert session.exec(select(AdminInvite)).one().token_hash != token
     pending = admin_client.get("/api/admin/users/invites").json()
     assert [i["id"] for i in pending] == [body["id"]]
     assert "url" not in pending[0]  # the link is shown only once
-    assert make_client().get(f"/api/auth/invites/{token}").status_code == 204
+    assert make_client().post("/api/auth/check-invite", json={"token": token}).status_code == 204
 
 
 def test_cancel_invite(admin_client):
     body = admin_client.post("/api/admin/users/invites", json=PW).json()
-    token = body["url"].rsplit("/", 1)[1]
+    token = body["url"].rsplit("#", 1)[1]
     assert admin_client.delete(f"/api/admin/users/invites/{body['id']}").status_code == 204
     assert admin_client.get("/api/admin/users/invites").json() == []
-    assert make_client().get(f"/api/auth/invites/{token}").status_code == 404
+    assert make_client().post("/api/auth/check-invite", json={"token": token}).status_code == 404
 
 
 def test_deactivate_ends_sessions_and_reactivate(admin_client, session):

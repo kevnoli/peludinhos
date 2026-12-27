@@ -69,7 +69,7 @@ export const api = {
   },
   login: (email: string, password: string) => http<User>('POST', '/api/auth/login', { email, password }),
   logout: () => http<void>('POST', '/api/auth/logout'),
-  checkInvite: (token: string) => http<void>('GET', `/api/auth/invites/${enc(token)}`),
+  checkInvite: (token: string) => http<void>('POST', '/api/auth/check-invite', { token }),
   register: (body: { token: string; name: string; email: string; password: string }) =>
     http<User>('POST', '/api/auth/register', body),
   changePassword: (current_password: string, new_password: string) =>

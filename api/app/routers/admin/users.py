@@ -9,10 +9,9 @@ from pydantic import BaseModel
 from sqlmodel import Field, SQLModel, col, delete, select
 
 from app.auth import AdminUser, client_ip, end_sessions, login_limiter, password_identity, verify_password
-from app.config import config
 from app.crud import conflict, get_or_404
 from app.db import SessionDep, audit
-from app.invites import create_invite
+from app.invites import create_invite, invite_url
 from app.models.user import AdminInvite, Role, User
 from app.routers.admin import admin_router
 from app.timeutil import utcnow
@@ -93,7 +92,7 @@ def new_invite(body: PasswordCheck, admin: AdminUser, request: Request, session:
     session.commit()
     session.refresh(invite)
     base = _invite_read(invite, {admin.id: admin.name})
-    return InviteCreated(**base.model_dump(), url=f"{config.public_base_url.rstrip('/')}/convite/{token}")
+    return InviteCreated(**base.model_dump(), url=invite_url(token))
 
 
 @router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)

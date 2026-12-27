@@ -4,6 +4,7 @@ from sqlmodel import select
 
 from app.cli import main as cli
 from app.config import config
+from app.erasure import replay
 from app.models.adoption import Adoption
 from app.models.person import Person
 from app.models.private_file import PrivateFile
@@ -88,6 +89,26 @@ def test_replay_erasures_after_restore(admin_client, session):
     assert cli(["replay-erasures"]) == 0
     session.expire_all()
     assert session.get(Person, maria["id"]).full_name == "Pessoa removida"
+
+
+def test_replay_counts_partial_repairs_once_per_person(admin_client, session):
+    person = new_person(admin_client, adopter=True)
+    animal = new_animal(admin_client)
+    adoption = adopt(admin_client, animal["id"], person["id"]).json()
+    assert admin_client.post(f"/api/admin/people/{person['id']}/anonymize").status_code == 200
+    row = session.get(Person, person["id"])
+    entry = session.get(Adoption, adoption["id"])
+    ids = [row.id]
+    assert replay(session, ids) == 0
+    entry.notes = "restaurado"
+    session.commit()
+    assert replay(session, ids) == 1
+    assert entry.notes == ""
+    row.city = "Cidade"
+    session.commit()
+    assert replay(session, ids) == 1
+    assert row.city == ""
+    assert replay(session, ids) == 0
 
 
 def test_cli_restore_with_status(admin_client, client):

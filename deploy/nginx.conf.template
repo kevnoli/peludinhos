@@ -49,6 +49,12 @@ server {
     sub_filter_once on;
 
     location = /api { return 404; }
+    # Older clients put the token in the request line, which nginx includes
+    # verbatim in upstream errors. Keep the redacted access log for failures.
+    location ^~ /api/auth/invites/ {
+        error_log /dev/null;
+        proxy_pass $api;
+    }
     location ^~ /api/ {
         proxy_pass $api;
     }
@@ -116,7 +122,7 @@ server {
 
     # The app's routes (web/src/router.ts; /animais/{slug} and /bazar/{slug} are
     # above). Keep this list in step with the router.
-    location ~ ^/(?:ajude(?:/rifa/[^/]+)?|bazar|sacola|(?:animais|bazar)/[^/]+/card|prestacao-de-contas(?:/[^/]+(?:/compartilhar)?)?|entrar|convite/[^/]+|admin(?:/.*)?)?/?$ {
+    location ~ ^/(?:ajude(?:/rifa/[^/]+)?|bazar|sacola|(?:animais|bazar)/[^/]+/card|prestacao-de-contas(?:/[^/]+(?:/compartilhar)?)?|entrar|convite(?:/[^/]+)?|admin(?:/.*)?)?/?$ {
         try_files /index.html =404;
         add_header Cache-Control "no-cache";
         include /etc/nginx/snippets/peludinhos-page-headers.conf;

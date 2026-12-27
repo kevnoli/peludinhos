@@ -24,9 +24,14 @@ def register(client, token, email="ana@example.com", name="Ana"):
 def test_cli_prints_a_link_that_works(capsys, session):
     assert cli(["invite"]) == 0
     link = capsys.readouterr().out.strip()
-    assert "/convite/" in link
-    token = link.rsplit("/", 1)[1]
+    assert "/convite/#" in link
+    token = link.rsplit("#", 1)[1]
     assert session.exec(select(AdminInvite)).one().token_hash != token  # only the hash is kept
+    assert make_client().post("/api/auth/check-invite", json={"token": token}).status_code == 204
+
+
+def test_old_client_can_check_outstanding_invite(session):
+    token = new_token(session)
     assert make_client().get(f"/api/auth/invites/{token}").status_code == 204
 
 
@@ -45,7 +50,7 @@ def test_register_creates_an_admin_logged_in(client, session):
 def test_invite_works_once(session):
     token = new_token(session)
     assert register(make_client(), token).status_code == 201
-    assert make_client().get(f"/api/auth/invites/{token}").status_code == 404
+    assert make_client().post("/api/auth/check-invite", json={"token": token}).status_code == 404
     assert register(make_client(), token, email="outra@example.com").status_code == 404
 
 
@@ -53,7 +58,7 @@ def test_invite_expires(session):
     token, invite = create_invite(session)
     invite.expires_at = utcnow() - timedelta(seconds=1)
     session.commit()
-    assert make_client().get(f"/api/auth/invites/{token}").status_code == 404
+    assert make_client().post("/api/auth/check-invite", json={"token": token}).status_code == 404
     assert register(make_client(), token).status_code == 404
 
 
