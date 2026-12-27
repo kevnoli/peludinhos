@@ -8,12 +8,14 @@ public *after* it. `reconcile()` fixes anything left in the wrong place.
 """
 
 import io
+import os
 import re
 import shutil
 import uuid
 import warnings
 from contextlib import ExitStack
 from pathlib import Path
+from typing import cast
 
 import pillow_heif
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -188,26 +190,42 @@ def locate(path: str, suffix: str) -> Path | None:
     return None
 
 
+def _listed(folder: Path) -> set[str]:
+    """The folder's file names. Only a missing folder counts as empty: any other
+    error must stop the job, not make it look like there is nothing to fix."""
+    try:
+        return set(os.listdir(folder))
+    except FileNotFoundError:
+        return set()
+
+
 def reconcile(session: Session) -> int:
     """Move every photo's files to the folder its state says. Returns how many moved."""
     moved = 0
     with media_lock():
-        known_paths = set()
-        for photo in session.exec(select(Photo).execution_options(**INCLUDE_DELETED)):
-            known_paths.add(photo.path)
-            want_public = should_be_public(photo)
-            wrong = public_dir() if not want_public else private_dir()
-            if any((wrong / n).exists() for n in file_names(photo.path)):
+        columns = select(Photo.path, Photo.is_public, Photo.deleted_at)
+        rows = session.exec(columns.execution_options(**INCLUDE_DELETED)).all()
+        in_public, in_private = _listed(public_dir()), _listed(private_dir())
+        known: dict[str, bool] = {}
+        for row in rows:
+            photo = cast(Photo, row)  # has the columns should_be_public reads
+            want_public = known[photo.path] = should_be_public(photo)
+            wrong, listed = (private_dir(), in_private) if want_public else (public_dir(), in_public)
+            names = file_names(photo.path)
+            if not listed.isdisjoint(names) and any((wrong / n).exists() for n in names):
                 _move_files(photo.path, to_public=want_public)
                 cloudflare.queue(session, photo.path)
                 moved += 1
-        # The file snapshot can contain a photo uploaded after the database dump.
-        orphan_paths = {
+        # List again, for files that reached the public folder since. The file
+        # snapshot can also contain a photo uploaded after the database dump.
+        withdraw = {
             match[1]
-            for file in public_dir().glob("*")
-            if (match := MEDIA_FILENAME.fullmatch(file.name)) and match[1] not in known_paths
+            for name in _listed(public_dir())
+            if (match := MEDIA_FILENAME.fullmatch(name))
+            and not known.get(match[1])
+            and (match[1] not in known or (public_dir() / name).exists())
         }
-        for path in orphan_paths:
+        for path in withdraw:
             _move_files(path, to_public=False)
             cloudflare.queue(session, path)
             moved += 1
