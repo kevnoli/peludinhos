@@ -63,6 +63,7 @@ app/models/     um módulo por entidade: XBase, X (tabela), XCreate, XRead, XUpd
 app/db.py       engine, filtro de soft delete, carimbo de autoria e audit_log
 app/auth.py     argon2id, sessões no servidor, rate limit, require_role
 app/photos.py   processamento (Pillow) e pastas pública/privada que seguem o estado da foto
+app/public_cache.py  respostas públicas prontas em memória, válidas só enquanto nada muda no banco
 app/queries.py  respostas montadas de várias tabelas (animais, timeline, vaquinhas e prestação de contas)
 app/routers/    um arquivo por prefixo: animals, fundraisers, reports, settings, auth e preview (/animais/{slug} com og:)
 app/routers/admin/  idem em /api/admin (animals, timeline, fundraisers, expenses, reports, photos, files, settings, trash),

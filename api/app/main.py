@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from app.config import config
 from app.monitoring import init_monitoring
 from app.photos import ensure_dirs
+from app.public_cache import PublicCache
 from app.routers import animals, auth, bazaar, fundraisers, monitoring, preview, reports, settings
 from app.routers.admin import adoptions as admin_adoptions
 from app.routers.admin import animals as admin_animals
@@ -56,6 +57,10 @@ async def csrf_and_cache_headers(request: Request, call_next):
     if is_api:
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# Added last, so it wraps the middleware above: the answers it keeps are complete.
+app.add_middleware(PublicCache)
 
 
 @app.exception_handler(Exception)
