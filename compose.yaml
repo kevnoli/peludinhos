@@ -5,6 +5,15 @@ x-logging: &logging
     max-size: 10m
     max-file: "3"
 
+# Starting a check costs CPU all day, whatever it runs, so a healthy container
+# is checked every 30 s, and one that is starting every second. Two failures
+# make it unhealthy, within about a minute. start_interval needs Docker 25+.
+x-healthcheck: &healthcheck
+  interval: 30s
+  retries: 2
+  start_period: 60s
+  start_interval: 1s
+
 services:
   db:
     image: postgres:17
@@ -16,10 +25,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
+      <<: *healthcheck
       test: ["CMD", "pg_isready", "-U", "peludinhos", "-d", "peludinhos"]
-      interval: 3s
       timeout: 3s
-      retries: 20
     restart: unless-stopped
 
   api:
@@ -55,10 +63,20 @@ services:
       - ${PELUDINHOS_DATA_DIR:?Set PELUDINHOS_DATA_DIR}/media:/media
       - ${PELUDINHOS_SECRET_DIR:?Set PELUDINHOS_SECRET_DIR}:/secrets
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/monitoring/health', timeout=3).close()"]
-      interval: 5s
+      <<: *healthcheck
+      # Bash, not Python: this runs all day, and starting Python costs far more
+      # than the request. Healthy only if the status is 200 (it covers the
+      # database); a closed port, another status or 3 s of silence fail.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8000
+          && printf 'GET /api/monitoring/health HTTP/1.0\r\n\r\n' >&3
+          && read -rt 3 _ status _ <&3
+          && [[ $$status == 200 ]]
       timeout: 4s
-      retries: 12
     restart: unless-stopped
 
   web:
@@ -79,10 +97,9 @@ services:
       default:
         ipv4_address: ${PELUDINHOS_WEB_IP:-172.29.97.2}
     healthcheck:
+      <<: *healthcheck
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
-      interval: 5s
       timeout: 3s
-      retries: 12
     restart: unless-stopped
 
 networks:

@@ -4,7 +4,7 @@ O Compose executa Postgres, FastAPI e nginx. API e banco ficam na rede interna. 
 
 ## Preparar o servidor
 
-Reserve cerca de 1 GB de RAM e 10 GB de disco mais espaço para as fotos. Num contêiner LXC do Proxmox, habilite `nesting=1,keyctl=1` para o Docker. Use Docker Compose v2, Bash, `flock`, `rsync` e `restic` no host. Os comandos abaixo rodam como root no servidor, na raiz do checkout.
+Reserve cerca de 1 GB de RAM e 10 GB de disco mais espaço para as fotos. Num contêiner LXC do Proxmox, habilite `nesting=1,keyctl=1` para o Docker. Use Docker Engine 25 ou mais novo (o do Debian 13 serve), Docker Compose v2.24 ou mais novo, Bash, `flock`, `rsync` e `restic` no host. Os comandos abaixo rodam como root no servidor, na raiz do checkout.
 
 Monte o diretório de segredos de fora do servidor (no Proxmox, um mount point com `backup=0`) e deixe o UID 10001 gravar nele. Monte um disco para a cópia local dos backups e restrinja o seu acesso ao operador. No arquivo `.env` da raiz (modo `0600`), use atribuições de shell adequadas também ao Compose:
 
