@@ -5,6 +5,7 @@ import BottomSheet from '@/components/BottomSheet.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { ask } from '@/lib/confirm'
 import { moneyInput, parseMoney, toDay, todayISO } from '@/lib/format'
+import { prepareUpload } from '@/lib/image'
 import { categoryLabel } from '@/lib/labels'
 import { api } from '@/services/api'
 import type {
@@ -105,6 +106,13 @@ function close() {
   if (!busy.value) emit('close')
 }
 
+async function receiptUpload(selected: File) {
+  // Only resize large JPEG photos. Keep PNG screenshots and PDFs intact.
+  if (filePdf.value || selected.type !== 'image/jpeg' || selected.size < 1024 * 1024) return selected
+  const prepared = await prepareUpload(selected)
+  return prepared.size < selected.size ? prepared : selected
+}
+
 async function save() {
   const amount_cents = amountCents.value
   if (!canSave.value || !amount_cents || !category.value || busy.value) return
@@ -116,8 +124,10 @@ async function save() {
   const previous = original.value
   try {
     // Reuse the upload if saving the expense fails and the admin retries.
-    if (file.value && !uploadedReceiptId)
-      uploadedReceiptId = (await api.uploadPhoto(file.value, 'receipt', null)).id
+    if (file.value && !uploadedReceiptId) {
+      const upload = await receiptUpload(file.value)
+      uploadedReceiptId = (await api.uploadPhoto(upload, 'receipt', null)).id
+    }
     const receipt: Pick<NewExpense, 'receipt_photo_id' | 'receipt_public'> = {}
     if (uploadedReceiptId) {
       receipt.receipt_photo_id = uploadedReceiptId
