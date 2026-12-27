@@ -20,6 +20,10 @@ export async function setupMonitoring(app: App): Promise<void> {
  * Dropped before the SDK loads.
  */
 export function reportUpstreamError(method: string, path: string, status: number): void {
-  const route = path.split(/[?#]/)[0]
+  const route = safePath(path)
   report?.(`${method} ${route} → ${status} fora da API`, { http_status: String(status), method })
+}
+
+export function safePath(url: string): string {
+  return url.split(/[?#]/)[0].replace(/(\/(?:api\/auth\/invites|convite)\/)[^/]+/g, '$1redacted')
 }

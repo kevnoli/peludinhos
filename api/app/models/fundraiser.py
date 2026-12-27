@@ -7,9 +7,9 @@ from sqlalchemy import String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
-from app.models.expense import ExpenseRead
+from app.models.expense import MAX_AMOUNT_CENTS, ExpenseRead
 from app.models.mixins import SoftDeleteMixin, TimestampMixin, ts_field, uuid_pk
-from app.models.person import normalize_whatsapp
+from app.models.person import optional_whatsapp
 from app.timeutil import day_at_noon
 
 
@@ -26,11 +26,8 @@ class FundraiserStatus(StrEnum):
     closed = "closed"
 
 
-def _whatsapp(v):
-    """Digits with the country code; empty becomes null."""
-    if not isinstance(v, str):
-        return v
-    return normalize_whatsapp(v) or None
+def _trim(value):
+    return value.strip() if isinstance(value, str) else value
 
 
 def _name(v):
@@ -48,15 +45,12 @@ class RafflePrize(SQLModel):
     # Set by the admin after the draw; must be a sold number.
     winning_number: int | None = Field(default=None, ge=1, le=MAX_RAFFLE_NUMBERS)
 
-    @field_validator("name", mode="before")
-    @classmethod
-    def _strip(cls, v):
-        return v.strip() if isinstance(v, str) else v
+    _strip = field_validator("name", mode="before")(_trim)
 
 
 class RaffleBase(SQLModel):
     number_count: int = Field(ge=2, le=MAX_RAFFLE_NUMBERS)  # numbers 1..number_count
-    price_cents: int = Field(ge=1, le=2_147_483_647)  # per number
+    price_cents: int = Field(ge=1, le=MAX_AMOUNT_CENTS)  # per number
     prizes: list[RafflePrize] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
@@ -111,12 +105,9 @@ class RaffleBuyer(SQLModel):
     whatsapp: str | None = Field(default=None, max_length=20)  # digits with country code
     numbers: list[int] = Field(min_length=1, max_length=MAX_RAFFLE_NUMBERS)
 
-    _normalize_whatsapp = field_validator("whatsapp", mode="before")(_whatsapp)
+    _normalize_whatsapp = field_validator("whatsapp", mode="before")(optional_whatsapp)
 
-    @field_validator("name", mode="before")
-    @classmethod
-    def _strip(cls, v):
-        return v.strip() if isinstance(v, str) else v
+    _strip = field_validator("name", mode="before")(_trim)
 
 
 class RaffleAdmin(Raffle):
@@ -143,7 +134,7 @@ class FundraiserBase(SQLModel):
     type: FundraiserType = Field(sa_type=String(20))
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=4000)
-    goal_cents: int | None = Field(default=None, ge=1)  # null = no money goal
+    goal_cents: int | None = Field(default=None, ge=1, le=MAX_AMOUNT_CENTS)  # null = no money goal
     # Who answers for a request that isn't money (carona, LT…). Public, like the
     # adoption contact; empty means the adoption contact from the settings.
     contact_name: str = Field(default="", max_length=80)
@@ -156,7 +147,7 @@ class Fundraiser(FundraiserBase, TimestampMixin, SoftDeleteMixin, table=True):
     id: uuid.UUID = uuid_pk()
     animal_id: uuid.UUID | None = Field(default=None, foreign_key="animals.id", index=True)
     # Updated by hand from the admin's spreadsheet; never sent to the public (spec §4).
-    raised_cents: int | None = Field(default=None, ge=0)
+    raised_cents: int | None = Field(default=None, ge=0, le=MAX_AMOUNT_CENTS)
     raised_updated_at: datetime | None = ts_field(default=None)
     status: FundraiserStatus = Field(default=FundraiserStatus.open, sa_type=String(10), index=True)
     closed_at: datetime | None = ts_field(default=None)
@@ -175,7 +166,7 @@ class FundraiserCreate(FundraiserBase):
     animal_id: uuid.UUID | None = None
     raffle: RaffleInput | None = None
 
-    _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(_whatsapp)
+    _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(optional_whatsapp)
     _strip_name = field_validator("contact_name", mode="before")(_name)
 
 
@@ -183,15 +174,15 @@ class FundraiserUpdate(SQLModel):
     type: FundraiserType | None = None
     title: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=4000)
-    goal_cents: int | None = Field(default=None, ge=1)
+    goal_cents: int | None = Field(default=None, ge=1, le=MAX_AMOUNT_CENTS)
     animal_id: uuid.UUID | None = None
     # "Atualizar valor": also stamps raised_updated_at.
-    raised_cents: int | None = Field(default=None, ge=0)
+    raised_cents: int | None = Field(default=None, ge=0, le=MAX_AMOUNT_CENTS)
     contact_name: str | None = Field(default=None, max_length=80)
     contact_whatsapp: str | None = Field(default=None, max_length=20)  # null or "" = the adoption contact
     raffle: RaffleInput | None = None  # null removes the raffle
 
-    _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(_whatsapp)
+    _normalize_whatsapp = field_validator("contact_whatsapp", mode="before")(optional_whatsapp)
     _strip_name = field_validator("contact_name", mode="before")(_name)
 
 

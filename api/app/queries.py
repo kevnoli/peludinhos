@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, func, select
 
 from app import cpf
@@ -217,8 +218,13 @@ def load_settings(session: Session) -> AppSettings:
     if row is None:
         row = AppSettings(id=1)
         session.add(row)
-        session.commit()
-        session.refresh(row)
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            row = session.get(AppSettings, 1)
+            if row is None:
+                raise
     return row
 
 

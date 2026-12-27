@@ -109,7 +109,7 @@ function selectFiles(ev: Event) {
 async function upload(list: File[]) {
   for (const [i, file] of list.entries()) {
     uploading.value = list.length > 1 ? `Enviando ${i + 1} de ${list.length}…` : 'Enviando…'
-    const { blob } = await prepareUpload(file)
+    const blob = await prepareUpload(file)
     await api.uploadPhoto(blob, 'bazaar', item.value!.id)
     files.value = files.value.filter((f) => f !== file)
   }

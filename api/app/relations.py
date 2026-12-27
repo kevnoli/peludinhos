@@ -19,6 +19,7 @@ from app.models.adoption import Adoption, AdoptionStatus
 from app.models.animal import FLOW_STATUSES, Animal, AnimalStatus, Sex
 from app.models.foster_stay import FosterStay
 from app.models.person import Person
+from app.models.photo import Photo
 from app.models.timeline import TimelineEntry, TimelineType
 from app.timeutil import day_at_noon, local_day, utcnow
 
@@ -39,14 +40,21 @@ def open_stay(session: Session, animal_id: uuid.UUID) -> FosterStay | None:
     ).first()
 
 
-def flow_entries(session: Session, record: Adoption | FosterStay, *, deleted: bool) -> list[TimelineEntry]:
+def flow_entries(
+    session: Session, record: Adoption | FosterStay, *, deleted: bool
+) -> list[TimelineEntry | Photo]:
     """The public entries a flow wrote for this adoption or stay ("Adotado(a)!",
     "Foi para um LT", "Saiu do LT"…). Deleted: those deleted together with it."""
     link = TimelineEntry.adoption_id if isinstance(record, Adoption) else TimelineEntry.foster_stay_id
     q = select(TimelineEntry).where(link == record.id)
     if deleted:
         q = q.where(TimelineEntry.deleted_at == record.deleted_at).execution_options(**INCLUDE_DELETED)
-    return list(session.exec(q))
+    entries = list(session.exec(q.with_for_update()))
+    ids = [entry.photo_id for entry in entries if entry.photo_id]
+    if not ids:
+        return [*entries]
+    photos = select(Photo).where(col(Photo.id).in_(ids)).execution_options(**INCLUDE_DELETED)
+    return [*entries, *session.exec(photos)]
 
 
 def usable_person(session: Session, person_id: uuid.UUID) -> Person:

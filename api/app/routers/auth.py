@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 
 from app.auth import (
@@ -87,7 +88,13 @@ def register(body: InviteRegister, request: Request, response: Response, session
         raise HTTPException(status.HTTP_409_CONFLICT, "Já existe uma conta com esse e-mail. Use Entrar.")
     user = User(email=email, name=body.name.strip(), role=Role.admin, last_login_at=utcnow())
     session.add(user)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Já existe uma conta com esse e-mail. Use Entrar."
+        ) from exc
     if not claim_invite(session, body.token, user.id):
         session.rollback()
         raise HTTPException(status.HTTP_404_NOT_FOUND, _BAD_INVITE)

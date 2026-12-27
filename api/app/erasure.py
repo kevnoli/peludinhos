@@ -102,7 +102,15 @@ def erase(session: Session, person: Person) -> list[str]:
         a.term_file_id = None
         session.add(a)
     if term_ids:
-        for pf in session.exec(select(PrivateFile).where(col(PrivateFile.id).in_(term_ids))):
+        # Older records may share a term. Never remove another adoption's file.
+        session.flush()
+        referenced = select(Adoption.id).where(Adoption.term_file_id == PrivateFile.id).exists()
+        unused = (
+            select(PrivateFile)
+            .where(col(PrivateFile.id).in_(term_ids), ~referenced)
+            .execution_options(**INCLUDE_DELETED)
+        )
+        for pf in session.exec(unused):
             files.append(pf.path)
             session.delete(pf)
     return files

@@ -4,7 +4,7 @@ from pydantic import field_validator
 from sqlmodel import Field, SQLModel
 
 from app.models.mixins import TimestampMixin
-from app.models.person import normalize_whatsapp
+from app.models.person import optional_whatsapp
 
 
 class SettingsBase(SQLModel):
@@ -37,14 +37,15 @@ GROUP_LINK = re.compile(r"https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}(\?[A-Za
 
 
 class SettingsUpdate(SettingsBase):
-    @field_validator("bazar_whatsapp", mode="before")
+    @field_validator("pix_key")
     @classmethod
-    def _bazar_whatsapp(cls, v):
-        """Empty means the adoption contact's number. Stored as digits with the
-        country code, ready for wa.me links."""
-        if not isinstance(v, str):
-            return v
-        return normalize_whatsapp(v) or None
+    def _pix_key(cls, value: str) -> str:
+        key = value.strip()
+        if key and not re.fullmatch(r"[!-~]{1,77}", key):
+            raise ValueError("Chave Pix inválida. Use até 77 caracteres sem espaços ou acentos.")
+        return key
+
+    _bazar_whatsapp = field_validator("bazar_whatsapp", mode="before")(optional_whatsapp)
 
     @field_validator("group_link", mode="before")
     @classmethod

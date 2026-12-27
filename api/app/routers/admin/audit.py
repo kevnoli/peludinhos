@@ -126,9 +126,6 @@ class _Labels:
             return None
         return "Pessoa removida" if p.anonymized_at else p.full_name
 
-    def _animal(self, id_) -> Animal | None:
-        return self.animals.get(id_) if id_ else None
-
     def of(self, r: AuditLog) -> tuple[str | None, str | None]:
         """(label, animal slug)"""
         id_ = _uuid(r.entity_id)
@@ -136,7 +133,7 @@ class _Labels:
             return None, None
         e = r.entity
         if e == "animals":
-            a = self._animal(id_)
+            a = self.animals.get(id_)
             return (a.name, a.slug) if a else (None, None)
         if e == "people":
             return self._person(id_), None
@@ -161,7 +158,7 @@ class _Labels:
         }.get(e, {}).get(id_)
         if row is None:
             return None, None
-        animal = self._animal(getattr(row, "animal_id", None))
+        animal = self.animals.get(row.animal_id)
         parts: list[str] = []
         if e == "expenses":
             parts.append(row.description)
@@ -206,7 +203,7 @@ def audit_log(
         stmt = stmt.where(AuditLog.user_id == user_id)
     if since:
         stmt = stmt.where(col(AuditLog.created_at) >= datetime.combine(since, time(0), TZ))
-    if until:
+    if until and until < date.max:
         stmt = stmt.where(col(AuditLog.created_at) < datetime.combine(until + timedelta(days=1), time(0), TZ))
     rows = list(
         session.exec(stmt.order_by(col(AuditLog.created_at).desc(), col(AuditLog.id).desc()).limit(limit + 1))
@@ -231,4 +228,4 @@ def audit_log(
                 animal_slug=slug,
             )
         )
-    return AuditPage(items=items, next=_cursor(rows[-1]) if more and rows else None)
+    return AuditPage(items=items, next=_cursor(rows[-1]) if more else None)

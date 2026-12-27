@@ -8,12 +8,8 @@ export interface PixPayloadInput {
   name: string
   /** Receiver city, max 15 chars (accents are stripped). */
   city: string
-  /** Optional fixed amount in centavos; omitted = payer types the amount. */
-  amountCents?: number
   /** Optional message shown to the payer (bank apps may ignore it). */
   description?: string
-  /** Optional transaction id (letters/digits, max 25); default `***`. */
-  txid?: string
 }
 
 function ascii(s: string, max: number): string {
@@ -43,24 +39,27 @@ export function crc16(payload: string): string {
   return crc.toString(16).toUpperCase().padStart(4, '0')
 }
 
+export function validPixKey(key: string) {
+  return /^[\x21-\x7e]{1,77}$/.test(key.trim())
+}
+
 export function pixPayload(input: PixPayloadInput): string {
+  if (!validPixKey(input.key)) return ''
   const key = field('01', input.key.trim())
   // Field 26 holds at most 99 chars: GUI (18) + key + description (4 + text).
   const room = Math.min(40, 99 - 18 - key.length - 4)
   const description = input.description && room > 0 ? ascii(input.description, room) : ''
   const account = field('00', 'br.gov.bcb.pix') + key + (description ? field('02', description) : '')
-  const txid = (input.txid ?? '***').replace(/[^A-Za-z0-9*]/g, '').slice(0, 25) || '***'
 
   let payload =
     field('00', '01') +
     field('26', account) +
     field('52', '0000') +
     field('53', '986') +
-    (input.amountCents ? field('54', (input.amountCents / 100).toFixed(2)) : '') +
     field('58', 'BR') +
     field('59', ascii(input.name, 25) || 'Doacao') +
     field('60', ascii(input.city, 15) || 'Brasil') +
-    field('62', field('05', txid))
+    field('62', field('05', '***'))
 
   payload += '6304'
   return payload + crc16(payload)

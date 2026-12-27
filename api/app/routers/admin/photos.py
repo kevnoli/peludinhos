@@ -75,7 +75,7 @@ async def upload_photo(
 ):
     """Gallery photos (animal or bazaar item) are public at once; timeline and
     receipt photos stay private until their entry or expense makes them public.
-    A receipt may also be a PDF, kept as sent."""
+    A receipt may also be a PDF, rewritten without document metadata."""
     data = await read_limited(file)
     return await run_in_threadpool(_save_photo, session, data, owner_kind, animal_id, bazaar_item_id, caption)
 
@@ -186,6 +186,7 @@ def restore_photo(photo_id: uuid.UUID, session: SessionDep):
         ).first()
         if entry is not None and entry.deleted_at is not None:
             raise conflict("Restaure a atualização primeiro.")
+        photo.is_public = entry.is_public if entry else False
     if photo.owner_kind == PhotoOwnerKind.receipt:
         expense = session.exec(
             select(Expense).where(Expense.receipt_photo_id == photo.id).execution_options(**INCLUDE_DELETED)

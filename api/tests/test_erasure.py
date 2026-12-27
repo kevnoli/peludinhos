@@ -26,6 +26,8 @@ def test_term_upload_is_private_and_logged(admin_client, client):
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
     assert r.headers["cache-control"] == "no-store"
     assert client.get(term["url"]).status_code == 401
+    events = admin_client.get("/api/admin/audit").json()["items"]
+    assert any(e["entity_id"] == term["id"] and e["action"] == "open_file" for e in events)
     bad = admin_client.post(
         "/api/admin/files", files={"file": ("x.pdf", io.BytesIO(b"nope"), "application/pdf")}
     )
@@ -95,3 +97,25 @@ def test_cli_restore_with_status(admin_client, client):
     assert cli(["restore", "adoptions", a["id"]]) == 1  # needs --status
     assert cli(["restore", "adoptions", a["id"], "--status", "adopted"]) == 0
     assert client.get("/api/animals/luna").json()["status"] == "adopted"
+
+
+def test_term_cannot_be_reused_and_old_shared_files_survive(admin_client, session):
+    from tests.helpers import make_cpf
+
+    first = new_person(admin_client, adopter=True)
+    second = new_person(admin_client, adopter=True, cpf=make_cpf("123456789"))
+    term = upload_term(admin_client)
+    adopt(
+        admin_client, new_animal(admin_client)["id"], first["id"], term_file_id=term["id"]
+    ).raise_for_status()
+    animal = new_animal(admin_client)
+    assert adopt(admin_client, animal["id"], second["id"], term_file_id=term["id"]).status_code == 409
+    other = adopt(admin_client, animal["id"], second["id"]).json()
+    url = f"/api/admin/adoptions/{other['id']}"
+    assert admin_client.patch(url, json={"term_file_id": term["id"]}).status_code == 409
+    row = session.get(Adoption, other["id"])
+    row.term_file_id = term["id"]
+    session.commit()
+    assert admin_client.post(f"/api/admin/people/{first['id']}/anonymize").status_code == 200
+    assert admin_client.get(url).json()["term_file_id"] == term["id"]
+    assert admin_client.get(term["url"]).status_code == 200

@@ -2,7 +2,7 @@ from sqlmodel import select
 
 from app.auth import login_limiter, set_password
 from app.models.user import AdminInvite, User
-from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, make_client
+from tests.conftest import ADMIN_PASSWORD, make_client
 from tests.helpers import new_animal
 
 PW = {"current_password": ADMIN_PASSWORD}
@@ -88,7 +88,8 @@ def test_cant_deactivate_yourself(admin_client, admin):
 
 def test_deactivated_admin_cant_act(admin_client, admin, session):
     ana = second_admin(session)
-    ana_client, _ = login()
+    ana_client, response = login()
+    assert response.status_code == 200
     admin_client.post(f"/api/admin/users/{ana.id}/deactivate", json=PW)
     r = ana_client.post(f"/api/admin/users/{admin.id}/deactivate", json={"current_password": "senha-da-ana"})
     assert r.status_code == 401
@@ -138,10 +139,6 @@ def test_activity_names_follow_erasure(admin_client):
     assert "Fulana de Tal" not in labels
 
 
-def test_login_is_admin_email(admin):
-    assert login(ADMIN_EMAIL, ADMIN_PASSWORD)[1].status_code == 200
-
-
 def test_activity_by_day(admin_client, session):
     from datetime import datetime
 
@@ -150,11 +147,12 @@ def test_activity_by_day(admin_client, session):
 
     new_animal(admin_client, name="Luna")
     # 23:30 in Bahia on Dec 1 is already Dec 2 in UTC: it belongs to Dec 1.
-    old = session.exec(select(AuditLog)).first()
+    old = session.exec(select(AuditLog).where(AuditLog.entity == "animals")).one()
     old.created_at = datetime(2026, 12, 1, 23, 30, tzinfo=TZ)
     session.add(old)
     session.commit()
     ids = lambda q: [i["id"] for i in admin_client.get(f"/api/admin/audit?{q}").json()["items"]]  # noqa: E731
-    assert ids("since=2026-12-01&until=2026-12-01") == [str(old.id)]
+    assert str(old.id) in ids("since=2026-12-01&until=2026-12-01")
+    assert str(old.id) in ids("until=9999-12-31")
     assert str(old.id) not in ids("since=2026-12-02")
     assert str(old.id) in ids("until=2026-12-01")

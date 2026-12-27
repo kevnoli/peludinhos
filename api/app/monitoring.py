@@ -17,11 +17,20 @@ from sentry_sdk.integrations.logging import LoggingIntegration
 from app.config import config
 
 
+def _redact_invite(event, hint):
+    request = event.get("request", {})
+    url = request.get("url", "")
+    if "/api/auth/invites/" in url:
+        request["url"] = url.split("/api/auth/invites/")[0] + "/api/auth/invites/redacted"
+    return event
+
+
 def init_monitoring() -> None:
     if not config.sentry_dsn:
         return
     sentry_sdk.init(
         dsn=config.sentry_dsn,
+        before_send=_redact_invite,
         environment=config.sentry_environment,
         release=config.release,
         traces_sample_rate=0,

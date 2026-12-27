@@ -77,3 +77,10 @@ def test_species_filter(admin_client, client):
     new_animal(admin_client, name="Mia", species="cat")
     assert [a["name"] for a in client.get("/api/animals?species=cat").json()] == ["Mia"]
     assert len(client.get("/api/animals").json()) == 2
+
+
+def test_null_patch_rejected_only_for_required_columns(admin_client):
+    animal = new_animal(admin_client)
+    url = f"/api/admin/animals/{animal['id']}"
+    assert admin_client.patch(url, json={"name": None}).status_code == 422
+    assert admin_client.patch(url, json={"size": None}).json()["name"] == animal["name"]

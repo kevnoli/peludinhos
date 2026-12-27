@@ -15,8 +15,8 @@ from app.models.user import Role, User
 def _ask_password() -> str:
     while True:
         first = getpass.getpass("Senha: ")
-        if len(first) < 8:
-            print("Use pelo menos 8 caracteres.")
+        if not 8 <= len(first) <= 200:
+            print("Use de 8 a 200 caracteres.")
             continue
         if getpass.getpass("Repita a senha: ") != first:
             print("As senhas não conferem.")
@@ -209,6 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=maintenance)
 
     args = parser.parse_args(argv)
+    if getattr(args, "password", None) is not None and not 8 <= len(args.password) <= 200:
+        print("Use de 8 a 200 caracteres.", file=sys.stderr)
+        return 1
     return args.func(args)
 
 

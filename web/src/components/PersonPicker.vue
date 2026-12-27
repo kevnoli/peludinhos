@@ -41,10 +41,11 @@ const byCpf = ref<PersonListItem | null>(null)
 api.listPeople().then((list) => (people.value = list))
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const eligible = (p: PersonListItem) => !p.anonymized_at && !props.exclude?.includes(p.id)
 const matches = computed(() => {
   const q = fold(query.value.trim())
   const digits = onlyDigits(query.value)
-  const pool = people.value.filter((p) => !p.anonymized_at && !props.exclude?.includes(p.id))
+  const pool = people.value.filter(eligible)
   const found = q
     ? pool.filter((p) => fold(p.full_name).includes(q) || (digits.length >= 4 && p.whatsapp.includes(digits)))
     : pool
@@ -57,21 +58,19 @@ watch(query, async (q) => {
   const d = onlyDigits(q)
   if (!isCpf(d) || q.replace(/[\d.\-\s]/g, '')) return
   const p = await api.findPersonByCpf(d).catch(() => null)
-  if (onlyDigits(query.value) === d && p && !p.anonymized_at) byCpf.value = p
+  if (onlyDigits(query.value) === d && p && eligible(p)) byCpf.value = p
 })
 
 const duplicateWhatsapp = computed(() => {
   if (!creating.value || !form.whatsapp) return null
   const w = normalizeWhatsapp(form.whatsapp)
-  return people.value.find((p) => p.whatsapp && p.whatsapp === w) ?? null
+  return people.value.find((p) => eligible(p) && p.whatsapp && p.whatsapp === w) ?? null
 })
 
 async function select(p: PersonListItem) {
+  clear()
   selected.value = p
-  creating.value = false
   query.value = ''
-  note.value = ''
-  for (const k of Object.keys(form)) form[k] = ''
   if (props.adopter) {
     loadingPerson.value = true
     try {
@@ -97,6 +96,8 @@ function startNew() {
 }
 
 function clear() {
+  createdId.value = null
+  for (const k of Object.keys(form)) delete form[k]
   selected.value = null
   creating.value = false
   missing.value = []
@@ -135,7 +136,7 @@ async function resolve(): Promise<ID> {
     return p.id
   } catch (e) {
     const id = e instanceof ApiError && e.status === 409 ? (e.detail?.person_id as ID | undefined) : undefined
-    if (!id) throw e
+    if (!id || props.exclude?.includes(id)) throw e
     // Same CPF already on file: use that person instead of a duplicate.
     const existing = await api.getPerson(id)
     await select({

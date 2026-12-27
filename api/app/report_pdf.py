@@ -53,10 +53,6 @@ PAD = 6.0
 LINE_H = 12.5
 
 
-def _day(d: date) -> str:
-    return d.strftime("%d/%m")
-
-
 class _Report(FPDF):
     def __init__(self, title: str, link: str, url: str, generated: date, receipts: bool):
         super().__init__(unit="pt", format="A4")
@@ -237,7 +233,7 @@ def build(report: MonthlyReport, base_url: str, generated: date) -> bytes:
     if report.rescues:
         parts.append(("Resgates no mês: ", ", ".join(a.name for a in report.rescues)))
     if report.adoptions:
-        names = list(dict.fromkeys(a.name for a in report.adoptions))
+        names = list({a.id: a.name for a in report.adoptions}.values())
         parts.append(("Adoções: ", ", ".join(names)))
     for i, (label, names) in enumerate(parts):
         if i:
@@ -260,7 +256,7 @@ def build(report: MonthlyReport, base_url: str, generated: date) -> bytes:
     for n, e in enumerate(expenses):
         desc = e.description.strip() or CATEGORY[e.category]
         cells = [
-            _day(local_day(e.spent_at)),
+            local_day(e.spent_at).strftime("%d/%m"),
             desc,
             CATEGORY[e.category],
             e.animal.name if e.animal else "—",
@@ -306,9 +302,7 @@ def build(report: MonthlyReport, base_url: str, generated: date) -> bytes:
 
     if pdf.get_y() + 34 > pdf.bottom:
         pdf.add_page()
-        pdf._rule(pdf.get_y(), BROWN, 1.5)
-    else:
-        pdf._rule(pdf.get_y(), BROWN, 1.5)
+    pdf._rule(pdf.get_y(), BROWN, 1.5)
     top = pdf.get_y() + 8
     pdf.set_text_color(*BROWN)
     pdf.set_xy(MARGIN_X, top)

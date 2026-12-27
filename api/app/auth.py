@@ -30,10 +30,6 @@ MAX_AGE = timedelta(days=90)
 _TOUCH_EVERY = timedelta(hours=1)
 
 
-def hash_password(password: str) -> str:
-    return hasher.hash(password)
-
-
 def verify_password(identity: UserIdentity | None, password: str) -> bool:
     """Constant-ish time: always runs one argon2 verify. Rehashes when the
     parameters changed."""
@@ -60,7 +56,7 @@ def set_password(session: Session, user: User, password: str) -> None:
     identity = password_identity(session, user)
     if identity is None:
         identity = UserIdentity(user_id=user.id, provider="password", subject=str(user.id), email=user.email)
-    identity.password_hash = hash_password(password)
+    identity.password_hash = hasher.hash(password)
     session.add(identity)
 
 
@@ -173,12 +169,18 @@ class RateLimiter:
         self.window = window
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        self._next_cleanup = 0.0
 
     def hit(self, *keys: str) -> bool:
         """Record an attempt for every key; False if any key is over the limit."""
         now = time.monotonic()
         allowed = True
         with self._lock:
+            if now >= self._next_cleanup:
+                self._hits = defaultdict(
+                    deque, {k: v for k, v in self._hits.items() if v and now - v[-1] <= self.window}
+                )
+                self._next_cleanup = now + self.window
             for key in keys:
                 hits = self._hits[key]
                 while hits and now - hits[0] > self.window:

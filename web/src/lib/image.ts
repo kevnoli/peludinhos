@@ -4,11 +4,7 @@
  * real work (EXIF strip, WebP and JPEG versions, spec §9). When the browser
  * can't decode the file (HEIC outside Safari), the original goes as is.
  */
-export async function prepareUpload(
-  file: File,
-  maxEdge = 2048,
-  quality = 0.88,
-): Promise<{ blob: Blob; preview: string }> {
+export async function prepareUpload(file: File, maxEdge = 2048, quality = 0.88): Promise<File> {
   try {
     const bitmap = await loadBitmap(file)
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
@@ -21,9 +17,9 @@ export async function prepareUpload(
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/jpeg', quality),
     )
     const name = file.name.replace(/\.[^.]+$/, '') + '.jpg'
-    return { blob: new File([blob], name, { type: 'image/jpeg' }), preview: URL.createObjectURL(blob) }
+    return new File([blob], name, { type: 'image/jpeg' })
   } catch {
-    return { blob: file, preview: '' }
+    return file
   }
 }
 

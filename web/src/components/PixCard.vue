@@ -42,7 +42,7 @@ async function copy(what: 'code' | 'key') {
 </script>
 
 <template>
-  <section class="pix card" v-if="store.settings?.pix_key" id="pix">
+  <section class="pix card" v-if="store.settings && payload" id="pix">
     <div class="head">
       <PhQrCode class="emoji" aria-hidden="true" />
       <h3>Doe via <span class="script">Pix</span></h3>

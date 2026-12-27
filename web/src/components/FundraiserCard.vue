@@ -179,7 +179,13 @@ function onDeleted(fundraiser: Fundraiser) {
             drawFinished(raffle) ? 'Sorteio' : drawn ? 'Continuar sorteio' : 'Sortear'
           }}
         </RouterLink>
-        <button type="button" class="btn small" :class="{ ghost: auth.isAdmin }" @click="raffleOpen = true">
+        <button
+          type="button"
+          class="btn small"
+          :class="{ ghost: auth.isAdmin }"
+          :disabled="auth.isAdmin && !raffle?.buyers"
+          @click="raffleOpen = true"
+        >
           {{ raffleAction }}
         </button>
         <button
@@ -205,7 +211,6 @@ function onDeleted(fundraiser: Fundraiser) {
       <h4>O que foi feito com a ajuda</h4>
       <ExpenseList :expenses="fundraiser.expenses" :hide-animal="hideAnimal" />
     </section>
-    <slot />
   </article>
   <AddFundraiser
     v-if="editing && auth.isAdmin"
@@ -215,13 +220,13 @@ function onDeleted(fundraiser: Fundraiser) {
     @deleted="onDeleted"
   />
   <RaffleSalesSheet
-    v-if="raffleOpen && fundraiser.raffle && auth.isAdmin"
+    v-if="raffleOpen && fundraiser.raffle?.buyers && auth.isAdmin"
     :fundraiser="{ ...fundraiser, raffle: fundraiser.raffle }"
     @close="raffleOpen = false"
     @saved="onRaffleSaved"
   />
   <RaffleSheet
-    v-else-if="raffleOpen && fundraiser.raffle"
+    v-else-if="raffleOpen && fundraiser.raffle && !auth.isAdmin"
     :fundraiser="{ ...fundraiser, raffle: fundraiser.raffle }"
     @close="raffleOpen = false"
   />

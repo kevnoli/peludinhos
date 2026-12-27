@@ -42,7 +42,7 @@ async function save() {
       }))
     created.value = animal
     for (const file of files.value) {
-      const { blob } = await prepareUpload(file)
+      const blob = await prepareUpload(file)
       await api.uploadPhoto(blob, 'animal', animal.id)
       files.value = files.value.slice(1)
     }

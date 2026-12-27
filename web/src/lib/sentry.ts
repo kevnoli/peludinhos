@@ -1,14 +1,11 @@
 import { captureMessage, init } from '@sentry/vue'
+import { safePath } from './monitoring'
 import type { App } from 'vue'
 
 // Error reports go to the API's tunnel (api/app/routers/monitoring.py), which
 // sends them to GlitchTip with the real DSN, or drops them when it has none.
 // This DSN only satisfies the SDK; the tunnel ignores it.
 const PLACEHOLDER_DSN = 'https://public@peludinhos.invalid/1'
-
-function withoutQuery(url: string): string {
-  return url.split(/[?#]/)[0]
-}
 
 /** People's data (spec §7) stays out: no user, cookies, headers, bodies or query strings. */
 export function startSentry(app: App): void {
@@ -30,12 +27,12 @@ export function startSentry(app: App): void {
     beforeBreadcrumb(crumb) {
       const data = crumb.data
       for (const key of ['url', 'to', 'from']) {
-        if (data && typeof data[key] === 'string') data[key] = withoutQuery(data[key])
+        if (data && typeof data[key] === 'string') data[key] = safePath(data[key])
       }
       return crumb
     },
     beforeSend(event) {
-      if (event.request?.url) event.request.url = withoutQuery(event.request.url)
+      if (event.request?.url) event.request.url = safePath(event.request.url)
       delete event.request?.query_string
       return event
     },

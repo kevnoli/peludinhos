@@ -13,9 +13,13 @@ const https = process.env.HTTPS === '1'
 // The API in api/ (see api/README.md). Override with PELUDINHOS_API.
 const apiTarget = process.env.PELUDINHOS_API ?? 'http://127.0.0.1:8000'
 // In production nginx serves /photos from the API's public media folder; in dev we do.
-const mediaDir = resolve(process.env.PELUDINHOS_MEDIA_DIR ?? '../api/var/media/public')
+const mediaDir = resolve(process.env.PELUDINHOS_MEDIA_DIR ?? '../api/var/media', 'public')
 
-const TYPES: Record<string, string> = { '.webp': 'image/webp', '.jpg': 'image/jpeg' }
+const TYPES: Record<string, string> = {
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.pdf': 'application/pdf',
+}
 
 function devPhotos(): Plugin {
   return {

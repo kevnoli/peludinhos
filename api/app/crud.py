@@ -33,6 +33,8 @@ def row_values(body: SQLModel, *, exclude_unset: bool = False, exclude: set[str]
 
 def apply(obj: SQLModel, values: dict) -> None:
     for key, value in values.items():
+        if value is None and not getattr(type(obj), key).property.columns[0].nullable:
+            raise unprocessable(f"O campo {key} não pode ser nulo.")
         setattr(obj, key, value)
 
 
