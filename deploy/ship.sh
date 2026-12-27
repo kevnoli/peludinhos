@@ -47,10 +47,53 @@ remote_image_id() {
   remote "docker image inspect -f '$fingerprint_format' $1 2>/dev/null || true" </dev/null
 }
 
+# Sends the images without the layers the server already has; fails if it can't
+# (the caller then sends everything). Only for a server with the classic store
+# (overlay2): its `docker load` skips a layer it has, checks the digest of each
+# one it gets and refuses the image if one is missing. The containerd store
+# accepts an incomplete image.
+# Steps are chained with || return: set -e is off inside a function whose
+# status is tested.
+send_new_layers() {
+  local out=$1 have svc chain i kept=" " exclude=() known=() layers paths
+  shift
+  # One line per image there, with its layers in order.
+  have=$(remote "test \"\$(docker info -f '{{.Driver}}')\" = overlay2 && docker image ls -q --no-trunc \
+    | sort -u | xargs -r docker image inspect -f '{{range .RootFS.Layers}}{{.}} {{end}}'" </dev/null) \
+    || return 1
+  for svc in api web; do
+    read -ra layers <<<"$(docker image inspect -f '{{range .RootFS.Layers}}{{.}} {{end}}' "$project-$svc:$sha")"
+    # The file of each layer in the archive, in the same order.
+    paths=$(docker save "$project-$svc:$sha" | tar -xO manifest.json \
+      | grep -o '"Layers":\[[^]]*' | grep -oE '[^",[]+/[^",]+') || return 1
+    mapfile -t paths <<<"$paths"
+    [[ ${#layers[@]} -gt 0 && ${#layers[@]} -eq ${#paths[@]} ]] || return 1
+    # A layer only counts as there on top of the same layers below it.
+    chain=$'\n'
+    for i in "${!layers[@]}"; do
+      chain+="${layers[i]} "
+      if [[ $'\n'"$have" == *"$chain"* ]]; then
+        known+=("${paths[i]}")
+      else
+        kept+="${paths[i]} "
+      fi
+    done
+  done
+  for i in "${known[@]}"; do
+    [[ "$kept" == *" $i "* ]] || exclude+=("--exclude=$i")
+  done
+  [[ ${#exclude[@]} -gt 0 ]] || return 1
+
+  mkdir "$out" || return 1
+  docker save "$@" | tar -x -C "$out" "${exclude[@]}" || return 1
+  echo "Sending only the layers the server doesn't have..."
+  tar -c -C "$out" . | gzip -1 | remote "gunzip | docker load >/dev/null"
+}
+
 ship() {
   git fetch -q origin main
   # build stays global: the EXIT trap removes it after this function returns.
-  local commit sha svc local_id running
+  local commit sha svc local_id running images status=0
   commit=$(git rev-parse --verify "${1:-origin/main}^{commit}")
   git merge-base --is-ancestor "$commit" origin/main \
     || die "$commit is not on origin/main: merge the PR first."
@@ -85,9 +128,14 @@ ship() {
     fi
   done
 
-  echo "Sending the images..."
-  docker save "$project-api:$sha" "$project-api:latest" "$project-web:$sha" "$project-web:latest" \
-    | gzip -1 | remote "gunzip | docker load >/dev/null"
+  images=("$project-api:$sha" "$project-api:latest" "$project-web:$sha" "$project-web:latest")
+  send_new_layers "$build/.images" "${images[@]}" || status=$?
+  # 255 is ssh's own failure. Don't start a long full send over a bad link.
+  [[ $status -ne 255 ]] || die "The connection dropped. Nothing was restarted: run it again."
+  if [[ $status -ne 0 ]]; then
+    echo "Sending the whole images..."
+    docker save "${images[@]}" | gzip -1 | remote "gunzip | docker load >/dev/null"
+  fi
   for svc in api web; do
     for tag in "$sha" latest; do
       [[ "$(remote_image_id "$project-$svc:$tag")" == "${ids[$svc]}" ]] \
