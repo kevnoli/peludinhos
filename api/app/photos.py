@@ -8,11 +8,13 @@ public *after* it. `reconcile()` fixes anything left in the wrong place.
 """
 
 import io
+import os
 import re
 import shutil
 import uuid
 import warnings
 from contextlib import ExitStack
+from datetime import datetime
 from pathlib import Path
 
 import pillow_heif
@@ -166,10 +168,14 @@ def store_pdf(data: bytes) -> str:
     return path
 
 
-def should_be_public(photo: Photo) -> bool:
+def _public_state(is_public: bool, deleted_at: datetime | None) -> bool:
     # Deleting an owner stamps its photos too (spec §8), and timeline/receipt
     # photos copy their owner's visibility into is_public.
-    return photo.deleted_at is None and photo.is_public
+    return deleted_at is None and is_public
+
+
+def should_be_public(photo: Photo) -> bool:
+    return _public_state(photo.is_public, photo.deleted_at)
 
 
 def _move_files(path: str, *, to_public: bool) -> None:
@@ -188,24 +194,38 @@ def locate(path: str, suffix: str) -> Path | None:
     return None
 
 
+def _listed(folder: Path) -> set[str]:
+    try:
+        return set(os.listdir(folder))
+    except FileNotFoundError:
+        return set()
+
+
 def reconcile(session: Session) -> int:
     """Move every photo's files to the folder its state says. Returns how many moved."""
     moved = 0
     with media_lock():
+        # Everything that moves photo files takes this lock, so the rows and the
+        # listings match. Rows come first: a file that shows up later is unknown
+        # to them and leaves the public folder.
+        rows = session.exec(
+            select(Photo.path, Photo.is_public, Photo.deleted_at).execution_options(**INCLUDE_DELETED)
+        ).all()
+        in_public, in_private = _listed(public_dir()), _listed(private_dir())
         known_paths = set()
-        for photo in session.exec(select(Photo).execution_options(**INCLUDE_DELETED)):
-            known_paths.add(photo.path)
-            want_public = should_be_public(photo)
-            wrong = public_dir() if not want_public else private_dir()
-            if any((wrong / n).exists() for n in file_names(photo.path)):
-                _move_files(photo.path, to_public=want_public)
-                cloudflare.queue(session, photo.path)
+        for path, is_public, deleted_at in rows:
+            known_paths.add(path)
+            want_public = _public_state(is_public, deleted_at)
+            wrong = in_private if want_public else in_public
+            if not wrong.isdisjoint(file_names(path)):
+                _move_files(path, to_public=want_public)
+                cloudflare.queue(session, path)
                 moved += 1
         # The file snapshot can contain a photo uploaded after the database dump.
         orphan_paths = {
             match[1]
-            for file in public_dir().glob("*")
-            if (match := MEDIA_FILENAME.fullmatch(file.name)) and match[1] not in known_paths
+            for name in in_public
+            if (match := MEDIA_FILENAME.fullmatch(name)) and match[1] not in known_paths
         }
         for path in orphan_paths:
             _move_files(path, to_public=False)

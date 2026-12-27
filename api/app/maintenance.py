@@ -1,5 +1,6 @@
 """Nightly database and file maintenance (spec §7–9)."""
 
+import os
 from datetime import datetime, timedelta
 
 from sqlmodel import Session, col, select
@@ -98,12 +99,11 @@ def _remove_orphans(session: Session, older_than: datetime, retired_files: set[s
         names.update(session.exec(select(PrivateFile.path)))
         count = 0
         for directory in (public_dir(), private_dir()):
-            for file in directory.iterdir():
-                if (
-                    file.name not in names
-                    and MEDIA_FILENAME.fullmatch(file.name)
-                    and (file.name in retired_files or file.stat().st_mtime < older_than.timestamp())
-                ):
+            for name in os.listdir(directory):
+                if name in names or not MEDIA_FILENAME.fullmatch(name):
+                    continue
+                file = directory / name
+                if name in retired_files or file.stat().st_mtime < older_than.timestamp():
                     file.unlink(missing_ok=True)
                     count += 1
         return count
