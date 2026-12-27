@@ -15,9 +15,14 @@ RUN PELUDINHOS_RELEASE=$PELUDINHOS_RELEASE pnpm build
 RUN find dist/pdfjs -type f -exec gzip -9 {} +
 
 FROM python:3.13-slim-trixie AS api
+# The base image ships no .pyc files and the app's user can't write them, so
+# without this every Python process recompiles all it imports from source.
+# The venv and the app are compiled below, each in the step that brings it.
+RUN python -m compileall -q -x '/(ensurepip|idlelib|pydoc_data|site-packages|tkinter|turtledemo|turtle\.py)' \
+    /usr/local/lib/python3.13
 WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /usr/local/bin/uv
-ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH"
+ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 PATH="/app/.venv/bin:$PATH"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates restic \
     && rm -rf /var/lib/apt/lists/* \
@@ -27,6 +32,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY api/app/ app/
 COPY api/alembic.ini ./
 COPY api/alembic/ alembic/
+RUN python -m compileall -q app alembic
 COPY --from=frontend /src/web/dist/index.html /app/index.html
 ARG PELUDINHOS_RELEASE=dev
 ENV PELUDINHOS_RELEASE=$PELUDINHOS_RELEASE
