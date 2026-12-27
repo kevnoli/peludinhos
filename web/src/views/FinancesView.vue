@@ -1,3 +1,11 @@
+<script lang="ts">
+import { publicPreview } from '@/services/publicPreview'
+
+const totals = publicPreview<
+  Pick<MonthlyReport, 'month' | 'total_cents' | 'by_category'> & { latest: boolean }
+>()
+</script>
+
 <script setup lang="ts">
 import { PhCaretLeft, PhCaretRight, PhHeart, PhPlusRegular, PhShareNetwork } from '@/lib/icons'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -31,7 +39,20 @@ const explicitMonth = computed(() =>
 const selectedMonth = computed(
   () => explicitMonth.value ?? (months.value && (months.value[0] ?? currentMonth)),
 )
-const month = computed(() => selectedMonth.value ?? currentMonth)
+const previousVisit = auth.isAdmin ? null : totals.read()
+const preview = ref(explicitMonth.value || previousVisit?.latest ? previousVisit : null)
+watch(
+  () => auth.isAdmin,
+  (admin) => {
+    if (admin) {
+      totals.clear()
+      preview.value = null
+    }
+  },
+  { immediate: true },
+)
+const month = computed(() => selectedMonth.value ?? preview.value?.month ?? currentMonth)
+const summary = computed(() => report.value ?? (preview.value?.month === month.value ? preview.value : null))
 const range = computed(() => [...(months.value ?? [])].reverse())
 const previous = computed(() => months.value?.find((m) => m < month.value))
 const next = computed(() => range.value.find((m) => m > month.value))
@@ -41,6 +62,8 @@ async function loadMonths() {
   try {
     months.value = await api.reportMonths()
   } catch (e) {
+    preview.value = null
+    totals.clear()
     monthsError.value = (e as Error).message
     months.value ??= []
   }
@@ -51,15 +74,26 @@ watch(
   [selectedMonth, revision],
   async ([m], _, onCleanup) => {
     if (!m) return
+    const admin = auth.isAdmin
     let stale = false
     onCleanup(() => (stale = true))
     report.value = null
     reportError.value = ''
     try {
       const result = await api.monthlyReport(m)
-      if (!stale) report.value = result
+      if (stale) return
+      report.value = result
+      preview.value = null
+      if (!admin && !auth.isAdmin) {
+        const { month, total_cents, by_category } = result
+        totals.save({ month, total_cents, by_category, latest: month === months.value?.[0] })
+      }
     } catch (e) {
-      if (!stale) reportError.value = (e as Error).message
+      if (!stale) {
+        totals.clear()
+        preview.value = null
+        reportError.value = (e as Error).message
+      }
     }
   },
   { immediate: true },
@@ -83,7 +117,7 @@ watch(
 )
 
 const pillColors = ['green', 'orange', '', 'brown']
-const maxCat = computed(() => Math.max(1, ...(report.value?.by_category.map((c) => c.total_cents) ?? [])))
+const maxCat = computed(() => Math.max(1, ...(summary.value?.by_category.map((c) => c.total_cents) ?? [])))
 const adoptionAnimals = computed(() => [
   ...new Map(report.value?.adoptions.map((animal) => [animal.id, animal])).values(),
 ])
@@ -147,14 +181,15 @@ async function refresh(expense?: Expense) {
     <p class="error" role="alert">{{ reportError }}</p>
     <button class="btn small ghost" @click="revision++">Recarregar gastos</button>
   </div>
-  <div v-else-if="!report">
+  <div v-else-if="!summary">
     <span class="sk" style="height: 5.5rem; border-radius: var(--radius); margin-bottom: 1rem"></span>
     <ListSkeleton :rows="5" />
   </div>
   <template v-else>
+    <p v-if="!report" role="status">Valores da última visita. Atualizando…</p>
     <div class="card total">
       <span>Gastos do mês</span>
-      <strong>{{ money(report.total_cents) }}</strong>
+      <strong>{{ money(summary.total_cents) }}</strong>
       <RouterLink
         v-if="auth.isAdmin"
         class="btn small ghost share"
@@ -163,17 +198,18 @@ async function refresh(expense?: Expense) {
         <PhShareNetwork aria-hidden="true" />Compartilhar
       </RouterLink>
     </div>
-    <section v-if="report.by_category.length">
+    <section v-if="summary.by_category.length">
       <div class="section-title"><h2>Gastos por categoria</h2></div>
       <ul class="cats card">
-        <li v-for="(c, i) in report.by_category" :key="c.category">
+        <li v-for="(c, i) in summary.by_category" :key="c.category">
           <span class="chip" :class="pillColors[i % pillColors.length]">{{ categoryLabel[c.category] }}</span>
           <div class="bar"><div :style="{ width: (c.total_cents / maxCat) * 100 + '%' }"></div></div>
           <strong>{{ money(c.total_cents) }}</strong>
         </li>
       </ul>
     </section>
-
+  </template>
+  <template v-if="report">
     <section v-if="report.rescues.length || report.adoptions.length" class="pets card">
       <h2>Resumo pet <span class="script">{{ monthName(month) }}</span></h2>
       <div class="pet-stats">

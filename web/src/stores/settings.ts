@@ -7,7 +7,11 @@ export const useSettingsStore = defineStore('settings', () => {
   const settings = ref<Settings | null>(null)
   let loading: Promise<void> | null = null
 
-  function ensure() {
+  function ensure(refresh = false) {
+    if (refresh && settings.value) {
+      settings.value = null
+      loading = null
+    }
     loading ??= api
       .getSettings()
       .then((s) => {
