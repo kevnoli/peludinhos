@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PhCaretLeft, PhCaretRight } from '@/lib/icons'
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Photo } from '@/types/models'
 
 const props = defineProps<{
@@ -26,6 +26,15 @@ async function onSharp(photo: Photo, e: Event) {
   await (e.target as HTMLImageElement).decode().catch(() => {})
   sharp.value = photo.id
 }
+/** Back online: ask again for a photo that failed. */
+const attempt = ref(0)
+function retry() {
+  if (!failed.value) return
+  failed.value = ''
+  attempt.value++
+}
+onMounted(() => window.addEventListener('online', retry))
+onBeforeUnmount(() => window.removeEventListener('online', retry))
 const showPreview = (photo: Photo, i: number) =>
   props.preview && i === 0 && sharp.value !== photo.id && photo.thumb_url !== photo.url
 
@@ -158,6 +167,7 @@ watch(
               draggable="false"
             />
             <img
+              :key="i === 0 ? `sharp-${attempt}` : 'sharp'"
               :class="{ failed: failed === p.id && showPreview(p, i) }"
               :src="p.url"
               :alt="p.caption ? `${alt}: ${p.caption}` : alt"

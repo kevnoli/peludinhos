@@ -12,6 +12,7 @@ import { takeInitialAnimals } from '@/services/initialAnimals'
 import { keptAnimals } from '@/services/keptAnimals'
 import {
   bySpecies,
+  byStatus,
   hasBothSpecies,
   needsHelp,
   orderedAnimals,
@@ -26,48 +27,37 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const all = shallowRef<Animal[]>(keptAnimals(auth.isAdmin) ?? [])
-const loading = ref(!all.value.length)
+/** In display order. */
+const all = shallowRef<Animal[]>([])
+const loading = ref(true)
 const error = ref('')
 const q = ref('')
 
 // A refresh doesn't move the cards being read: they keep their places until the
-// next visit or filter change, and new animals go last.
-const places = shallowRef(new Map<ID, number>())
-function place() {
-  places.value = new Map(orderedAnimals(all.value, 'all').map((a, i) => [a.id, i]))
+// next visit, and new animals go last.
+function show(list: Animal[]) {
+  const cards = new Map<ID, Animal | null>(all.value.map((a) => [a.id, null]))
+  for (const a of orderedAnimals(list, 'all')) cards.set(a.id, a)
+  all.value = [...cards.values()].filter((a) => a !== null)
 }
-place()
+show(keptAnimals() ?? [])
 
 let request = 0
 async function load(initial?: Promise<Animal[]>) {
-  // The admin list can arrive before the initial public request finishes.
+  // A refresh can answer before the initial request finishes.
   const id = ++request
   loading.value = !all.value.length
   error.value = ''
   try {
     const list = await (initial ?? api.listAnimals())
-    if (id !== request) return
-    const first = !all.value.length
-    all.value = list
-    if (first) place()
+    if (id === request) show(list)
   } catch (e) {
     if (id === request) error.value = (e as Error).message
   } finally {
     if (id === request) loading.value = false
   }
 }
-const initial = takeInitialAnimals()
-void load(auth.isAdmin ? undefined : initial)
-// The session check may answer after the first load: an admin then gets the admin list.
-// A session that ends takes its list with it.
-watch(
-  () => auth.isAdmin,
-  (admin) => {
-    if (!admin) all.value = []
-    void load()
-  },
-)
+void load(takeInitialAnimals())
 // Back online: refresh (the list may be stale, or never loaded).
 const refresh = () => load()
 onMounted(() => window.addEventListener('online', refresh))
@@ -95,8 +85,7 @@ const counts = computed(() => {
 })
 
 const animals = computed(() => {
-  const placeOf = (a: Animal) => places.value.get(a.id) ?? places.value.size
-  const list = orderedAnimals(ofSpecies.value, selected.value).sort((a, b) => placeOf(a) - placeOf(b))
+  const list = byStatus(ofSpecies.value, selected.value)
   const term = searchable(q.value.trim())
   return term ? list.filter((a) => searchable(a.name).includes(term)) : list
 })
@@ -109,11 +98,7 @@ function searchable(text: string): string {
     .toLowerCase()
 }
 
-watch([selected, species], () => {
-  if (route.name !== 'animals') return // Leaving the page also drops the query.
-  place()
-  window.scrollTo({ top: 0 })
-})
+watch([selected, species], () => window.scrollTo({ top: 0 }))
 </script>
 
 <template>

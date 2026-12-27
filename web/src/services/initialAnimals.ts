@@ -4,11 +4,11 @@ import { http } from './http'
 import { keepAnimals } from './keptAnimals'
 
 // This module can run before Vue. Only the first homepage mount consumes this
-// public request. Later visits, reconnects and admin reads use the normal API.
+// public request. Later visits and reconnects use the normal API.
 let initial: Promise<Animal[]> | undefined
 if (location.pathname === '/') {
   const query = new URLSearchParams(location.search)
-  initial = keepAnimals(false, http<Animal[]>('GET', '/api/animals'))
+  initial = keepAnimals(http<Animal[]>('GET', '/api/animals'))
   void initial
     .then((list) => {
       if (!initial) return // The mounted grid already prioritizes these images.

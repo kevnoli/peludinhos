@@ -8,7 +8,7 @@
     "dev:https": "node scripts/brand.mjs && HTTPS=1 vp dev",
     "build": "node scripts/brand.mjs && vue-tsc -b && vp build",
     "preview": "vp preview",
-    "check": "vp check && vue-tsc -b",
+    "check": "vp check && vue-tsc -b && vp test",
     "typecheck": "vue-tsc -b",
     "deploy:site": "bash scripts/deploy.sh",
     "brand": "node scripts/brand.mjs"

@@ -11,7 +11,7 @@ import {
   PhSealCheck,
   PhShareNetwork,
 } from '@/lib/icons'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import AdoptionSheet from '@/components/AdoptionSheet.vue'
@@ -44,7 +44,7 @@ import {
 } from '@/lib/labels'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
-import { keptAnimal, pageKeeper } from '@/services/keptAnimals'
+import { keepExtras, keptAnimal, keptExtras, type AnimalExtras } from '@/services/keptAnimals'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import type {
@@ -62,7 +62,7 @@ const auth = useAuthStore()
 const settings = useSettingsStore()
 settings.ensure()
 
-const animal = shallowRef<Animal | null>(null)
+const animal = ref<Animal | null>(null)
 const timeline = ref<TimelineEntry[]>([])
 const fundraisers = ref<Fundraiser[]>([])
 const spending = ref<AnimalExpenses | null>(null)
@@ -79,53 +79,59 @@ const addingRequest = ref(false)
 const { toast, flash } = useToast()
 let loadSequence = 0
 
-const loadRest = (a: Animal) =>
-  Promise.all([
+function show(extras: AnimalExtras) {
+  timeline.value = extras.timeline
+  fundraisers.value = extras.fundraisers
+  spending.value = extras.spending
+  spendingError.value = extras.spendingError
+  complete.value = true
+}
+
+async function readExtras(a: Animal): Promise<AnimalExtras> {
+  const [timeline, fundraisers, money] = await Promise.all([
     api.listTimeline(a),
     api.listFundraisers({ animalSlug: a.slug }),
     api.animalExpenses(a.slug).then(
-      (value) => ({ value, error: '' }),
-      (e: Error) => ({ value: null, error: e.message }),
+      (spending) => ({ spending, spendingError: '' }),
+      (e: Error) => ({ spending: null, spendingError: e.message }),
     ),
   ])
+  return { timeline, fundraisers, ...money }
+}
 
-async function load(restart = false) {
+async function load() {
   const sequence = ++loadSequence
   const slug = props.slug
-  if (restart || animal.value?.slug !== slug) {
+  if (animal.value?.slug !== slug) {
     // Coming from the list or opened before: the page starts from what it already had.
-    const kept = keptAnimal(auth.isAdmin, slug)
-    animal.value = kept?.animal ?? null
-    timeline.value = kept?.extras?.timeline ?? []
-    fundraisers.value = kept?.extras?.fundraisers ?? []
-    spending.value = kept?.extras?.spending ?? null
-    complete.value = !!kept?.extras
-    seen.value = !!kept
+    animal.value = keptAnimal(slug)
+    seen.value = !!animal.value
+    timeline.value = []
+    fundraisers.value = []
+    spending.value = null
     expenseEditor.value = null
+    complete.value = false
+    // An admin's timeline and requests have more in them: those always wait.
+    const extras = animal.value && !auth.isAdmin && keptExtras(slug)
+    if (extras) show(extras)
   }
   loading.value = true
   error.value = ''
   spendingError.value = ''
   try {
-    const keepPage = pageKeeper(auth.isAdmin)
     const known = animal.value
     if (known) document.title = `${known.name} · Peludinhos`
-    const early = known && loadRest(known)
+    const read = (a: Animal) => (auth.isAdmin ? readExtras(a) : keepExtras(slug, readExtras(a)))
+    const early = known && read(known)
     early?.catch(() => {}) // Handled below, unless the animal itself fails or is gone.
     const a = await api.getAnimal(slug)
     if (sequence !== loadSequence) return
     animal.value = a
     if (a) {
       document.title = `${a.name} · Peludinhos`
-      const [t, f, e] = await (early ?? loadRest(a))
+      const extras = await (early ?? read(a))
       if (sequence !== loadSequence) return
-      timeline.value = t
-      fundraisers.value = f
-      spending.value = e.value
-      spendingError.value = e.error
-      complete.value = true
-      // Without the spending, the next visit should ask again before showing it.
-      if (e.value) keepPage(a, { timeline: t, fundraisers: f, spending: e.value })
+      show(extras)
     }
   } catch (e) {
     if (sequence === loadSequence) error.value = (e as Error).message
@@ -133,19 +139,13 @@ async function load(restart = false) {
     if (sequence === loadSequence) loading.value = false
   }
 }
-watch(
-  () => [props.slug, auth.isAdmin] as const,
-  ([, admin], old) => {
-    const ended = !!old?.[1] && !admin
-    void load(ended)
-    if (ended) closeAdmin()
-  },
-  { immediate: true },
-)
+watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
 // Back online: refresh (it may be stale, or never loaded).
-const refresh = () => load()
-onMounted(() => window.addEventListener('online', refresh))
-onBeforeUnmount(() => window.removeEventListener('online', refresh))
+onMounted(() => window.addEventListener('online', load))
+onBeforeUnmount(() => window.removeEventListener('online', load))
+
+/** False while the page still shows the kept public copy: the sheets need the admin's fields. */
+const hasAdminData = computed(() => auth.isAdmin && animal.value?.private_notes !== undefined)
 
 // No photo yet: the per-species drawing, so the page never has an empty frame.
 const photos = computed<Photo[]>(() => {
@@ -298,14 +298,6 @@ async function removeRelation(kind: 'adoption' | 'stay') {
     if (!needsStatus(e)) return flash((e as Error).message)
     askStatus()
   }
-}
-
-/** The session ended (401): the admin's data leaves the screen, open sheets too. */
-function closeAdmin() {
-  adding.value = addingRequest.value = false
-  adopting.value = fostering.value = returning.value = false
-  statusAsk.value = null
-  flash('Sua sessão expirou. Entre de novo.', true)
 }
 
 async function share() {
@@ -530,7 +522,7 @@ async function share() {
     <div class="section-title"><h2>Quer ajudar?</h2></div>
     <PixCard />
 
-    <button v-if="auth.isAdmin && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
+    <button v-if="hasAdminData && !adding" class="fab" @click="adding = true" aria-label="Adicionar registro">
       <PhPlusRegular aria-hidden="true" />
     </button>
     <AddTimelineEntry
