@@ -11,13 +11,14 @@ import {
   PhSealCheck,
   PhShareNetwork,
 } from '@/lib/icons'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AddFundraiser from '@/components/AddFundraiser.vue'
 import AddTimelineEntry from '@/components/AddTimelineEntry.vue'
 import AdoptionSheet from '@/components/AdoptionSheet.vue'
 import AnimalTimeline from '@/components/AnimalTimeline.vue'
 import BackLink from '@/components/BackLink.vue'
 import AnimalDetailSkeleton from '@/components/skeletons/AnimalDetailSkeleton.vue'
+import TimelineSkeleton from '@/components/skeletons/TimelineSkeleton.vue'
 import ExpenseList from '@/components/ExpenseList.vue'
 import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import FosterSheet from '@/components/FosterSheet.vue'
@@ -43,6 +44,7 @@ import {
 } from '@/lib/labels'
 import { useToast } from '@/lib/toast'
 import { api } from '@/services/api'
+import { keepExtras, keptAnimal, keptExtras, type AnimalExtras } from '@/services/keptAnimals'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import type {
@@ -67,44 +69,69 @@ const spending = ref<AnimalExpenses | null>(null)
 const spendingError = ref('')
 const expenseEditor = ref<{ id?: ID } | null>(null)
 const loading = ref(true)
+/** The timeline, requests and spending on screen are this animal's. */
+const complete = ref(false)
+/** The list already downloaded this animal's small photo. */
+const seen = ref(false)
 const error = ref('')
 const adding = ref(false)
 const addingRequest = ref(false)
 const { toast, flash } = useToast()
 let loadSequence = 0
 
+function show(extras: AnimalExtras) {
+  timeline.value = extras.timeline
+  fundraisers.value = extras.fundraisers
+  spending.value = extras.spending
+  spendingError.value = extras.spendingError
+  complete.value = true
+}
+
+async function readExtras(a: Animal): Promise<AnimalExtras> {
+  const [timeline, fundraisers, money] = await Promise.all([
+    api.listTimeline(a),
+    api.listFundraisers({ animalSlug: a.slug }),
+    api.animalExpenses(a.slug).then(
+      (spending) => ({ spending, spendingError: '' }),
+      (e: Error) => ({ spending: null, spendingError: e.message }),
+    ),
+  ])
+  return { timeline, fundraisers, ...money }
+}
+
 async function load() {
   const sequence = ++loadSequence
   const slug = props.slug
   if (animal.value?.slug !== slug) {
-    animal.value = null
+    // Coming from the list or opened before: the page starts from what it already had.
+    // Not for admins: their page has more in it, so it waits for the server.
+    animal.value = auth.isAdmin ? null : keptAnimal(slug)
+    seen.value = !!animal.value
     timeline.value = []
     fundraisers.value = []
     spending.value = null
     expenseEditor.value = null
+    complete.value = false
+    const extras = animal.value && keptExtras(slug)
+    if (extras) show(extras)
   }
   loading.value = true
   error.value = ''
   spendingError.value = ''
   try {
+    const known = animal.value
+    if (known) document.title = `${known.name} · Peludinhos`
+    const read = (a: Animal) => (auth.isAdmin ? readExtras(a) : keepExtras(slug, readExtras(a)))
+    const early = known && read(known)
+    early?.catch(() => {}) // Handled below, unless the animal itself fails or is gone.
     const a = await api.getAnimal(slug)
     if (sequence !== loadSequence) return
     animal.value = a
     if (a) {
       document.title = `${a.name} · Peludinhos`
-      const [t, f, e] = await Promise.all([
-        api.listTimeline(a),
-        api.listFundraisers({ animalSlug: a.slug }),
-        api.animalExpenses(a.slug).then(
-          (value) => ({ value, error: '' }),
-          (e: Error) => ({ value: null, error: e.message }),
-        ),
-      ])
+      const extras = await (early ?? read(a))
       if (sequence !== loadSequence) return
-      timeline.value = t
-      fundraisers.value = f
-      spending.value = e.value
-      spendingError.value = e.error
+      show(extras)
     }
   } catch (e) {
     if (sequence === loadSequence) error.value = (e as Error).message
@@ -113,6 +140,9 @@ async function load() {
   }
 }
 watch(() => [props.slug, auth.isAdmin], load, { immediate: true })
+// Back online: refresh (it may be stale, or never loaded).
+onMounted(() => window.addEventListener('online', load))
+onBeforeUnmount(() => window.removeEventListener('online', load))
 
 // No photo yet: the per-species drawing, so the page never has an empty frame.
 const photos = computed<Photo[]>(() => {
@@ -151,6 +181,7 @@ async function onRequestSaved() {
 
 function onRequestDeleted(fundraiser: Fundraiser) {
   fundraisers.value = fundraisers.value.filter((item) => item.id !== fundraiser.id)
+  void load() // Replaces a refresh that started before this change.
   flash('Pedido excluído.')
 }
 
@@ -159,6 +190,7 @@ function onRequestUpdated(fundraiser: Fundraiser, message: string) {
   fundraisers.value = fundraisers.value
     .map((item) => (item.id === fundraiser.id ? fundraiser : item))
     .filter((item) => item.animal?.id === animal.value?.id)
+  void load()
   flash(message)
 }
 
@@ -304,6 +336,7 @@ async function share() {
       <PhotoCarousel
         class="gallery card"
         :photos="photos"
+        :preview="seen"
         :alt="animal.photos.length ? `Foto de ${animal.name}` : 'Ilustração'"
       />
 
@@ -428,7 +461,15 @@ async function share() {
     <div class="section-title">
       <h2>Linha do tempo</h2>
     </div>
-    <AnimalTimeline :entries="timeline" :admin="auth.isAdmin" @changed="onTimelineChanged" @error="flash" />
+    <TimelineSkeleton v-if="!complete && !error" />
+    <p v-else-if="!complete" class="muted none">{{ error }}</p>
+    <AnimalTimeline
+      v-else
+      :entries="timeline"
+      :admin="auth.isAdmin"
+      @changed="onTimelineChanged"
+      @error="flash"
+    />
 
     <template v-if="fundraisers.length || auth.isAdmin">
       <div class="section-title">
@@ -437,7 +478,7 @@ async function share() {
           <PhPlusRegular aria-hidden="true" />Novo<span class="visually-hidden"> pedido</span>
         </button>
       </div>
-      <p v-if="!fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
+      <p v-if="complete && !fundraisers.length" class="muted none">Nenhum pedido para {{ animal.name }}.</p>
       <div class="stack">
         <FundraiserCard
           v-for="f in fundraisers"

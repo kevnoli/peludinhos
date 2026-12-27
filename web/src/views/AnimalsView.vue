@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PhHeart, PhMagnifyingGlass } from '@/lib/icons'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminFab from '@/components/AdminFab.vue'
 import AnimalCard from '@/components/AnimalCard.vue'
@@ -9,8 +9,10 @@ import { speciesIcon, speciesPlural, statusShort, statusOrder } from '@/lib/labe
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { takeInitialAnimals } from '@/services/initialAnimals'
+import { keptAnimals } from '@/services/keptAnimals'
 import {
   bySpecies,
+  byStatus,
   hasBothSpecies,
   needsHelp,
   orderedAnimals,
@@ -18,40 +20,44 @@ import {
   statusFilter,
   type Filter,
 } from '@/lib/animalList'
-import type { Animal, Species } from '@/types/models'
+import type { Animal, ID, Species } from '@/types/models'
 import AnimalGridSkeleton from '@/components/skeletons/AnimalGridSkeleton.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const all = ref<Animal[]>([])
+/** In display order. */
+const all = shallowRef<Animal[]>([])
 const loading = ref(true)
 const error = ref('')
 const q = ref('')
 
+// A refresh doesn't move the cards being read: they keep their places until the
+// next visit, and new animals go last.
+function show(list: Animal[]) {
+  const cards = new Map<ID, Animal | null>(all.value.map((a) => [a.id, null]))
+  for (const a of orderedAnimals(list, 'all')) cards.set(a.id, a)
+  all.value = [...cards.values()].filter((a) => a !== null)
+}
+show(keptAnimals() ?? [])
+
 let request = 0
 async function load(initial?: Promise<Animal[]>) {
-  // The admin list can arrive before the initial public request finishes.
+  // A refresh can answer before the initial request finishes.
   const id = ++request
   loading.value = !all.value.length
   error.value = ''
   try {
     const list = await (initial ?? api.listAnimals())
-    if (id === request) all.value = list
+    if (id === request) show(list)
   } catch (e) {
     if (id === request) error.value = (e as Error).message
   } finally {
     if (id === request) loading.value = false
   }
 }
-const initial = takeInitialAnimals()
-void load(auth.isAdmin ? undefined : initial)
-// The session check may answer after the first load: an admin then gets the admin list.
-watch(
-  () => auth.isAdmin,
-  (admin) => admin && load(),
-)
+void load(takeInitialAnimals())
 // Back online: refresh (the list may be stale, or never loaded).
 const refresh = () => load()
 onMounted(() => window.addEventListener('online', refresh))
@@ -79,7 +85,7 @@ const counts = computed(() => {
 })
 
 const animals = computed(() => {
-  const list = orderedAnimals(ofSpecies.value, selected.value)
+  const list = byStatus(ofSpecies.value, selected.value)
   const term = searchable(q.value.trim())
   return term ? list.filter((a) => searchable(a.name).includes(term)) : list
 })
@@ -160,7 +166,7 @@ watch([selected, species], () => window.scrollTo({ top: 0 }))
   </label>
 
   <AnimalGridSkeleton v-if="loading" />
-  <p v-else-if="error" class="empty">{{ error }}</p>
+  <p v-else-if="error && !all.length" class="empty">{{ error }}</p>
   <div v-else-if="animals.length" class="card-grid">
     <AnimalCard v-for="(a, i) in animals" :key="a.id" :animal="a" :priority="i < 2" />
   </div>

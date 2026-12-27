@@ -38,6 +38,7 @@ import type {
 } from '@/types/models'
 import { ApiError } from './errors'
 import { http } from './http'
+import { keepAnimal, keepAnimals } from './keptAnimals'
 
 /** Set by the auth store: admins read the admin endpoints (private fields and entries). */
 let admin = false
@@ -76,9 +77,10 @@ export const api = {
     http<void>('POST', '/api/auth/password', { current_password, new_password }),
 
   // --- animals ---
-  listAnimals: () => http<Animal[]>('GET', admin ? '/api/admin/animals' : '/api/animals'),
+  /** The public list, for admins too: it has every animal, without the private fields. */
+  listAnimals: () => keepAnimals(http<Animal[]>('GET', '/api/animals')),
   async getAnimal(slug: string): Promise<Animal | null> {
-    const a = await orNull(http<Animal>('GET', `/api/animals/${enc(slug)}`))
+    const a = await keepAnimal(slug, orNull(http<Animal>('GET', `/api/animals/${enc(slug)}`)))
     if (!a || !admin) return a
     return http<Animal>('GET', `/api/admin/animals/${a.id}`)
   },

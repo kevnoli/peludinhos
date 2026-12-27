@@ -29,10 +29,13 @@ export function bySpecies(list: Animal[], species: Species | null) {
   return species && hasBothSpecies(list) ? list.filter((a) => a.species === species) : list
 }
 
+export function byStatus(list: Animal[], status: Filter) {
+  if (status === 'help') return list.filter(needsHelp)
+  return status === 'all' ? list : list.filter((a) => a.status === status)
+}
+
 export function orderedAnimals(list: Animal[], status: Filter) {
-  if (status === 'help') list = list.filter(needsHelp)
-  else if (status !== 'all') list = list.filter((a) => a.status === status)
-  return [...list].sort((a, b) => rank(a) - rank(b) || lastUpdate(b) - lastUpdate(a))
+  return [...byStatus(list, status)].sort((a, b) => rank(a) - rank(b) || lastUpdate(b) - lastUpdate(a))
 }
 
 // Default order: needs help → up for adoption → the other statuses (statusOrder);
