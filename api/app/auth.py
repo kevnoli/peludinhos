@@ -7,6 +7,7 @@ import secrets
 import threading
 import time
 from collections import defaultdict, deque
+from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Annotated
 
@@ -28,6 +29,17 @@ IDLE_TIMEOUT = timedelta(days=30)
 MAX_AGE = timedelta(days=90)
 # Don't write last_used_at on every request.
 _TOUCH_EVERY = timedelta(hours=1)
+
+
+async def _password_turn() -> AsyncIterator[None]:
+    yield
+
+
+# Each argon2 hash takes 64 MiB, so routes that check or set a password run one at
+# a time; the others wait in the event loop. Always the route's first dependency:
+# a request waiting here must not hold a database connection, which the one whose
+# turn it is needs.
+PasswordTurn = Depends(_password_turn, scope="function", max_concurrency=1)
 
 
 def verify_password(identity: UserIdentity | None, password: str) -> bool:
